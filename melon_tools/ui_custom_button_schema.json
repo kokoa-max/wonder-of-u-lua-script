@@ -1,0 +1,351 @@
+{
+ "element": {
+  "$type": "Game.UIControlCustomButtonElementModel, Assembly-CSharp",
+  "DefaultName": "Custom Button",
+  "IsUserChangedName": false,
+  "Order": 0,
+  "Show": true,
+  "ShowTitle": false,
+  "Interactible": true,
+  "MainColor": {
+   "r": 255,
+   "g": 255,
+   "b": 255,
+   "a": 255
+  },
+  "Type": 20,
+  "Group": 0,
+  "Animation": null,
+  "RectTransformData": {
+   "AnchoredPosition": {
+    "x": 732.305664,
+    "y": -287.0,
+    "normalized": {
+     "x": 0.9310504,
+     "y": -0.364890635,
+     "magnitude": 1.0,
+     "sqrMagnitude": 1.00000012
+    },
+    "magnitude": 786.537048,
+    "sqrMagnitude": 618640.563
+   },
+   "AnchorMin": {
+    "x": 0.5,
+    "y": 0.5,
+    "normalized": {
+     "x": 0.707106769,
+     "y": 0.707106769,
+     "normalized": {
+      "x": 0.7071068,
+      "y": 0.7071068,
+      "magnitude": 1.0,
+      "sqrMagnitude": 1.00000012
+     },
+     "magnitude": 0.99999994,
+     "sqrMagnitude": 0.99999994
+    },
+    "magnitude": 0.707106769,
+    "sqrMagnitude": 0.5
+   },
+   "AnchorMax": {
+    "x": 0.5,
+    "y": 0.5,
+    "normalized": {
+     "x": 0.707106769,
+     "y": 0.707106769,
+     "normalized": {
+      "x": 0.7071068,
+      "y": 0.7071068,
+      "magnitude": 1.0,
+      "sqrMagnitude": 1.00000012
+     },
+     "magnitude": 0.99999994,
+     "sqrMagnitude": 0.99999994
+    },
+    "magnitude": 0.707106769,
+    "sqrMagnitude": 0.5
+   },
+   "Pivot": {
+    "x": 0.5,
+    "y": 0.5,
+    "normalized": {
+     "x": 0.707106769,
+     "y": 0.707106769,
+     "normalized": {
+      "x": 0.7071068,
+      "y": 0.7071068,
+      "magnitude": 1.0,
+      "sqrMagnitude": 1.00000012
+     },
+     "magnitude": 0.99999994,
+     "sqrMagnitude": 0.99999994
+    },
+    "magnitude": 0.707106769,
+    "sqrMagnitude": 0.5
+   },
+   "SizeDelta": {
+    "x": 198.136475,
+    "y": 200.0,
+    "normalized": {
+     "x": 0.7037894,
+     "y": 0.710408747,
+     "magnitude": 1.0,
+     "sqrMagnitude": 1.00000012
+    },
+    "magnitude": 281.528076,
+    "sqrMagnitude": 79258.06
+   },
+   "Position": {
+    "x": 1937.30566,
+    "y": 253.0,
+    "normalized": {
+     "x": 0.9915801,
+     "y": 0.12949416,
+     "normalized": {
+      "x": 0.9915802,
+      "y": 0.129494175,
+      "magnitude": 1.0,
+      "sqrMagnitude": 1.0
+     },
+     "magnitude": 0.99999994,
+     "sqrMagnitude": 0.9999999
+    },
+    "magnitude": 1953.756,
+    "sqrMagnitude": 3817162.25
+   },
+   "Rotation": 0.0,
+   "RotationQuaternion": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "w": 1.0,
+    "eulerAngles": {
+     "x": 0.0,
+     "y": 0.0,
+     "z": 0.0,
+     "magnitude": 0.0,
+     "sqrMagnitude": 0.0
+    }
+   },
+   "Scale": {
+    "x": 1.0,
+    "y": 1.0,
+    "normalized": {
+     "x": 0.707106769,
+     "y": 0.707106769,
+     "normalized": {
+      "x": 0.7071068,
+      "y": 0.7071068,
+      "magnitude": 1.0,
+      "sqrMagnitude": 1.00000012
+     },
+     "magnitude": 0.99999994,
+     "sqrMagnitude": 0.99999994
+    },
+    "magnitude": 1.41421354,
+    "sqrMagnitude": 2.0
+   }
+  },
+  "Key": 0
+ },
+ "Inputs": [
+  {
+   "Key": "Element shown",
+   "DataName": "Show",
+   "CanBeEdited": false,
+   "SerializedValue": "{\"Value\":1.0,\"Default\":1.0,\"Min\":0.0,\"Max\":1.0,\"IsCheckbox\":true}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Element Title shown",
+   "DataName": "Title shown",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.0,\"Default\":0.0,\"Min\":0.0,\"Max\":1.0,\"IsCheckbox\":true}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Button is interactable",
+   "DataName": "Interactable",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":1.0,\"Default\":1.0,\"Min\":0.0,\"Max\":1.0,\"IsCheckbox\":true}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Color",
+   "DataName": "Color",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":1.0,\"y\":1.0,\"z\":1.0,\"w\":1.0,\"normalized\":{\"x\":0.5,\"y\":0.5,\"z\":0.5,\"w\":0.5,\"magnitude\":1.0,\"sqrMagnitude\":1.0},\"magnitude\":2.0,\"sqrMagnitude\":4.0},\"Default\":{\"x\":1.0,\"y\":1.0,\"z\":1.0,\"w\":1.0,\"normalized\":{\"x\":0.5,\"y\":0.5,\"z\":0.5,\"w\":0.5,\"magnitude\":1.0,\"sqrMagnitude\":1.0},\"magnitude\":2.0,\"sqrMagnitude\":4.0},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 24
+  },
+  {
+   "Key": "Label Pivot",
+   "DataName": "Pivot",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"Default\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Anchor min",
+   "DataName": "Anchor min",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"Default\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Anchor max",
+   "DataName": "Anchor max",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"Default\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Anchored position",
+   "DataName": "Position",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":732.305664,\"y\":-287.0,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.9310504,\"y\":-0.364890635,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":786.537048,\"sqrMagnitude\":618640.563},\"Default\":{\"x\":1200.0,\"y\":-540.0,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.9119215,\"y\":-0.4103647,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.0},\"magnitude\":1315.90271,\"sqrMagnitude\":1731600.0},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Size delta",
+   "DataName": "Size",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":198.136475,\"y\":200.0,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7037894,\"y\":0.710408747,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":281.528076,\"sqrMagnitude\":79258.06},\"Default\":{\"x\":200.0,\"y\":200.0,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":282.8427,\"sqrMagnitude\":80000.0},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Rotation",
+   "DataName": "Rotation",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.0,\"Default\":0.0,\"Min\":-3.40282347E+38,\"Max\":3.40282347E+38,\"IsCheckbox\":false}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Sorting order",
+   "DataName": "Sorting order",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":-1.0,\"Default\":-1.0,\"Min\":-1.0,\"Max\":3.0,\"DropdownOptions\":null,\"DropdownOptionsLocalizationKey\":null}",
+   "GateDataType": 32
+  },
+  {
+   "Key": "Button multiplier",
+   "DataName": "Multiplier",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":1.0,\"Default\":1.0,\"Min\":-3.40282347E+38,\"Max\":3.40282347E+38,\"IsCheckbox\":false}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Inverse",
+   "DataName": "Inverse",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.0,\"Default\":0.0,\"Min\":-3.40282347E+38,\"Max\":3.40282347E+38,\"IsCheckbox\":true}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Use border",
+   "DataName": "Use border",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.0,\"Default\":-1.0,\"Min\":-1.0,\"Max\":1.0,\"IsCheckbox\":true}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Border",
+   "DataName": "Border",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"Default\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Pixels per unit",
+   "DataName": "Pixels per unit",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.2,\"Default\":-1.0,\"Min\":-1.0,\"Max\":100.0,\"IsCheckbox\":false}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Use text",
+   "DataName": "Use text",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.0,\"Default\":-1.0,\"Min\":-1.0,\"Max\":1.0,\"IsCheckbox\":true}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Button text",
+   "DataName": "Text",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"IsMultiline\":false,\"Value\":\"\",\"Default\":\"\",\"MaxLength\":2147483647}",
+   "GateDataType": 4
+  },
+  {
+   "Key": "Text color",
+   "DataName": "Text color",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":1.0,\"y\":1.0,\"z\":1.0,\"w\":1.0,\"normalized\":{\"x\":0.5,\"y\":0.5,\"z\":0.5,\"w\":0.5,\"magnitude\":1.0,\"sqrMagnitude\":1.0},\"magnitude\":2.0,\"sqrMagnitude\":4.0},\"Default\":{\"x\":1.0,\"y\":1.0,\"z\":1.0,\"w\":1.0,\"normalized\":{\"x\":0.5,\"y\":0.5,\"z\":0.5,\"w\":0.5,\"magnitude\":1.0,\"sqrMagnitude\":1.0},\"magnitude\":2.0,\"sqrMagnitude\":4.0},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 24
+  },
+  {
+   "Key": "Auto size",
+   "DataName": "Auto size",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":1.0,\"Default\":1.0,\"Min\":0.0,\"Max\":1.0,\"IsCheckbox\":true}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Font size",
+   "DataName": "Font size",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":24.0,\"Default\":24.0,\"Min\":1.0,\"Max\":256.0,\"IsCheckbox\":false}",
+   "GateDataType": 2
+  }
+ ],
+ "Outputs": [
+  {
+   "Key": "Anchor min out",
+   "DataName": "Anchor min",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"Default\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Anchor max out",
+   "DataName": "Anchor max",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"Default\":{\"x\":0.5,\"y\":0.5,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":0.707106769,\"sqrMagnitude\":0.5},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Anchored position out",
+   "DataName": "Position",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":732.305664,\"y\":-287.0,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.9310504,\"y\":-0.364890635,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":786.537048,\"sqrMagnitude\":618640.563},\"Default\":{\"x\":1200.0,\"y\":-540.0,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.9119215,\"y\":-0.4103647,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.0},\"magnitude\":1315.90271,\"sqrMagnitude\":1731600.0},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Size delta out",
+   "DataName": "Size",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":{\"x\":198.136475,\"y\":200.0,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7037894,\"y\":0.710408747,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":281.528076,\"sqrMagnitude\":79258.06},\"Default\":{\"x\":200.0,\"y\":200.0,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.707106769,\"y\":0.707106769,\"z\":0.0,\"w\":0.0,\"normalized\":{\"x\":0.7071068,\"y\":0.7071068,\"z\":0.0,\"w\":0.0,\"magnitude\":1.0,\"sqrMagnitude\":1.00000012},\"magnitude\":0.99999994,\"sqrMagnitude\":0.99999994},\"magnitude\":282.8427,\"sqrMagnitude\":80000.0},\"MinVector\":{\"x\":-3.40282347E+38,\"y\":-3.40282347E+38,\"z\":-3.40282347E+38,\"w\":-3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"},\"MaxVector\":{\"x\":3.40282347E+38,\"y\":3.40282347E+38,\"z\":3.40282347E+38,\"w\":3.40282347E+38,\"normalized\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":0.0,\"magnitude\":0.0,\"sqrMagnitude\":0.0},\"magnitude\":\"Infinity\",\"sqrMagnitude\":\"Infinity\"}}",
+   "GateDataType": 8
+  },
+  {
+   "Key": "Rotation out",
+   "DataName": "Rotation",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.0,\"Default\":0.0,\"Min\":-3.40282347E+38,\"Max\":3.40282347E+38,\"IsCheckbox\":false}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Button is down",
+   "DataName": "Is down",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.0,\"Default\":0.0,\"Min\":-3.40282347E+38,\"Max\":3.40282347E+38,\"IsCheckbox\":false}",
+   "GateDataType": 2
+  },
+  {
+   "Key": "Button is up",
+   "DataName": "Is up",
+   "CanBeEdited": true,
+   "SerializedValue": "{\"Value\":0.0,\"Default\":0.0,\"Min\":-3.40282347E+38,\"Max\":3.40282347E+38,\"IsCheckbox\":false}",
+   "GateDataType": 2
+  }
+ ]
+}

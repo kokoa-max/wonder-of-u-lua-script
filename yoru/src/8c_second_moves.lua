@@ -1,0 +1,1071 @@
+---------------------------------------------------------------------
+-- 35. THE CUTS THAT FLY OFF, only in his second phase: at the end of SLASH and of DASH a crescent leaves his sword and flies on along the ground, through everybody
+--     and everything in its way, as far as FLY_FAR. They fly on whatever he does meanwhile
+---------------------------------------------------------------------
+do
+    local FLY, last = { {}, {}, {}, {} }, 0
+    -- from (x, y) on the ground towards dir, `far` metres; ang = the way it cuts (0 = level, 90 = up)
+    function K.fly(x, y, dir, far, size, dmg, push, ang)
+        if not (fin(x) and fin(y)) then return end
+        last = last + 1
+        local w = FLY[last % seqLen(FLY) + 1]
+        w.on, w.x, w.x0, w.y, w.dir, w.far, w.d, w.size, w.dmg, w.push, w.ang, w.id, w.n, w.mist = true, x, x, y, dir, far, 0, size, dmg, push, ang, last, 0, 1.6
+        K.shine(x, y + 0.95, dir, -30, 172, 0.02, far / CONFIG.FLY_SPEED, size, 1, 0, 0, 0, dir * CONFIG.FLY_SPEED)
+        playCues(CONFIG.CUE_FLY)
+        S.n.flies = (S.n.flies or 0) + 1
+    end
+    function K.flyStep()
+        local way = CONFIG.FLY_SPEED * S.dt
+        for i = 1, seqLen(FLY) do
+            local w = FLY[i]
+            if w.on then
+                w.x, w.d = w.x + w.dir * way, w.d + way
+                for _, R in pairs(S.life.roots) do
+                    if R.x and not (R.gone or R.piece) and (R.flyW or 0) < w.id and (w.x + w.dir * 0.4 - R.x) * w.dir >= 0 and (R.x - w.x0) * w.dir > -0.4
+                        and abs(R.y - w.y - 1) < 1 + 0.6 * w.size then
+                        R.flyW, w.n = w.id, w.n + 1
+                        K.cutLiving(R, R.x, R.y, w.dir, w.dmg, (w.dir > 0) and w.ang or 180 - w.ang, w.push, w.n <= 4, w.n <= 3)
+                        playCues(CONFIG.CUE_BITE)
+                    end
+                end
+                if w.d >= w.mist then
+                    -- (every few metres: the things there, and what it tears off the ground)
+                    w.mist = w.mist + 3.6
+                    local objs, no = objsIn(w.x - w.dir * 1.6, w.y + 0.9, 1.8, 1.1, 3)
+                    for j = 1, no do K.cutThing(objs[j], w.dir, w.dmg, w.push) end
+                    K.smoke(w.x, w.y + 0.4, 2.8, 0.6, w.dir * 5); K.sparkAt(w.x, w.y + 0.05, 0.6)
+                end
+                if w.d >= w.far then w.on = false end
+            end
+        end
+    end
+    K.COPIES = { "c_dash", "c_cutB", "c_cutA" }             -- (the afterimages that cut along with him, in turns)
+end
+
+---------------------------------------------------------------------
+-- 36. RAMPAGE, his DRAW of the second phase: out of a low crouch he raises the sword over his head, a flat glint goes across the whole picture. Then he races back and
+--     forth through everybody near him, RAMPAGE_CUTS times, and at every pass there is a huge ring of light in another tilt. He stands still at one end, low,
+--     the sword far behind him; and then one cut goes through everybody, across the whole picture. They stand still in its light for a moment. Then they fly
+---------------------------------------------------------------------
+do
+    local IN = { n = 0 }                                    -- everybody near him, the nearest one first (the same list each time)
+    -- the ring of each pass: { how high for its width, its tilt }
+    local TILT = { { 0.30, 14 }, { 0.40, -32 }, { 0.20, 4 }, { 0.62, 56 }, { 0.26, -12 }, { 0.48, 36 }, { 0.34, -50 } }
+    -- how he stands after a pass, in turns: { legs, how low, how far forward, his arm, how far out his hand is, the blade }
+    local POSE = { { 54, -58, 26, 34, 84, 69, 118 }, { 46, -54, 20, 16, 146, 68, 200 }, { 56, -60, 36, 40, -34, 66, -62 } }
+    function K.rampageOff()                                 -- (it is over, or it was interrupted: nobody stays behind frozen)
+        for i = seqLen(IN), 1, -1 do local R = IN[i]; if R then K.letGo(R) end; IN[i] = nil end
+        IN.n = 0
+    end
+    function K.startRampage(R)
+        local x0, dir = S.A.x, S.face
+        if not S.auto and abs(S.wantVx or 0) > 0.05 then dir = (S.wantVx > 0) and 1 or -1
+        elseif R and R.x and abs(R.x - x0) > 0.3 then dir = (R.x > x0) and 1 or -1 end
+        K.turnNow(dir)
+        K.rampageOff()
+        -- who is near, on both sides? He goes from past the last one on the left to past the last one on the right
+        local n, xl, xr = 0, nil, nil
+        for _, R1 in pairs(S.life.roots) do
+            if R1.x and not (R1.gone or R1.piece) and n < 20 and abs(R1.x - x0) < CONFIG.RAMPAGE_FAR and abs(R1.y - S.A.y - 1) < 2.4 then n = n + 1; R1.ramK = abs(R1.x - x0); IN[n] = R1 end
+        end
+        safeSort(IN, "ramK")
+        for i = n, CONFIG.RAMPAGE_MOST + 1, -1 do IN[i] = nil end
+        IN.n = min(n, CONFIG.RAMPAGE_MOST)
+        for i = 1, IN.n do local x = IN[i].x; xl, xr = min(xl or x, x), max(xr or x, x) end
+        local past, C = CONFIG.RAMPAGE_PAST, CONFIG
+        S.act = { kind = "rampage", t0 = S.t, still = true, faces = true, dir = dir, phase = "rise", i = 0, held = 0, w = 0, j = 0, xl = (xl or x0 - 2.2) - past, xr = (xr or x0 + 2.2) + past }
+        local all = C.RAMPAGE_RISE + C.RAMPAGE_CUTS * C.RAMPAGE_PASS + C.RAMPAGE_WAIT + C.RAMPAGE_FREEZE
+        S.act.all = all
+        S.cd.draw = S.t + C.RAMPAGE_COOLDOWN + all + 0.5
+        if not S.sword then K.swordOut(true); playCues(C.CUE_DRAWN) end
+        K.night(0.85, all + 0.8); K.glitch(1.5); K.fire(1.3, 0.8)
+        K.smoke(x0, S.A.y + 0.3, 4.2, 0.8, -dir * 1.5, nil, 0.7, 0.6)
+        playCues(C.CUE_RISE)
+        S.n.rampages = (S.n.rampages or 0) + 1
+        log("[Yoru] rampage: " .. ((IN.n > 0) and (IN.n .. " living(s) in his way") or "nobody near, he cuts the air"))
+    end
+    -- ONE PASS: he is at the other end
+    local function pass(A)
+        A.i, A.next, A.w = A.i + 1, S.t + CONFIG.RAMPAGE_PASS, 0
+        local n, x0, y = A.i, S.A.x, S.A.y
+        local d = (n % 2 == 1) and A.dir or -A.dir
+        local x1 = K.freeSpot((d > 0) and A.xr or A.xl, d)
+        local mx, wide, O = lerp(x0, x1, 0.5), abs(x1 - x0), TILT[(n - 1) % seqLen(TILT) + 1]
+        A.d = d
+        K.turnNow(d)
+        K.copyAt(K.COPIES[n % 3 + 1], x0, y, d, 0.44, CONFIG.COPY_ALPHA, 0, d * 4, 0)
+        K.copyAt(K.COPIES[(n + 1) % 3 + 1], mx, y, d, 0.30, CONFIG.COPY_ALPHA * 0.8, 0, d * 14, 0)
+        K.rushTo(x1, 0.05)
+        -- the light: a flat streak along his way, a ring, a crescent
+        K.cutLine(mx, y + rand(0.6, 1.7), d * rand(-7, 7), max(8, wide * 1.6), 0.22, 0, 2.6 / max(8, wide * 1.6))
+        K.ring(mx + rand(-0.5, 0.5), y + 1.15, clamp(wide * 1.1, 6, 9) * rand(0.95, 1.12), O[1], O[2] * d, d, 0.06, 0.24, O[1] < 0.28)
+        if n % 2 == 0 then K.shine(mx - d * 0.4, y + 1.0, d, -70, 128, 0.05, 0.24, 2.7, 1, 0, 0.05) else K.shine(mx + d * 0.4, y + 1.1, d, 205, 12, 0.05, 0.24, 2.5, 1, 0, 0.30) end
+        K.smoke(x0 + d * 0.3, y + 0.55, 4.4, 0.8, -d * 1.5)
+        if n % 3 == 2 then K.shardsAt(mx, y + 1.1, 6.5, 0.45) end
+        if n % 2 == 1 then K.scrape(x1, -d, 1.2) end
+        K.glitch(1.1); K.kick(d * 0.20, rand(-0.07, 0.07)); K.shake(0.05 + 0.012 * n, 0.12)
+        playCues(CONFIG.CUE_PASS)
+    end
+    function K.rampageStep(A)
+        local q = S.t - A.t0
+        if A.phase == "rise" then
+            -- HE RISES out of a low crouch, the sword goes up over his head; whoever is near cannot move any more
+            local k, y = easeIO((q - 0.10) / 0.17), S.A.y
+            T.quick = 2.6
+            K.stance(lerp(30, 26, k), lerp(-50, -34, k), lerp(42, 3, k), lerp(36, -6, k))
+            T.a1, T.r1, T.b, T.gk = lerp(-52, 178, k), lerp(62, 69, k), lerp(-92, 186, k), 1
+            T.a2, T.r2, T.gs, T.head = lerp(30, -26, k), 62, 0, lerp(-8, -4, k)
+            for _ = 1, 2 do if A.held < IN.n then A.held = A.held + 1; local R = IN[A.held]; if R and not R.gone then K.hold(R, A.all + 0.6) end end end
+            if not A.glint and q > 0.15 then A.glint = true; local gx, gy = K.lightAt("guard"); K.flare(gx, gy, 17, CONFIG.RAMPAGE_RISE - q, "guard"); K.blue(0.55, 1.1); K.glitch(1.2) end
+            if q < CONFIG.RAMPAGE_RISE then return end
+            A.phase = "cuts"
+            K.shine(nil, nil, A.dir, 215, 34, 0.05, 0.24, 2.5, 1)
+            pass(A)
+            return
+        end
+        if A.phase == "cuts" then
+            local O = POSE[(A.i - 1) % 3 + 1]
+            T.quick, T.snap = 3, true
+            K.stance(O[1], O[2], O[3], O[4], 1)
+            T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = O[5], O[6], O[7], 1, -70, 64, 0, -8
+            S.long = S.rush and CONFIG.SWING_LONG or 0
+            -- whoever he went through is cut, two in a picture
+            for _ = 1, 2 do
+                if A.w < IN.n then
+                    A.w = A.w + 1
+                    local R = IN[A.w]
+                    if R and R.x and not R.gone then
+                        local ang = TILT[(A.i - 1) % seqLen(TILT) + 1][2] + rand(-8, 8)
+                        K.cutLiving(R, R.x, R.y, A.d, CONFIG.RAMPAGE_DAMAGE, (A.d > 0) and ang or 180 + ang, nil, A.i % 3 == 1 and A.w == 1, A.w <= 2)
+                        A.hit = true
+                        if A.w <= 2 then playCues(CONFIG.CUE_BITE) end
+                    end
+                end
+            end
+            if S.t < A.next then return end
+            if A.i < CONFIG.RAMPAGE_CUTS then pass(A); return end
+            -- HE STANDS STILL at one end, turned back to them, low, the sword far behind him
+            A.phase, A.p0, A.d = "hush", S.t, -A.d
+            K.turnNow(A.d); K.glitch(0.8)
+            K.night(1, CONFIG.RAMPAGE_WAIT + CONFIG.RAMPAGE_FREEZE + 0.8)
+            K.hushSound(CONFIG.RAMPAGE_WAIT)
+            S.long = 0
+            return
+        end
+        q = S.t - A.p0
+        local d = A.d
+        if A.phase == "hush" then
+            T.quick = 2.8
+            K.stance(30, -52, 38, 36)
+            T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = -56, 64, -96, 1, 34, 58, 0, -10
+            if not A.glint2 and q > CONFIG.RAMPAGE_WAIT * 0.3 then A.glint2 = true; local x, y = K.tip(); K.flare(x, y, 9, CONFIG.RAMPAGE_WAIT - q, "tip"); K.blue(0.50, 1.05) end
+            if q < CONFIG.RAMPAGE_WAIT then return end
+            -- ONE CUT THROUGH EVERYBODY
+            local x0, y = S.A.x, S.A.y
+            local x1 = K.freeSpot((d > 0) and A.xr or A.xl, d)
+            local mx, wide, still = lerp(x0, x1, 0.5), abs(x1 - x0), CONFIG.RAMPAGE_FREEZE
+            A.phase, A.p0, A.mx, A.wide = "through", S.t, mx, wide
+            K.flash(1); K.night(1, still + 0.7)
+            K.beam(x0 - d * 6, x1 + d * 6, y + 1.05, 2.6, still, 0.60, true)
+            K.copyAt("c_cutB", x0, y, d, CONFIG.FADE * 1.2, CONFIG.COPY_ALPHA); K.copyAt("c_dash", mx, y, d, CONFIG.FADE, 0.5, 0, d * 6, 0)
+            K.rushTo(x1, 0.06)
+            P.a1, P.r1, P.b, P.gk = 80, 69, 116, 1
+            K.smoke(x0, y + 0.5, 5.0, 1.1, -d * 2.4); K.smoke(mx, y + 0.5, 5.6, 1.2, d * 2)
+            K.glitch(1.6); K.shake(0.22, 0.45); K.kick(d * 0.50, 0.08)
+            playCues(CONFIG.CUE_RAMPAGE)
+            return
+        end
+        if A.phase == "through" then
+            -- he is behind them all, the sword stretched out; everything stands still in the light
+            T.quick, T.snap = 2.8, q < 0.1
+            S.long = S.rush and CONFIG.SWING_LONG or 0
+            K.throughPose(clamp((q - 0.10) / 0.3, 0, 1) * 0.3)
+            if not A.web and q > 0.045 then
+                A.web = true
+                local still = CONFIG.RAMPAGE_FREEZE - q
+                K.web(A.mx, S.A.y + 1.5, max(CONFIG.WEB, A.wide * 1.3), still, rand(-7, 7))
+                K.ring(S.A.x - d * 0.2, S.A.y + 0.92, 6.4, 0.25, d * -4, d, still, 0.24, true); K.ring(A.mx, S.A.y + 1.2, max(7, A.wide), 0.42, d * 24, d, still * 0.6, 0.30, false, 0.03)
+                K.shardsAt(A.mx, S.A.y + 1.2, max(8, A.wide), 1.0)
+            end
+            if q < CONFIG.RAMPAGE_FREEZE then return end
+            -- and now they know it: three in a picture; then all stands still once more, and they fly
+            for _ = 1, 3 do
+                if A.j < IN.n then
+                    A.j = A.j + 1
+                    local R = IN[A.j]
+                    if R and R.x and not R.gone then
+                        K.cutLiving(R, R.x, R.y, d, CONFIG.RAMPAGE_LAST, (d > 0) and rand(-14, 22) or 180 - rand(-14, 22), CONFIG.RAMPAGE_PUSH, true, A.j <= 3)
+                        if A.j <= 3 then K.cutLine(R.x, R.y, rand(-30, 30), 5.0, 0.4) end
+                    end
+                end
+            end
+            if A.j < IN.n then return end
+            A.phase, A.p0 = "after", S.t
+            local objs, no = objsIn(A.mx, S.A.y + 1.2, A.wide / 2, 2.0, 6)
+            for i = 1, no do K.cutThing(objs[i], d, CONFIG.RAMPAGE_LAST, CONFIG.RAMPAGE_PUSH) end
+            for i = seqLen(IN), 1, -1 do IN[i] = nil end
+            if IN.n > 0 then playCues(CONFIG.CUE_CUTS); playCues(CONFIG.CUE_SLAM); K.hitStop(0.16); K.shake(0.18, 0.35) end
+            IN.n = 0
+            K.night(0)
+            return
+        end
+        T.quick = 2.4
+        K.throughPose(0.3 + 0.7 * clamp(q / 0.25, 0, 1))
+        A.free = q > 0.06
+        if q < 0.16 then return end
+        K.flick(A, (q - 0.16) / 0.22)
+        if q > 0.38 then K.endAct() end
+    end
+end
+
+---------------------------------------------------------------------
+-- 37. AIR CUTS, his STORM of the second phase. He sits down on his heels, the sword level before him, and from then on he does not move at all: he only flickers, and again and
+--     again he jumps aside as a torn picture. HIS AFTERIMAGES DO ALL THE WORK: one after the other, quicker and quicker, an afterimage is there, right beside him, behind him, above him,
+--     for one single cut of its own, and is gone again; whole balls of cuts flash up round him; whoever is near is cut where he stands. Some of these cuts fly on over the ground and
+--     reach those who are further away. Then silence, and then a row of afterimages on both sides cuts at once, from him outwards, and everybody is thrown away
+---------------------------------------------------------------------
+do
+    local IN = { n = 0 }                                    -- everybody on both sides, from the nearest one on (the same list each time)
+    local WAVES = { {}, {}, {}, {} }                        -- the cuts that fly on: whoever they come past is cut
+    -- HOW AN AFTERIMAGE CUTS, eight ways in turns: which picture of him, what is seen of the cut (arc = a crescent from the blade's angle b0 to b1, fly = one that flies on,
+    -- line = a straight one, beam = a long level one, ring = all the way round), the way it goes (0 = level ahead, 90 = up), how far away the afterimage stands, how high
+    local HOW = {
+        { "c_cutA", "arc", -30, 172, ang = 54, off = 1.15, up = 0 },
+        { "c_dash", "beam", ang = 3, off = 1.7, up = 0 },
+        { "c_cutB", "arc", 246, 62, ang = -48, off = 1.10, up = 0 },
+        { "c_run", "fly", -30, 172, ang = 30, off = 0.9, up = 0 },
+        { "c_dash", "line", ang = -62, off = 1.0, up = 1.7 },
+        { "c_cutB", "arc", 246, 62, ang = -40, off = 1.0, up = 1.1 },
+        { "c_cutA", "ring", ang = 20, off = 0.7, up = 0 },
+        { "c_run", "line", ang = 38, off = 1.2, up = 0 },
+    }
+    local RINGS = { { 0.26, -14 }, { 0.55, 32 }, { 0.40, -48 }, { 0.80, 70 } }        -- { how high for its width, its tilt }
+    -- on his heels, both knees on the ground (k = how far he is down). A foot has to be sent to where its ankle comes to (ax, ay) with the pitch p (see solve in 8)
+    local function heels(k, lean)
+        K.stance(0, 0, 88, lean or 3, k)
+        local p = -170
+        local c, s = cos(p * D2R), sin(p * D2R)
+        local fx, fy = TOE[1] * c - TOE[2] * s - TOE[1], TOE[1] * s + TOE[2] * c - 1
+        T.f1x, T.f1y, T.f1p = -19 + fx, 7 + fy, p
+        T.f2x, T.f2y, T.f2p = -25 + fx, 7 + fy, p
+        T.a2, T.r2, T.gs = lerp(T.a2, 34, k), lerp(T.r2, 50, k), 0         -- (his far hand on his knee)
+    end
+    local function look()
+        local n, x0, y0 = 0, S.A.x, S.A.y
+        for _, R in pairs(S.life.roots) do
+            if R.x and not (R.gone or R.piece) and n < 20 then
+                local d, h = abs(R.x - x0), R.y - y0
+                if d < CONFIG.SIT_FAR + 0.8 and h > -1.5 and h < 3.8 then n = n + 1; R.sitK = d; IN[n] = R end
+            end
+        end
+        for i = seqLen(IN), n + 1, -1 do IN[i] = nil end
+        safeSort(IN, "sitK")
+        for i = n, CONFIG.SIT_MOST + 1, -1 do IN[i] = nil end
+        IN.n = min(n, CONFIG.SIT_MOST)
+    end
+    function K.sitOff()                                     -- (it is over: nobody stays behind frozen)
+        for i = 1, seqLen(WAVES) do WAVES[i].on = false end
+        for i = seqLen(IN), 1, -1 do local R = IN[i]; if R then K.letGo(R) end; IN[i] = nil end
+        IN.n = 0
+        S.body = 1
+        K.fire((S.phase == 2 and not S.down) and 1 or 0)
+    end
+    function K.startSit(R)
+        local dir, x, y, C = S.face, S.A.x, S.A.y, CONFIG
+        if not S.auto and abs(S.wantVx or 0) > 0.05 then dir = (S.wantVx > 0) and 1 or -1
+        elseif R and R.x and abs(R.x - x) > 0.3 then dir = (R.x > x) and 1 or -1 end
+        K.turnNow(dir)
+        S.act = { kind = "sit", t0 = S.t, still = true, faces = true, phase = "down", i = 0, g = 0 }
+        S.cd.storm = S.t + C.SIT_COOLDOWN + C.SIT_DOWN + C.SIT_STILL + C.SIT_TIME + C.SIT_HUSH + 1.2
+        if not S.sword then K.swordOut(true); playCues(C.CUE_DRAWN) end
+        K.copyAt("c_dash", x, y, 1, 0.45, C.COPY_ALPHA, 0, 15, 0); K.copyAt("c_dash", x, y, -1, 0.45, C.COPY_ALPHA, 0, -15, 0)
+        K.glitch(1.2); K.night(0.75, C.SIT_DOWN + C.SIT_STILL + 0.4)
+        playCues(C.CUE_SIT)
+        S.n.sits = (S.n.sits or 0) + 1
+        log("[Yoru] he sits down")
+    end
+    -- HE ONLY FLICKERS: he is torn, and a picture of him that sits as he does jumps out of him, to this side, to that side, sometimes far; for a moment he himself is
+    -- hardly there. much = 0..1
+    local function flicker(A, much)
+        if S.t < (A.gT or 0) then return end
+        local G, n = CONFIG.SIT_GLITCH, A.g + 1
+        A.g, A.gT = n, S.t + G[1] * rand(0.7, 1.3)
+        if CONFIG.GLITCH <= 0 then return end
+        K.glitch(lerp(1.1, 2.3, much))
+        local d = ((n % 2 == 0) and 1 or -1) * ((n % 5 == 0) and rand(0.6, 1) or rand(0.10, 0.42)) * G[2] * lerp(0.6, 1, much)
+        K.copyAt("c_sit", S.A.x + d, S.A.y + ((n % 7 == 3) and rand(0.05, 0.22) or 0), S.face, 0.075, 0.95)
+        local gone = n % 6 == 4
+        if gone or S.body < 1 then S.body = gone and 0.34 or 1 end
+        if n % 4 == 0 then playCues(CONFIG.CUE_GLITCH, 0.8) end
+    end
+    -- the flying cuts go on: whoever one of them has just come past is cut (with many of them each cut takes every second or third one: enough for the game to do)
+    local function wavesStep(A)
+        local way, g = CONFIG.SIT_SPEED * S.dt, max(1, math.ceil(IN.n / 3))
+        for i = 1, seqLen(WAVES) do
+            local w = WAVES[i]
+            if w.on then
+                w.x, w.d = w.x + w.dir * way, w.d + way
+                for j = 1, IN.n do
+                    local R = IN[j]
+                    if R and R.x and not R.gone and (R.sitW or 0) < w.id and (w.x - R.x) * w.dir >= 0 and (R.x - w.x0) * w.dir > 0.6 then
+                        R.sitW = w.id
+                        if (j + w.id) % g == 0 then
+                            K.hold(R, 1.2)
+                            K.cutLiving(R, R.x, R.y, w.dir, CONFIG.SIT_DAMAGE, (w.dir > 0) and 24 or 156, nil, false, true)
+                            A.hit = true
+                        end
+                    end
+                end
+                if w.d > CONFIG.SIT_FAR then w.on = false end
+            end
+        end
+    end
+    -- ONE CUT, by an afterimage of its own. They are all right round him; every second one goes to somebody who is near (or, now and then, to somebody further away)
+    local function cutOne(A)
+        A.i = A.i + 1
+        local C, n, x, y = CONFIG, A.i, S.A.x, S.A.y
+        local much = n / C.SIT_CUTS
+        local D = HOW[(n - 1) % seqLen(HOW) + 1]
+        local s, near = lerp(C.SIT_SIZE[1], C.SIT_SIZE[2], much), C.SIT_NEAR
+        if n % 10 == 1 then look() end
+        local R = nil
+        if n % 2 == 0 and D[2] ~= "fly" then
+            for _ = 1, IN.n do
+                A.who = (A.who or 0) % IN.n + 1
+                local q = IN[A.who]
+                if q and q.x and not q.gone and (abs(q.x - x) < near + 2.2 or n % 6 == 0) then R = q; break end
+            end
+        end
+        local cx, cy, px, py, f
+        if R then
+            px, py = R.x + rand(-0.12, 0.12), R.y + rand(-0.15, 0.25)
+            -- from which side? In turns; but never so that the afterimage would stand in him
+            f = (floor(n / 4) % 2 == 0) and 1 or -1
+            if abs(px - f * D.off - x) < 0.6 then f = -f end
+            cx, cy = px - f * D.off, y + D.up
+        else
+            -- nobody: it cuts the air beside him, now on this side, now on that side, some of them turned towards him
+            A.side = -(A.side or 1)
+            f = (n % 3 == 0 and D[2] ~= "fly") and -A.side or A.side
+            cx, cy = x + A.side * lerp(0.55, near, rand(0, 1) ^ 1.3), y + ((D.up > 0) and D.up or (n % 5 == 0) and rand(0.3, 1.1) or 0)
+            px, py = cx + f * D.off * 0.6, y + rand(0.35, 2.3)
+        end
+        K.copyAt(D[1], cx, cy, f, 0.17, C.COPY_ALPHA, D.up * 15, f * 6, -D.up * 4)
+        local ang = D.ang + rand(-14, 14)
+        if D[2] == "arc" then K.shine(cx - f * 0.1, cy + 1.36, f, D[3], D[4], 0.03, 0.15, s, 1, 0, 0.02)
+        elseif D[2] == "line" then K.cutLine(px, py + 0.1, ang * f, 4.4 * s, 0.19)
+        elseif D[2] == "beam" then K.beam(px - f * 2.6 * s, px + f * 2.6 * s, py + rand(-0.1, 0.25), 0.50 * s, 0.04, 0.12)
+        elseif D[2] == "ring" then local O = RINGS[floor(n / 8) % seqLen(RINGS) + 1]; K.ring(R and px or x + rand(-0.3, 0.3), R and py + 0.1 or y + rand(0.7, 1.4), 4.0 * s, O[1], O[2] * f, f, 0.04, 0.16, O[1] < 0.3)
+        else
+            K.shine(cx, y + 0.95, f, D[3], D[4], 0.02, C.SIT_FAR / C.SIT_SPEED, 0.95 * s, 1, 0.01, 0.04, 0, f * C.SIT_SPEED)
+            local w = WAVES[floor(n / 8) % seqLen(WAVES) + 1]
+            w.on, w.x, w.x0, w.d, w.dir, w.id = true, cx, x, 0, f, n
+        end
+        if R then
+            K.hold(R, 1.2)                                  -- (it cannot get out of the way, and it does not fall)
+            K.cutLiving(R, px, py, f, C.SIT_DAMAGE, (f > 0) and ang or 180 - ang, nil, false, true)
+            A.hit = true
+            if S.t > (A.biteT or 0) then A.biteT = S.t + 0.07; playCues(C.CUE_BITE) end
+        end
+        if n % 17 == 3 then
+            local objs, no = objsIn(x, y + 0.8, C.SIT_FAR, 1.0, 5)
+            for i = 1, no do K.cutThing(objs[i], (objs[i].x >= x) and 1 or -1, C.SIT_DAMAGE * 2, C.SLASH_PUSH[1]) end
+        end
+        if n % 12 == 5 then K.shardsAt(x, y + 1.2, 3.4 * s, 0.34) elseif n % 9 == 4 then K.smoke(cx, y + 0.42, 2.8, 0.6, f * 5) end
+        -- (more cuts than ears can tell apart: a sound every 0.05 seconds)
+        if S.t > (A.sndT or 0) then
+            A.sndT, A.snd = S.t + 0.05, (A.snd or 0) + 1
+            playCues((A.snd % 2 == 0) and C.CUE_CUT1 or C.CUE_CUT2, 0.85)
+            if A.snd % 3 == 0 then playCues(C.CUE_ECHO, 0.8) end
+        end
+        K.kick(f * 0.05, sin(ang * D2R) * 0.05); K.shake(0.02 + 0.05 * much, 0.09)
+    end
+    -- A WHOLE BALL OF CUTS round him, bigger and bigger (its pictures: see K.ball)
+    local function ballStep(A)
+        if S.t < (A.ballT or 0) then return end
+        local C, much = CONFIG, A.i / CONFIG.SIT_CUTS
+        A.ballT = S.t + lerp(C.SIT_BALL[1], C.SIT_BALL[2], much)
+        K.ball(S.A.x + rand(-0.2, 0.2), S.A.y + 0.95 + rand(-0.1, 0.2), lerp(1.5, C.SIT_NEAR + 0.7, much) * rand(0.86, 1.08), 0.13, C.SIT_COLOR, 1, nil, C.SIT_FRONT)
+    end
+    -- the last one: the next two of the row, one on each side
+    local ROW = { { 1.2, "c_dash", "arc" }, { 2.6, "c_cutA", "line" }, { 4.0, "c_cutB", "arc" }, { 5.6, "c_run", "beam" } }
+    local function rowStep(A)
+        A.row = A.row + 1
+        local D, x, y, far = ROW[A.row], S.A.x, S.A.y, CONFIG.SIT_FAR
+        if not D then return end
+        for f = -1, 1, 2 do
+            local px = x + f * D[1]
+            K.copyAt(D[2], px, y, f, 0.5, CONFIG.COPY_ALPHA, 0, f * 14, 0)
+            if D[3] == "arc" then K.shine(px + f * 0.2, y + 1.2, f, -40, 170, 0.03, 0.34, 1.9, 1, 0.02 * A.row, 0, 0, f * 9)
+            elseif D[3] == "line" then K.cutLine(px + f * 1.2, y + 1.7, 90 - f * 14, 8.5, 0.50, 0.02, 1.2)
+            else K.beam(px, x + f * (far + 4), y + 0.95, 1.5, 0.20, 0.55) end
+        end
+    end
+    function K.sitStep(A)
+        local q = S.t - A.t0
+        if A.phase ~= "last" then
+            -- HE SITS AND DOES NOT MOVE: the sword level before him, his head a little lowered
+            heels(easeIO(q / CONFIG.SIT_DOWN))
+            T.quick = 2.0
+            T.a1, T.r1, T.b, T.gk, T.head = 50, 50, 93, 1, 9
+            wavesStep(A)
+        end
+        if A.phase == "down" then
+            if q < CONFIG.SIT_DOWN then return end
+            A.phase, A.p0 = "still", S.t
+            playCues(CONFIG.CUE_LAND); K.dustAt(S.A.x, S.A.y, 2, 0.9)
+            K.fire(1.3)
+            local x, y = K.W(J.hx1 + 40, J.hy1)
+            K.flare(x, y, 10, CONFIG.SIT_STILL); K.blue(0.60, 1.1)
+            return
+        end
+        if A.phase == "still" then
+            q = S.t - A.p0
+            flicker(A, 0.3 * q / CONFIG.SIT_STILL)
+            if q > (A.mistT or 0) then A.mistT = q + 0.16; K.smoke(S.A.x + rand(-2, 2), S.A.y + 0.2, 2.8, 0.7, rand(-1, 1), nil, 0.45, 0.45, 0.2) end
+            if q < CONFIG.SIT_STILL then return end
+            A.phase, A.p0 = "cuts", S.t
+            K.night(0.9, CONFIG.SIT_TIME + CONFIG.SIT_HUSH + 1.4)
+            return
+        end
+        if A.phase == "cuts" then
+            local z, N = S.t - A.p0, CONFIG.SIT_CUTS
+            flicker(A, 0.3 + 0.7 * A.i / N)
+            if A.i < N then
+                ballStep(A)
+                if z >= CONFIG.SIT_TIME * (1 - (1 - A.i / N) ^ 1.4) then cutOne(A) end
+                return
+            end
+            if z < CONFIG.SIT_TIME + 0.12 then return end
+            A.phase, A.p0 = "hush", S.t
+            S.body = 1
+            K.night(1, CONFIG.SIT_HUSH + 1.4)
+            K.hushSound(CONFIG.SIT_HUSH)
+            look()
+            for i = 1, IN.n do if IN[i] and not IN[i].gone then K.hold(IN[i], CONFIG.SIT_HUSH + 1.0) end end
+            K.fire(1.5)
+            return
+        end
+        if A.phase == "hush" then
+            -- NOTHING MOVES, not even the flicker: only a light on his sword
+            q = S.t - A.p0
+            if not A.glint and q > CONFIG.SIT_HUSH * 0.35 then A.glint = true; local x, y = K.tip(); K.flare(x, y, 8, CONFIG.SIT_HUSH - q, "tip"); K.blue(0.62, 1.1) end
+            if q < CONFIG.SIT_HUSH then return end
+            -- ALL AT ONCE
+            A.phase, A.p0, A.j, A.row = "last", S.t, 0, 0
+            local f, x, y, far = S.face, S.A.x, S.A.y, CONFIG.SIT_FAR
+            K.night(1, 1.0); K.flash(1); K.fire(1.2, 1.0)
+            K.ball(x, y + 0.95, 4.2, 0.42, CONFIG.SIT_COLOR); K.ball(x, y + 0.95, 5.2, 0.55, CONFIG.SIT_COLOR)
+            K.ring(x, y + 0.16, far * 2.1, 0.06, 0, f, 0.22, 0.60, false, 0, 0.10); K.ring(x, y + 0.9, 5.0, 0.24, f * -5, f, 0.10, 0.34, false, 0, 0.08)
+            K.shardsAt(x, y + 1.5, far * 1.3, 1.1)
+            K.smoke(x + 3, y + 0.6, 6.5, 1.3, 8); K.smoke(x - 3, y + 0.6, 6.5, 1.3, -8)
+            K.glitch(2); K.shake(0.24, 0.50); K.kick(0, -0.30)
+            playCues(CONFIG.CUE_SITLAST); playCues(CONFIG.CUE_SLAM)
+            return
+        end
+        -- he still sits as before. The row runs outwards, one on each side in every picture; everybody is hit, from him outwards, three in a picture; then all stands still,
+        -- and then they fly
+        q = S.t - A.p0
+        T.quick = 2.4
+        local up = easeIO((q - 0.60) / 0.26)                -- (then he gets up)
+        local a2, r2 = T.a2, T.r2
+        heels(1 - up, 3 * (1 - up))
+        T.a1, T.r1, T.b, T.gk = lerp(50, 76, up), lerp(50, 70, up), 93 + 6 * up, 1
+        T.a2, T.r2, T.head = lerp(34, a2, up), lerp(50, r2, up), 9 * (1 - up)
+        if A.row < seqLen(ROW) then rowStep(A) end
+        if q >= 0.03 and not A.done then
+            for _ = 1, 3 do
+                if A.j < IN.n then
+                    A.j = A.j + 1
+                    local R = IN[A.j]
+                    if R and R.x and not R.gone then
+                        local d = (R.x >= S.A.x) and 1 or -1
+                        K.cutLiving(R, R.x, R.y, d, CONFIG.SIT_LAST, (d > 0) and rand(-10, 26) or 180 - rand(-10, 26), CONFIG.SIT_PUSH, true, A.j <= 3)
+                        A.hit = true
+                    end
+                end
+            end
+            if A.j >= IN.n and A.row >= seqLen(ROW) then
+                A.done = true
+                local objs, no = objsIn(S.A.x, S.A.y + 1.2, CONFIG.SIT_FAR, 2.0, 6)
+                for i = 1, no do K.cutThing(objs[i], (objs[i].x >= S.A.x) and 1 or -1, CONFIG.SIT_LAST, CONFIG.SIT_PUSH) end
+                if IN.n > 0 then playCues(CONFIG.CUE_CUTS) end
+                for i = seqLen(IN), 1, -1 do IN[i] = nil end
+                IN.n = 0
+                K.hitStop(0.17)
+            end
+            return
+        end
+        if q < 0.60 then return end
+        if not A.light then A.light = true; K.night(0) end
+        if A.up0 or (up >= 1 and P.drop < 16) then A.up0 = A.up0 or S.t; K.flick(A, (S.t - A.up0) / 0.20) end
+        A.free = A.up0 ~= nil
+        if A.up0 and S.t - A.up0 > 0.24 then K.endAct() end
+    end
+end
+
+---------------------------------------------------------------------
+-- 38. THE WHITE CUT, only in his second phase. He raises the sword upright before his face, it gets black round him, and nobody can move any more. YOUR CAMERA goes right up to his
+--     face. All colours are gone, only his eye and the blood stay red, and his eye is mirrored in the blade; a light runs up the blade and through his eye; silence. Then the camera shoots far out: ONE HUGE THIN WHITE
+--     CUT from edge to edge in a black world, and he is white too. And then the world is white, everything in it is black, and one after the other whatever is in the way of
+--     the cut is gone. Light and colours come back, and the camera is where you had it (the camera itself: 14b in the world's part)
+---------------------------------------------------------------------
+do
+    local WHITE, BLACK = { 1, 1, 1 }, { 0, 0, 0 }
+    local LEFT = { n = 0 }                                  -- (what was deleted just now: is it really gone? See sweep)
+    -- SOMEBODY OR SOMETHING IS GONE FOR GOOD: every part is deleted, one by one, then what is left of it
+    local function deleteAll(rid, parts)
+        LEFT.n = LEFT.n + 1; LEFT[LEFT.n] = rid
+        for i = seqLen(parts), 1, -1 do
+            local p = parts[i]
+            if p and p._id then BUD.n = BUD.n + 1; S.gone[p._id] = true; ecall(p, "delete") end
+        end
+        local e = ent(rid)
+        if e and isValid(e) then BUD.n = BUD.n + 1; ecall(e, "delete") end
+        S.life.cls[rid] = "never"
+        S.n.erased = (S.n.erased or 0) + 1
+    end
+    function K.erase(R)
+        if not R or R.gone then return false end
+        K.letGo(R)
+        R.gone, R.eaten = true, true
+        deleteAll(R.rid, R.parts)
+        return true
+    end
+    -- a moment later: whatever is still there although it was deleted is taken away in another way
+    local function sweep()
+        for _ = 1, 3 do
+            local n = LEFT.n
+            if n < 1 then return end
+            local id = LEFT[n]
+            LEFT[n], LEFT.n = nil, n - 1
+            local e = ent(id)
+            if e and isValid(e) then
+                BUD.n = BUD.n + 4
+                if spawn and type(spawn.destroy) == "function" then pcall(spawn.destroy, id) end
+                ecall(e, "setCollisionEnabled", 0); ecall(e, "setVisible", 0); ecall(e, "setHealth", 0)
+            end
+        end
+    end
+    -- WHAT IS IN ITS WAY: V[1] .. V[V.n], from him outwards. Each one: its parts, whether it is a living (R), a thing, or something hidden (the block of another creature: that is only
+    -- hurt), and how all its parts looked before they were made black. V.ball: not along the cut, but everything so near all round him (his last attack, 39)
+    local V = { n = 0, x = 0, y = 0, feet = 0, till = 0, pieces = 0, seen = {} }
+    local MAP = { i = 0 }                                   -- (the list of everything on the map; a few of them are looked at in each picture)
+    local function inWay(x, y)
+        if V.ball then return (x - V.x) ^ 2 + (y - V.y) ^ 2 < (V.ball + 0.5) ^ 2 end
+        local H = CONFIG.WHITE_HIGH
+        return abs(x - V.x) < CONFIG.WHITE_FAR and y - V.y > H[1] and y - V.y < H[2]
+    end
+    -- A THING COUNTS WITH ALL ITS SIZE: a house is in the way although its middle is high above the cut. (The game tells the middle and the size of the box round it; should it tell
+    -- two corners, that is understood as well.) Never taken: the floor he stands on, what lies deeper than his feet, and what is as big as the map
+    local function thingInWay(parts)
+        local x0, x1, y0, y1 = 1e9, -1e9, 1e9, -1e9
+        for i = 1, min(seqLen(parts), 6) do
+            local x, y = getPos(parts[i])
+            if x then
+                local a, b, c, d = call(parts[i], "getBounds")
+                local hw, hh = 0.25, 0.25
+                if fin(a) and fin(b) and fin(c) and fin(d) then
+                    if abs(x - a) + abs(y - b) <= abs(x - (a + c) / 2) + abs(y - (b + d) / 2) then x, y, hw, hh = a, b, abs(c) / 2, abs(d) / 2
+                    else x, y, hw, hh = (a + c) / 2, (b + d) / 2, abs(c - a) / 2, abs(d - b) / 2 end
+                else
+                    a, b = call(parts[i], "getSize")
+                    if fin(a) and fin(b) then
+                        local t = call(parts[i], "getAngle")
+                        t = fin(t) and t * D2R or 0
+                        hw, hh = (abs(a * cos(t)) + abs(b * sin(t))) / 2, (abs(a * sin(t)) + abs(b * cos(t))) / 2
+                    end
+                end
+                x0, x1, y0, y1 = min(x0, x - hw), max(x1, x + hw), min(y0, y - hh), max(y1, y + hh)
+            end
+        end
+        local wide = x1 - x0
+        if wide < 0 or max(wide, y1 - y0) > CONFIG.WHITE_HUGE or y1 < V.feet + 0.08 or (wide > 4 and y1 < V.feet + 0.35) then return false end
+        if V.ball then return (V.x - clamp(V.x, x0, x1)) ^ 2 + (V.y - clamp(V.y, y0, y1)) ^ 2 < V.ball ^ 2 end
+        return x1 > V.x - CONFIG.WHITE_FAR and x0 < V.x + CONFIG.WHITE_FAR and y0 < V.y + CONFIG.WHITE_HIGH[2]
+    end
+    local function addOne(rid, R, parts, x, y, hidden, piece)
+        if piece then
+            if V.pieces >= CONFIG.WHITE_PIECES then return end
+            V.pieces = V.pieces + 1
+        elseif V.n - V.pieces >= CONFIG.WHITE_MOST then return end
+        V.n = V.n + 1
+        V[V.n] = { rid = rid, R = R, parts = parts, x = x, y = y, d = V.ball and sqrt((x - V.x) ^ 2 + (y - V.y) ^ 2) or abs(x - V.x), hidden = hidden, look = {}, k = 0 }
+        if R then K.hold(R, V.till - S.t) end               -- (nobody gets away)
+    end
+    local function lookAtMap()
+        local l = MAP.list
+        if not l then return end
+        local asked, C = 0, CONFIG
+        local far, high = (V.ball or C.WHITE_FAR) + C.WHITE_HUGE / 2, C.WHITE_HUGE / 2 + 3
+        for _ = 1, 60 do                                    -- (most of the list are his own pictures: they cost nothing)
+            if asked >= C.WHITE_LOOK or over() then return end
+            local v = l[MAP.i + 1]
+            if v == nil then MAP.list = nil; return end
+            MAP.i = MAP.i + 1
+            local id = idOf(v)
+            if id and id ~= 0 and not S.own[id] then
+                asked = asked + 1
+                local x, y = getPos(toEntity(v))
+                local rid = x and abs(x - V.x) < far and abs(y - V.y) < high and rootIdOf(id)
+                if rid and not S.own[rid] and not V.seen[rid] then
+                    V.seen[rid] = true
+                    asked = asked + 4                       -- (a look at a whole body is a dozen calls)
+                    local what, parts, _, nm = K.classify(rid, false, true)
+                    if what == "living" then
+                        if inWay(x, y) then addOne(rid, { rid = rid, parts = parts, core = parts[2] or parts[1], x = x, y = y }, parts, x, y) end
+                    elseif what == "obj" and C.WHITE_THINGS and parts and parts[1] and not containsAny(nm, C.WHITE_SPARE) and thingInWay(parts) then
+                        local seen = call(parts[1], "isVisible")
+                        local _, _, _, al = call(parts[1], "getColor")
+                        addOne(rid, nil, parts, x, y, seen == 0 or seen == false or (fin(al) and al < 0.05), containsAny(nm, C.BODY_WORDS))
+                    end
+                end
+            end
+        end
+    end
+    -- all of them are made black, a few parts in each picture (nobody sees it: the screen is black), and are taken to the front of it. When the screen turns white they are what is seen
+    -- (in his last attack they keep their colours: they stand in the light of the cuts)
+    local FRONT = 7920
+    local function darken()
+        local n = 0
+        for i = 1, V.n do
+            local q = V[i]
+            while not q.hidden and not q.done and q.k < seqLen(q.parts) do
+                if n >= CONFIG.WHITE_LOOK or over() then return end
+                q.k, n = q.k + 1, n + 1
+                local p, j, w = q.parts[q.k], (q.k - 1) * 6, q.look
+                w[j + 1], w[j + 2] = call(p, "getSortingLayer")
+                if not V.ball then w[j + 3], w[j + 4], w[j + 5], w[j + 6] = call(p, "getColor") end
+                if fin(w[j + 3]) then call(p, "setColor", 0, 0, 0, fin(w[j + 6]) and w[j + 6] or 1) end
+                if fin(w[j + 2]) then call(p, "setSortingLayer", "Default", FRONT + clamp(w[j + 2], -8, 8)) end
+            end
+        end
+    end
+    -- they look as they did before (it was interrupted, or nobody is to be deleted)
+    local function undarken(q)
+        for k = 1, q.k do
+            local p, j, w = q.parts[k], (k - 1) * 6, q.look
+            if p and not S.gone[p._id] then
+                if fin(w[j + 3]) then call(p, "setColor", w[j + 3], w[j + 4], w[j + 5], fin(w[j + 6]) and w[j + 6] or 1) end
+                if fin(w[j + 2]) then call(p, "setSortingLayer", w[j + 1] or "Default", w[j + 2]) end
+            end
+        end
+        q.k = 0
+    end
+    -- HIS FACE: the picture is where his head really is, and as big. When the camera cannot get there (the game does not let it so near, it follows something, or you have switched it
+    -- off), the picture goes to the middle of the screen and grows until it fills it. g = 0..1
+    local Fc = { c = nil, x = 0, y = 0, m = 1 }
+    local function faceOff() if Fc.c then give(Fc.c); Fc.c = nil end end
+    local function faceAt(A, g, dx, col, zoom)
+        if not Fc.c then Fc.c = take("face"); if not Fc.c then return end end
+        local E = EFFECT.face
+        local cx, cy, z = K.camSee()
+        local m0 = E.px * PXM / TEXEL
+        local x, y, m = A.fx, A.fy, m0
+        if cx then
+            local m1 = 2 * z / (E.tall * TEXEL)
+            if abs(m1 / m0 - 1) > 0.12 or max(abs(cx - x), abs(cy - y)) > z * 0.25 then m = m0 * (m1 / m0) ^ g; x, y = lerp(x, cx, g), lerp(y, cy, g) end
+        end
+        m = m * (zoom or 1)
+        Fc.x, Fc.y, Fc.m = x, y, m * TEXEL
+        sprScale(Fc.c, m * A.dir, m)
+        sprMove(Fc.c, x + dx * E.px * PXM * A.dir * (m / m0), y, 0)
+        sprColor(Fc.c, col[1], col[2], col[3], 1)
+        sprShow(Fc.c)
+    end
+    local function onFace(A, u, v)                          -- (a pixel of that picture, in the world)
+        local E = EFFECT.face
+        return Fc.x + A.dir * (u - E[1] / 2) * Fc.m, Fc.y + (E[2] / 2 - v) * Fc.m
+    end
+    -- the camera on its way from one place to the other: k = 0..1. What it shows grows evenly, and the point it goes to stays where it is in the picture
+    local function glide(k, x0, y0, z0, x1, y1, z1)
+        k = clamp(k, 0, 1)
+        local z = z0 * (z1 / z0) ^ k
+        local w = (abs(z0 - z1) < 0.02) and 1 - k or (z - z1) / (z0 - z1)
+        K.camTo(x1 + (x0 - x1) * w, y1 + (y0 - y1) * w, z)
+    end
+    function K.whiteOff(A)                                  -- (it is over, or it was interrupted: everything is as it was)
+        faceOff()
+        if A.fig then A.fig.life = 0; A.fig = nil end
+        for i = V.n, 1, -1 do
+            local q = V[i]
+            if q.k > 0 and not q.done then undarken(q) end
+            if q.R then K.letGo(q.R) end
+            V[i] = nil
+        end
+        V.n, V.pieces, V.seen, MAP.list = 0, 0, {}, nil
+        K.night(0, 0, nil, 0.3); K.camBack(0.35)
+        for i = 1, seqLen(S.big) do local q = S.big[i]; if q.kind == "wcut" then q.life = min(q.life, S.t - q.t0 + 0.05) end end
+        S.shade = 1
+        K.fire((S.phase == 2 and not S.down) and 1 or 0)
+    end
+    function K.askWhite(R)
+        if S.phase == 2 then K.startWhite(R)
+        else K.glitch(0.7); playCues(CONFIG.CUE_GLITCH); log("[Yoru] WHITE CUT: only in his second phase") end
+    end
+    function K.startWhite(R)
+        local dir, C, x, y = S.face, CONFIG, S.A.x, S.A.y
+        if not S.auto and abs(S.wantVx or 0) > 0.05 then dir = (S.wantVx > 0) and 1 or -1
+        elseif R and R.x and abs(R.x - x) > 0.3 then dir = (R.x > x) and 1 or -1 end
+        K.turnNow(dir)
+        local all = C.WHITE_NEAR + C.WHITE_FACE + C.WHITE_BLACK + C.WHITE_WHITE
+        local A = { kind = "white", t0 = S.t, still = true, faces = true, dir = dir, phase = "near", x = x, y = y, j = 0 }
+        S.act = A
+        S.cd.white = S.t + C.WHITE_COOLDOWN + all + C.WHITE_BACK
+        if not S.sword then K.swordOut(true); playCues(C.CUE_DRAWN) end
+        K.night(1, all + 1.5, "black", C.WHITE_NEAR * 0.7)
+        K.glitch(1.2); K.fire(1.2)
+        K.hushSound(0); playCues(C.CUE_WHITENEAR)
+        -- everybody it knows cannot move any more; then the rest of the map is looked through
+        V.x, V.y, V.feet, V.till, V.seen, V.n, V.pieces, V.ball = x, y + C.WHITE_AT, y, S.t + all + 0.4, {}, 0, 0, nil
+        for _, R1 in pairs(S.life.roots) do
+            if R1.x and not R1.gone and inWay(R1.x, R1.y) then V.seen[R1.rid] = true; addOne(R1.rid, R1, R1.parts, R1.x, R1.y, false, R1.piece) end
+        end
+        MAP.list, MAP.i = K.mapList(), 0
+        A.cam = K.camTake(all + C.WHITE_BACK + 1)
+        S.n.whites = (S.n.whites or 0) + 1
+    end
+    function K.whiteStep(A)
+        local C, q, E = CONFIG, S.t - A.t0, EFFECT.face
+        local x, y, f = A.x, A.y, A.dir
+        if A.phase == "near" then
+            -- HE RAISES THE SWORD upright before his face; and the camera goes to it
+            local k = easeIO(q / (C.WHITE_NEAR * 0.75))
+            T.quick = 2.8
+            K.stance(26, -34, 12, 6, k)
+            local W = C.WHITE_POSE
+            T.a1, T.r1, T.b, T.gk, T.head = W[1], W[2], W[3], 1, W[4]
+            T.a2, T.r2, T.gs = lerp(T.a2, -22, k), lerp(T.r2, 62, k), 0
+            lookAtMap()
+            if J.nx then
+                -- (where the middle of the close-up is: it is that picture that tells where in it his neck is)
+                local nx, ny = K.W(J.nx, J.ny)
+                local m = E.px * PXM
+                A.fx, A.fy, A.fz = nx + f * (E[1] / 2 - E.neck[1]) * m, ny + (E.neck[2] - E[2] / 2) * m, E.tall * m / 2
+                local c0 = A.cam
+                if c0 then glide(easeIO(q / C.WHITE_NEAR), c0.x, c0.y, c0.z, A.fx, A.fy, A.fz) end
+            end
+            if q < C.WHITE_NEAR or not A.fx then return end
+            A.phase, A.p0 = "face", S.t                     -- (and in the same picture his face is there)
+            S.hidden = true
+            playCues(C.CUE_WHITEFACE)
+        end
+        if A.phase == "face" then
+            q = S.t - A.p0
+            local F = C.WHITE_FACE
+            lookAtMap(); if not MAP.list or q > F * 0.4 then darken() end
+            -- it creeps still nearer. In the first moment the picture is torn: red to one side, light blue to the other
+            local near = 1 - 0.09 * q / F
+            if A.cam then K.camTo(A.fx, A.fy, A.fz * near) end
+            local n = floor(q / 0.034)
+            if n < 4 and C.GLITCH > 0 then faceAt(A, min(1, q / 0.10), (n % 2 == 0) and -3 or 3, (n % 2 == 0) and C.WHITE_TORN[1] or C.WHITE_TORN[2])
+            else faceAt(A, min(1, q / 0.10), 0, WHITE) end
+            -- THE LIGHT runs up the blade to where his eye is mirrored in it. Then a thin line of light goes through his eye, from edge to edge
+            local L0, L1 = F * 0.26, F * 0.50
+            if q >= L0 and q < L1 then
+                local k = ((q - L0) / (L1 - L0)) ^ 1.6
+                if S.t > (A.glT or 0) then
+                    A.glT = S.t + 0.028
+                    local gx, gy = onFace(A, lerp(E.blade[1], E.blade[3], k), lerp(E.blade[2], E.blade[4], k))
+                    K.cutLine(gx, gy, 0, E[2] * Fc.m * lerp(0.25, 0.55, k), 0.085, 0, 0.30, WHITE)
+                end
+            elseif q >= L1 and not A.eye then
+                A.eye = true
+                local gx, gy = onFace(A, E.eye[1], E.eye[2])
+                local h = E[2] * Fc.m
+                K.white(gx, gy, h * 5, h * 0.011, F * 0.40, 0.07)
+                K.cutLine(gx + 0.02 * h, gy, 0, h * 0.9, 0.20, 0, 0.20, WHITE); K.cutLine(gx, gy, 90, h * 0.55, 0.16, 0, 0.20, WHITE)
+                playCues(C.CUE_WHITEEYE)
+            end
+            if not A.quiet and q > F * 0.80 then A.quiet = true; K.hushSound(F * 0.2) end        -- (nothing can be heard)
+            if q < F then return end
+            -- NOW
+            A.phase, A.p0 = "black", S.t
+            faceOff(); K.unmark()
+            A.zx, A.zy, A.zz = x + f * 1.0, y + C.WHITE_LOOK_AT, max(C.WHITE_ZOOM, A.cam and A.cam.z * 1.15 or 0)
+            A.fig = K.copyAt("fig", x, y, f, 60, 1, 0, 0, 0, WHITE)
+            K.white(x + f * 0.8, y + C.WHITE_AT, max(C.WHITE_LINE[1], A.zz * 5), C.WHITE_LINE[2], C.WHITE_BLACK + C.WHITE_WHITE - 0.06, 0.16)
+            K.hushSound(0)
+            K.kick(f * 0.9, 0.25); K.shake(0.30, 0.40)
+            playCues(C.CUE_WHITE)
+            return
+        end
+        q = S.t - A.p0
+        T.quick, T.snap = 3, true
+        local W = C.WHITE_END
+        K.stance(W.f1, W.f2, W.drop, W.lean)
+        T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = W.a1, W.r1, W.b, 1, W.a2, 64, 0, -8
+        if A.phase == "black" then
+            -- A BLACK WORLD: only the cut and he. The camera shoots out, then it goes on a little
+            lookAtMap(); darken()
+            local k = 1 - (1 - clamp(q / C.WHITE_OUT, 0, 1)) ^ 3
+            if A.cam then glide(k, A.fx, A.fy, A.fz * 0.91, A.zx, A.zy, A.zz * (1 + 0.05 * q)) end
+            if q < C.WHITE_BLACK then return end
+            safeSort(V, "d")
+            A.phase, A.p0 = "white", S.t
+            S.whites = (S.whites or 0) + 1
+            A.last = C.LAST_AFTER > 0 and S.whites >= C.LAST_AFTER
+            K.night(1, C.WHITE_WHITE + 0.5, "white")
+            if A.fig then A.fig.fix = BLACK; sprColor(A.fig.c, 0, 0, 0, 1) end
+            playCues(C.CUE_GONE)
+            return
+        end
+        if A.phase == "white" then
+            -- A WHITE WORLD: what is in it is black. One after the other is gone, from him outwards
+            if A.cam then K.camTo(A.zx, A.zy, A.zz * (1 + 0.05 * (C.WHITE_BLACK + q))) end
+            -- THE LAST OF THEM (LAST_AFTER): they are all still there, black in the white world. He does not stop here (39)
+            if A.last then
+                if q < 0.26 then return end
+                log("[Yoru] the white cut, " .. S.whites .. " of " .. C.LAST_AFTER .. ": he does not stop there")
+                if A.fig then A.fig.life = 0; A.fig = nil end
+                S.hidden, S.body, S.shade = false, 1, 1
+                K.startLast()
+                return
+            end
+            local want = floor((q - 0.10) / min(0.05, (C.WHITE_WHITE - 0.16) / max(1, V.n)))
+            for _ = 1, (V.n > 30) and 3 or 2 do
+                if A.j < V.n and A.j < want then
+                    A.j = A.j + 1
+                    local v = V[A.j]
+                    local R, vx, vy, d = v.R, v.x, v.y, (v.x >= x) and 1 or -1
+                    if R then vx, vy = R.x or vx, R.y or vy end
+                    if v.hidden then local O = S.life.objs[v.rid]; if O and not O.gone then K.hurtObj(O, C.WHITE_LAST) end        -- (another creature: it is only hurt, but badly)
+                    elseif C.WHITE_DELETE then
+                        if R then K.erase(R) else local O = S.life.objs[v.rid]; if O then O.gone = true end; deleteAll(v.rid, v.parts) end
+                        K.cutLine(vx, vy + 0.25, 90, 4.6, 0.20, 0, 0.45, BLACK)
+                        if A.j % 2 == 1 then K.smoke(vx, vy, 1.9, 0.6, 0, BLACK, 0.75, 1.3, 1.6) end
+                    else
+                        undarken(v)
+                        if R then K.cutLiving(R, vx, vy, d, C.WHITE_LAST, (d > 0) and 4 or 176, C.WHITE_PUSH, true, A.j <= 3)
+                        else local O = S.life.objs[v.rid]; if O then K.cutThing(O, d, C.WHITE_LAST, C.WHITE_PUSH) end end
+                    end
+                    v.done, A.hit = true, true
+                end
+            end
+            if q < C.WHITE_WHITE or A.j < V.n then return end
+            log("[Yoru] the white cut: " .. ((V.n == 0) and "nothing was in its way" or V.n .. (C.WHITE_DELETE and " in its way are gone" or " in its way were hit"))
+                .. ((C.LAST_AFTER > 0) and " (" .. S.whites .. " of " .. C.LAST_AFTER .. ")" or ""))
+            -- LIGHT AND COLOURS COME BACK, he stands there with the sword stretched out
+            A.phase, A.p0 = "back", S.t
+            if A.fig then A.fig.life = 0; A.fig = nil end
+            S.hidden, S.body, S.shade = false, 1, 0
+            K.night(0, 0, nil, C.WHITE_BACK * 0.9); K.camBack(C.WHITE_BACK)
+            K.glitch(1.6); K.fire(1, 1.0)
+            playCues(C.CUE_WHITEBACK)
+            return
+        end
+        if q > 0.12 then sweep() end
+        S.shade = clamp(q / (C.WHITE_BACK * 0.7), 0, 1)
+        T.snap = q < 0.05
+        if q < C.WHITE_BACK then return end
+        A.free = true
+        K.flick(A, (q - C.WHITE_BACK) / 0.24)
+        if q > C.WHITE_BACK + 0.26 then K.endAct() end
+    end
+
+---------------------------------------------------------------------
+-- 39. THE LAST ATTACK: the third WHITE CUT goes over into it by itself. The cut has gone through everything, but nobody is gone yet: the white world falls back into darkness, and he does not
+--     put the sword down. He stands in one place, low, and nobody round him can move. Then he cuts, in every direction, so quickly that only the ends of his cuts can be seen: A GREAT BALL OF
+--     WHITE CUTS opens round him, wider and wider, and everything it reaches is cut to pieces and gone, livings and things. Silence. And then the whole ball at once, and with it all that
+--     was in the way of the white cut. Nothing can hurt him meanwhile
+---------------------------------------------------------------------
+    -- how he stands at each cut, in turns: { how low, how far forward, his arm, how far out his hand is, the blade, his far arm, his head }. His feet stay where they are
+    V.POSE = { { 14, -6, 178, 69, 236, -26, -6 }, { 30, 28, 40, 68, 30, -58, 2 }, { 36, 40, -34, 66, -62, -70, -8 }, { 20, 16, 146, 68, 200, -60, -4 },
+               { 34, 36, -70, 66, -104, 30, -8 }, { 28, 24, 92, 69, 91, -66, -8 }, { 22, 20, 112, 69, 150, -64, -6 }, { 32, 34, -48, 66, -84, -50, -8 } }
+    function K.lastOff()                                    -- (it is over, or it was interrupted: whoever is still there can move again, and is where he was)
+        for i = V.n, 1, -1 do
+            local q = V[i]
+            if q.k > 0 and not q.done then undarken(q) end
+            if q.R then K.letGo(q.R) end
+            V[i] = nil
+        end
+        V.n, V.pieces, V.seen, V.ball, MAP.list, S.allWhite, S.negative = 0, 0, {}, nil, nil, nil, nil
+        K.night(0, 0, nil, 0.4); K.camBack(0.45)
+        K.fire((S.phase == 2 and not S.down) and 1 or 0)
+    end
+    function V.newcomers()                                  -- (who is in the ball, or has come into it)
+        for _, R1 in pairs(S.life.roots) do
+            if R1.x and not R1.gone and not V.seen[R1.rid] and inWay(R1.x, R1.y) then V.seen[R1.rid] = true; addOne(R1.rid, R1, R1.parts, R1.x, R1.y, false, R1.piece) end
+        end
+    end
+    function K.startLast()
+        local C, x, y = CONFIG, S.A.x, S.A.y
+        local all = C.LAST_RISE + C.LAST_TIME + C.LAST_HUSH + 0.6
+        local A = { kind = "last", t0 = S.t, still = true, faces = true, dir = S.face, phase = "rise", x = x, y = y, i = 0, j = 0, e = 0, r = 1 }
+        S.act, S.whites, S.allWhite = A, 0, true
+        S.cd.white = S.t + all + C.LAST_BACK + C.WHITE_COOLDOWN
+        if not S.sword then K.swordOut(true) end
+        K.night(C.LAST_DARK, all + 1, "black", 0.001)
+        K.glitch(1.6); K.fire(1.5, 1.0); K.blue(all, 1.15)
+        K.hushSound(0); playCues(C.CUE_RISE); playCues(C.CUE_BEAT)
+        -- whoever stood in the way of the white cut is still there, and still cannot move; now everything else in the ball is looked for, too
+        V.x, V.y, V.feet, V.till, V.seen, V.ball = x, y + 1.0, y, S.t + all + 0.6, {}, C.LAST_SIZE
+        for i = 1, V.n do
+            local q = V[i]
+            V.seen[q.rid] = true
+            if q.R then K.hold(q.R, all + 0.6); q.x, q.y = q.R.x or q.x, q.R.y or q.y end
+            q.d = sqrt((q.x - V.x) ^ 2 + (q.y - V.y) ^ 2)
+        end
+        V.newcomers()
+        MAP.list, MAP.i = K.mapList(), 0
+        A.cam = K.camTake(all + C.LAST_BACK + 1)
+        S.n.lasts = (S.n.lasts or 0) + 1
+        log("[Yoru] his last attack: everything within " .. C.LAST_SIZE .. " metres")
+    end
+    -- those the white cut had made black get their colours back, a few parts in each picture
+    function V.colours()
+        local n = 0
+        for i = 1, V.n do
+            local q = V[i]
+            while not q.done and (q.lit or 0) < q.k do
+                if n >= CONFIG.WHITE_LOOK or over() then return end
+                q.lit, n = (q.lit or 0) + 1, n + 1
+                local p, j, w = q.parts[q.lit], (q.lit - 1) * 6, q.look
+                if p and fin(w[j + 3]) and not S.gone[p._id] then call(p, "setColor", w[j + 3], w[j + 4], w[j + 5], fin(w[j + 6]) and w[j + 6] or 1) end
+            end
+        end
+    end
+    -- somebody or something in the ball is gone, a white cut right through it
+    function V.goneIn(v)
+        local C, R, vx, vy = CONFIG, v.R, v.x, v.y
+        if R then vx, vy = R.x or vx, R.y or vy end
+        local d = (vx >= V.x) and 1 or -1
+        local O = not R and S.life.objs[v.rid]
+        if v.hidden then if O and not O.gone then K.hurtObj(O, C.WHITE_LAST) end
+        elseif C.WHITE_DELETE then
+            if R then K.erase(R) else if O then O.gone = true end; deleteAll(v.rid, v.parts) end
+        else
+            undarken(v)
+            if R then K.cutLiving(R, vx, vy, d, C.WHITE_LAST, (d > 0) and 30 or 150, C.WHITE_PUSH, true, true) elseif O then K.cutThing(O, d, C.WHITE_LAST, C.WHITE_PUSH) end
+        end
+        v.done = true
+        K.cutLine(vx, vy + 0.2, rand(-80, 80), 6.0, 0.22, 0, 0.6, WHITE)
+        if S.t > (V.goneT or -9) then V.goneT = S.t + 0.16; playCues(CONFIG.CUE_BITE); K.smoke(vx, vy, 2.0, 0.5, 0, WHITE, 0.6, 0.9, 0.8) end
+    end
+    -- ONE CUT OF HIS OWN: he is in the next pose at once, afterimages of him are beside him, and one long thin cut goes right through the ball and far beyond it. Everything here is white
+    function V.lastCut(A)
+        A.i = A.i + 1
+        local n, x, y, r = A.i, S.A.x, S.A.y, A.r
+        if n % 5 == 0 then A.dir = -A.dir; K.turnNow(A.dir) end
+        local f, N = A.dir, seqLen(V.POSE)
+        A.pose = V.POSE[(n - 1) % N + 1]
+        K.copyAt(K.COPIES[n % 3 + 1], x + ((n % 2 == 0) and 1 or -1) * rand(0.25, 0.9), y, (n % 4 < 2) and f or -f, 0.13, CONFIG.COPY_ALPHA)
+        if n % 2 == 0 then K.white(x + rand(-0.4, 0.4) * r, y + 1 + rand(-0.02, 0.5) * r, rand(3.0, 5.5) * r, 0.03 + 0.008 * r, 0.05, 0.10, rand(-75, 75))
+        else K.cutLine(x + rand(-0.45, 0.45) * r, y + 1 + rand(-0.05, 0.55) * r, rand(-85, 85), rand(1.1, 1.7) * r, 0.15, 0, 0.35, WHITE) end
+        if n % 6 == 4 then K.smoke(x + rand(-1, 1) * r * 0.5, y + 0.5, 4.5, 0.8, f * 3, nil, 0.5) end
+        -- whoever is still there is cut again and again
+        for _ = 1, V.n do
+            A.who = (A.who or 0) % V.n + 1
+            local v = V[A.who]
+            if v and v.R and not v.done and v.cutT and v.R.x and not v.R.gone then
+                local d = (v.R.x >= x) and 1 or -1
+                K.cutLiving(v.R, v.R.x, v.R.y, d, CONFIG.LAST_DAMAGE, (d > 0) and rand(-60, 60) or 180 - rand(-60, 60), nil, false, true)
+                break
+            end
+        end
+        K.glitch(1.1); K.kick(rand(-0.14, 0.14), rand(-0.12, 0.12)); K.shake(0.07 + 0.05 * r / CONFIG.LAST_SIZE, 0.12)
+        playCues((n % 3 == 0) and CONFIG.CUE_LASTCUT or (n % 3 == 1) and CONFIG.CUE_CUT2 or CONFIG.CUE_CUT1)
+        if n % 6 == 0 then playCues(CONFIG.CUE_SLAM, 0.8) end
+    end
+    function K.lastStep(A)
+        local C, q, x, y = CONFIG, S.t - A.t0, A.x, A.y
+        local size = C.LAST_SIZE
+        if q > 0.15 then sweep() end
+        if A.phase == "rise" or A.phase == "cuts" then
+            V.colours(); lookAtMap(); darken()
+            if S.t > (A.newT or 0) then A.newT = S.t + 0.25; V.newcomers() end
+        end
+        -- the camera: the whole ball fits in, and it goes out a little further all the time
+        if A.cam and A.phase ~= "back" then
+            A.zz = max(size * C.LAST_ZOOM, A.cam.z)
+            local k = 1 - (1 - clamp(q / (C.LAST_RISE * 0.9), 0, 1)) ^ 3
+            glide(k, A.cam.x, A.cam.y, A.cam.z, x, y + size * 0.46, A.zz * (1 + 0.022 * q))
+        end
+        if A.phase == "rise" then
+            -- HE GATHERS HIMSELF: low, the sword far behind him; pale balls of cuts, as big as his will be, close round him
+            T.quick = 2.8
+            K.stance(52, -56, 38, 36)
+            T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = -56, 64, -96, 1, 34, 58, 0, -10
+            if q > (A.inT or 0.05) and q < C.LAST_RISE - 0.12 then
+                A.inT = q + 0.075
+                local z = q / C.LAST_RISE
+                K.ball(x, y + 1, size * (1 - z) ^ 1.3 + 1.0, 0.16, nil, 0.16 + 0.36 * z, -0.45)
+            end
+            if not A.glint and q > C.LAST_RISE * 0.35 then A.glint = true; local gx, gy = K.tip(); K.flare(gx, gy, 11, C.LAST_RISE * 0.6, "tip") end
+            if q < C.LAST_RISE then return end
+            A.phase, A.p0 = "cuts", S.t
+            K.hushSound(0); playCues(C.CUE_WHITE); K.shake(0.24, 0.35)
+            q = C.LAST_RISE
+        end
+        if A.phase == "cuts" then
+            q = S.t - A.p0
+            A.r = lerp(2.0, size, 1 - (1 - clamp(q / (C.LAST_TIME * 0.6), 0, 1)) ^ 1.7)
+            if S.t >= (A.next or 0) then A.next = S.t + C.LAST_BEAT * rand(0.85, 1.15); V.lastCut(A) end
+            if S.t >= (A.ballT or 0) then A.ballT, A.ball = S.t + C.LAST_BALL, (A.ball or 0) + 1; K.ball(x, y + 1, A.r * ((A.ball % 4 == 1) and rand(0.55, 0.80) or rand(0.92, 1.03)), 0.11, nil, 1, nil, C.LAST_FRONT) end
+            local O = A.pose
+            T.quick, T.snap = 3, true
+            K.stance(52, -56, O[1], O[2], 1)
+            T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = O[3], O[4], O[5], 1, O[6], 64, 0, O[7]
+            S.long = 0
+            -- WHAT THE BALL REACHES is cut; a moment later it is gone. From him outwards, spread over the whole time
+            if not MAP.list and not A.sorted then A.sorted = true; safeSort(V, "d") end
+            if A.sorted then
+                local due = (V.n + 1) * clamp((q - 0.15) / (C.LAST_TIME * 0.80), 0, 1)
+                for _ = 1, 2 do
+                    local v = V[A.j + 1]
+                    if v and A.j + 1 <= due and v.d < A.r + 1.5 then
+                        A.j, v.cutT = A.j + 1, S.t
+                        if v.R and v.R.x and not v.R.gone then
+                            local d = (v.R.x >= x) and 1 or -1
+                            K.cutLiving(v.R, v.R.x, v.R.y, d, C.LAST_DAMAGE, (d > 0) and 24 or 156, nil, true, true)
+                            K.cutLine(v.R.x, v.R.y, rand(-60, 60), 5.0, 0.20, 0, 0.6, WHITE)
+                        end
+                    end
+                    v = V[A.e + 1]
+                    if v and v.cutT and S.t - v.cutT > ((v.R and not v.R.piece) and 0.40 or 0.04) then A.e = A.e + 1; V.goneIn(v) end
+                end
+            end
+            if q < C.LAST_TIME then return end
+            -- SILENCE: he stands there, upright, the sword held low; nothing moves
+            A.phase, A.p0 = "hush", S.t
+            K.night(1, C.LAST_HUSH + 1.2, "black", 0.05); K.hushSound(C.LAST_HUSH)
+            V.newcomers()
+            return
+        end
+        q = S.t - A.p0
+        T.quick, T.snap = 2.6, false
+        K.stance(26, -30, 6, 2)
+        T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = 34, 69, 62, 1, -14, 66, 0, 9
+        if A.phase == "hush" then
+            if not A.glint2 and q > C.LAST_HUSH * 0.4 then A.glint2 = true; local gx, gy = K.tip(); K.flare(gx, gy, 9, C.LAST_HUSH * 0.6, "tip") end
+            if q < C.LAST_HUSH then return end
+            -- THE WHOLE BALL AT ONCE: for a moment the world is white and the cuts are black, then it is over
+            A.phase, A.p0 = "end", S.t
+            K.hushSound(0); playCues(C.CUE_LASTEND)
+            K.ball(x, y + 1, size * 1.05, 0.46, nil, 1, 0.10); K.ball(x, y + 1, size * 1.10, 0.54, nil, 1, 0.14)      -- (gone before the camera is back)
+            K.white(x, y + 1.1, max(46, (A.zz or 6) * 5), 0.14, 0.24, 0.34)
+            K.smoke(x + 3.5, y + 0.7, 7, 1.3, 9, WHITE, 0.6); K.smoke(x - 3.5, y + 0.7, 7, 1.3, -9, WHITE, 0.6)
+            K.glitch(2); K.shake(0.40, 0.65); K.kick(0, -0.55); K.fire(1.4, 1.0)
+            K.night(1, 0.6, "white", 0.001); S.negative = BLACK
+            return
+        end
+        if A.phase == "end" then
+            if S.negative and q > 0.13 then S.negative = nil; K.night(1, 1, "black", 0.001) end
+            for _ = 1, 3 do
+                local v = V[A.e + 1]
+                if v and q > 0.02 then A.e = A.e + 1; if not v.done then V.goneIn(v) end end
+            end
+            if q < 0.34 or A.e < V.n then return end
+            log("[Yoru] his last attack: " .. V.n .. (C.WHITE_DELETE and " are gone" or " were hit"))
+            A.phase, A.p0 = "back", S.t
+            S.allWhite = nil
+            K.night(0, 0, nil, C.LAST_BACK * 0.9); K.camBack(C.LAST_BACK)
+            K.fire(1); playCues(C.CUE_WHITEBACK)
+            return
+        end
+        if q < C.LAST_BACK * 0.6 then return end
+        A.free = true
+        K.flick(A, (q - C.LAST_BACK * 0.6) / 0.24)
+        if q > C.LAST_BACK * 0.6 + 0.28 then K.endAct() end
+    end
+end

@@ -1,0 +1,48 @@
+# built from the sources by the tools: saves, films, caches
+*.melsave
+*.mp4
+__pycache__/
+*.pyc
+
+# complete scripts: the tools join them from the numbered parts
+/chained/wraith.lua
+/dragon/dragon.lua
+/gilded_hour/gilded_hour.lua
+/horse/horse.lua
+/horseman/horseman.lua
+/laser_melon/laser_melon.lua
+/roach_emperor/roach_v2.lua
+/scp3008/scp3008.lua
+/stand_template/stand.lua
+/stands/*/stand.lua
+/stands/dust_devil/dust_devil.lua
+/symbiote/nightgraft.lua
+/verity/verity.lua
+/wendigo/wendigo.lua
+/yoru/yoru.lua
+
+# old copies (from now on the history of this repository keeps them) and drafts that no script uses
+previous/
+v1_backup/
+textures_hard/
+/stands/dust_devil/user_art/
+/stands/dust_devil/tools/cut_user_art.py
+
+# files of other people, private notes, tools that only read uploaded files
+/melon_tools/course_files/
+/melon_tools/LEARNED_FROM_SAVES.md
+/yoru/your_pictures/ex_*
+/yoru/NOTES.md
+/yoru/film_tools/v16/hops.py
+/yoru/film_tools/v16/actsaves.py
+/yoru/film_tools/v16/mapsize.py
+/yoru/film_tools/v16/boundsaves.py
+/yoru/film_tools/v16/joyact.py
+/yoru/film_tools/v16/joyact2.py
+
+# never
+.env*
+*.pem
+*.key
+venv*/
+node_modules/
