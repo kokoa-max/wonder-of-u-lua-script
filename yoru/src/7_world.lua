@@ -651,6 +651,8 @@ do
         if fin(x) and fin(y) then return x, y, (fin(z) and z > 0.05) and z or 3.5 end
         return nil
     end
+    -- where the script takes it in this very picture (nil: the script leaves it alone)
+    function K.camGoal() if C.on then return C.x, C.y, C.z end end
     function K.camNow()                                     -- (the chip stops: at once)
         if C.on then
             C.on = false

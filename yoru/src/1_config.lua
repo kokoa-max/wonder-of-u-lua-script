@@ -45,8 +45,9 @@
                          still for a moment, and then comes one cut across the whole picture
                 AIR CUTS he sits down and does not move any more, he only flickers. His afterimages do all the work: SIT_CUTS single cuts close
                          around him, quicker and quicker, each one by an afterimage of its own; at the end a whole row of them cuts to both sides at once
-                WHITE CUT your camera goes right up to his face, all colours are gone, a light runs through his eye. Then it shoots far out, and there is one huge
-                         thin white cut from edge to edge in a black and white world. Every living and every thing in its way is gone for good (WHITE_DELETE = false: it is
+                WHITE CUT your camera goes right up to his face, all colours are gone, a light runs through his eye. Then it shoots far out: one huge white cut like
+                         the stroke of a brush comes down across the whole picture, in black ink that runs out into a white world. The cut gets thin, the ink tears and
+                         fades, the world is pale and empty: every living and every thing in its way is gone for good (WHITE_DELETE = false: it is
                          only hurt). After every third one comes his LAST ATTACK by itself: he stands in one place inside a huge ball of white cuts (LAST_SIZE)
               And the two he keeps are stronger:
                 SLASH    five cuts, and two more that fly off and go through everything as far as FLY_FAR metres
@@ -338,16 +339,22 @@ local CONFIG = {
     WHITE_HUGE      = 32,               -- (what is bigger than this many metres is a part of the map and stays; so does a floor under his feet)
     WHITE_SPARE     = { "camera", "panel", "button", "joystick", "sensor", "screen", "lever", "switch", "spawn" },      -- machines with such names stay...
     WHITE_NEVER     = { "ground", "terrain", "map", "chip", "lua", "trigger", "synth", "controller" },                  -- ...and these
-    WHITE_AT        = 1.12,             -- so high over the ground it goes through
-    WHITE_LINE      = { 46, 0.12 },     -- the cut itself: how long, how thick (metres)
+    WHITE_AT        = 1.12,             -- (what is in its way is counted from this height over the ground)
+    WHITE_LINE      = { 36, 1.30, 0.25 },       -- the cut itself: how long, how thick in its first moment, how thick when the ink has gone (metres)
+    WHITE_SLANT     = 19,               -- it comes down slanting by so many degrees, from high above him to the ground behind those in front of him (0 = level)
+    WHITE_MIDDLE    = { 5.0, 1.4 },     -- its middle: so far in front of him, so high over the ground
+    WHITE_INK       = 1,                -- how black the ink round it is (0..1)
+    WHITE_PALE      = { 0.95, 0.64 },   -- how light the empty world is: at first, and when the ink is gone (1 = white)
+    WHITE_MIST      = { 0.62, 0.68, 1 },        -- the colour of the mist where it came down
     WHITE_NEAR      = 0.42,             -- the camera goes to his face
     WHITE_FACE      = 0.86,             -- his face
+    WHITE_FLASH     = 0.05,             -- the whole screen is white
     WHITE_OUT       = 0.24,             -- the camera shoots out
-    WHITE_BLACK     = 0.74,             -- the world is black
-    WHITE_WHITE     = 0.44,             -- the world is white
+    WHITE_BLACK     = 0.50,             -- (all together with the way out:) the cut burns in the black ink
+    WHITE_WHITE     = 0.78,             -- the ink tears and fades, the pale world is empty
     WHITE_BACK      = 0.50,             -- light, colours and camera come back
-    WHITE_ZOOM      = 6.0,              -- so far out it shoots: half the height of the picture (metres)
-    WHITE_LOOK_AT   = 2.0,              -- ...and it looks at this height over the ground
+    WHITE_ZOOM      = 4.9,              -- so far out it shoots: half the height of the picture (metres)
+    WHITE_LOOK_AT   = 2.9,              -- ...and it looks at this height over the ground
     WHITE_CAMERA    = true,             -- false: your camera stays where it is
     WHITE_DELETE    = true,             -- everything in its way is gone for good (false: it is only hurt by WHITE_LAST and thrown)
     WHITE_THINGS    = true,             -- things too (houses, boxes, weapons, vehicles), not only livings

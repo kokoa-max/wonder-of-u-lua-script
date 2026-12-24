@@ -48,7 +48,7 @@ for k in range(int(12 * FPS)):
 C = sorted(CALLS[n0:]); stick(0); hp1 = St()["hp"]
 print("  phases", [b for a, b in seen], "| whole time %.1f s, the last attack %.1f s" % (k / FPS, k / FPS - t.get(("last", "rise"), 0)), "| zoom %.2f to %.2f" % (min(zo), max(zo)) if zo[0] else "", "| calls a picture: mean %.0f, highest %d, more than 400 in %d of %d" % (sum(C) / len(C), C[-1], sum(c > 400 for c in C), len(C)))
 if CASE != "stops": secs(1.2)
-if CASE != "stops": check("the white cut goes over into it, and it goes through all its parts", [b for a, b in seen][:9] == ["near", "face", "black", "white", "rise", "cuts", "hush", "end", "back"], [b for a, b in seen]); check("he stands in one place", dx < .05, "%.3f m" % dx)
+if CASE != "stops": check("the white cut goes over into it, and it goes through all its parts", [b for a, b in seen][:9 - ("WHITE_INK" in SRC)] == [n for n in ["near", "face", "black", "white", "rise", "cuts", "hush", "end", "back"] if n != "white" or "WHITE_INK" not in SRC], [b for a, b in seen]); check("he stands in one place", dx < .05, "%.3f m" % dx)
 if CASE == "stops": check("whoever is still there looks as before", not black() and not moved(), (black()[:3], moved()[:3], alive()))
 elif CASE == "hurt": check("nobody is deleted", all(a == 14 for a in alive()), alive()); check("...but everybody in the ball is hurt", all(b.hp() < 50 for b in L[:4]), [round(b.hp()) for b in L])
 elif CASE != "alone": check("everybody is gone, only the far one is not", [a == 0 for a in alive()] == [x != 24.0 for x in XS] + ([True] if new else []), alive()); check("all boxes are gone", not any(valid(b) for b in B), [valid(b) for b in B])

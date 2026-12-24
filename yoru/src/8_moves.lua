@@ -448,7 +448,15 @@ do
         if outT then Nt.down = max(0.001, outT) end
     end
     function K.flash(v, gold) Nt.f, Nt.ft, Nt.gold = v * CONFIG.FLASH, S.t, gold end
+    -- (the white cut has the same picture as a field of ink with torn edges: where it wants it, as big as it wants it. It says so in every picture of the game)
+    function K.ink(x, y, sx, sy, al) Nt.inkT, Nt.ix, Nt.iy, Nt.iw, Nt.ih, Nt.a = S.t, x, y, sx, sy, al end
     local function nightStep()
+        if Nt.inkT == S.t then
+            if not Nt.c then Nt.c = take("night"); if not Nt.c then return end end
+            Nt.lookT, Nt.z = -9, 1
+            K.fine(Nt.c, Nt.ix, Nt.iy, 0, Nt.iw, Nt.ih, 0.03, 0.03, 0.03, Nt.a)
+            return
+        end
         local want = (S.t < Nt.till) and Nt.v or 0
         if Nt.f > 0 and S.t - Nt.ft > 0.03 then Nt.f = 0 end
         if Nt.a < 0.01 and want <= 0 and Nt.f <= 0 then

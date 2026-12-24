@@ -18,8 +18,8 @@ local EFFECT = {''']
 out.append('    blood = { %d, %d },' % size('blood'))
 for k in ('spark', 'web', 'shards', 'smoke', 'night', 'bars', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'trail', 'whirlF1', 'whirlB1', 'whirlF2', 'whirlB2', 'stain1', 'stain2', 'stain3', 'stain4', 'ball1', 'ball2'): out.append('    %s = { %d, %d },' % ((k,) + size(k)))
 out.append('    line = { %d, %d, long = 496, star = -10.0 },' % size('line'))         # (long, high, wide: how much of it is the cut itself; star: its small star is so many pixels beside the middle)
-out.append('    beam = { %d, %d, long = 490, high = 84 },' % size('beam'))
-out.append('    wcut = { %d, %d, long = 504, high = 16 },' % size('wcut'))
+out.append('    beam = { %d, %d, long = 490, high = %g },' % (size('beam') + (84 * size('beam')[1] / 176,)))     # (draw_erase.py stores it higher: the same share of it)
+out.append('    wcut = { %d, %d, long = 504, high = 44 },' % size('wcut'))
 # his face in the white cut: px as above; tall = so many of its pixels fill the screen from top to bottom; where his neck, his eye and the two ends of the light on the blade are
 q = os.path.join(TEX, 'face.json')
 if not os.path.exists(os.path.join(TEX, 'face.png')):                                # (not drawn yet: a small empty one, bake_face.py makes the real one)
