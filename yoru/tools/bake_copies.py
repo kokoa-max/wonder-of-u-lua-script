@@ -3,7 +3,7 @@ him together in one picture and makes a GLITCH of it: his dark clothes in blue, 
 side and its blue one to the other, so that it has a thin red and yellow edge behind and a light blue and blue one before; some rows of it are torn aside.
 Run it again whenever his pictures, his cloth or his poses change, then
 draw_effects.py (it writes the sizes into 2_effects.lua). Run from the folder that has yoru/world.py: bake_copies.py <textures folder>
-One pose per call: POSE = c_dash c_cutA c_cutB c_stand c_run, and of his second phase c_sit (he sits, AIR CUTS) and fig (he all in white with thin coloured edges, WHITE CUT)"""
+One pose per call: POSE = c_dash c_cutA c_cutB c_stand, c_run (that one is made out of run_whole.png, the still frame of his run: bake_frame.py first), and of his second phase c_sit (he sits, AIR CUTS) and fig (he all in white with thin coloured edges, WHITE CUT)"""
 import os, sys, json, math
 TEXOUT = sys.argv[1]; POSE = os.environ["POSE"]
 if POSE in ("c_sit", "fig"): os.environ["SET"] = (os.environ.get("SET", "") + ";START_PHASE2=true;GLITCH=0").strip(";")
@@ -21,11 +21,7 @@ def until(f, most=240):
 if POSE == "c_dash": go("b2"); until(lambda S, A: A is not None and A["gone"]); frames(4)
 elif POSE == "c_cutA": go("b1"); until(lambda S, A: A is not None and A["done"] == 1 and A["bit"]); frames(4)
 elif POSE == "c_cutB": go("b1"); until(lambda S, A: A is not None and A["done"] == 2 and A["bit"]); frames(4)
-elif POSE == "c_run":                                           # the longest moment of a running step (RUN_COPIES in the settings)
-    C = float(re.search(r"RUN_COPIES\s*= \{ [\d.]+, ([\d.]+)", SRC).group(1)); press("b7"); stick(1); secs(2.2); g = [None]
-    def step(S, A):
-        v = (S["walk"]["ph"] * 2 - C) % 1; new = g[0] is not None and v < g[0] and S["walk"]["ph"] < 0.5 + C / 4; g[0] = v; return new
-    until(step)
+elif POSE == "c_run": pass
 elif POSE == "c_sit": go("b10"); until(lambda S, A: A is not None and A["phase"] == "still"); frames(20)
 elif POSE == "fig": go("b8"); until(lambda S, A: A is not None and A["phase"] == "back" and S["shade"] >= 1, 400)
 else: frames(20)
@@ -37,6 +33,9 @@ P = 2 / PXM; N = 1400; ox, oy = 700, 1000                       # two pixels for
 im = Image.new('RGBA', (N, N))
 for kind, x, y, a, sx, sy, col, al, o in sorted(items, key=lambda q: q[8]):
     put(im, tex(kind) if col == (1, 1, 1) else tinted(tex(kind), col), sx, sy, a, ox + (x - ax) * P, oy - (y - ay) * P, P)
+if POSE == "c_run":
+    J_ = json.load(open(os.path.join(TEXOUT, 'run_whole.json'))); W_ = Image.open(os.path.join(TEXOUT, 'run_whole.png')).convert('RGBA'); k = 2 * J_['px']
+    im = Image.new('RGBA', (N, N)); im.alpha_composite(W_.resize((round(W_.width * k), round(W_.height * k)), Image.LANCZOS), (round(ox - J_['at'][0] * k), round(oy - J_['at'][1] * k)))
 a = np.array(im).astype(float)
 solid = a[..., 3] >= 110; a[..., 3] = np.where(solid, 255, 0)   # (hard edges, like his own pictures)
 lum = (a[..., 0] * .3 + a[..., 1] * .59 + a[..., 2] * .11) / 255

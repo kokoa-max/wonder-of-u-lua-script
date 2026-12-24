@@ -21,6 +21,7 @@ local HILT_ANG = SHEATH_ANG - HILT_OFF
 local FORE0 = boneAngle(RS.elbow[1], RS.elbow[2], RS.grip[1], RS.grip[2])
 -- T = the pose that is wanted, P = the pose now (it goes there softly), J = where every joint is
 local T, P, J = {}, {}, {}
+if CONFIG.EXPOSE_STATE then __yoru_j = J end          -- (only for the test world)
 local CHAN = { "lean", "drop", "hx", "head", "a1", "r1", "a2", "r2", "b", "st", "f1x", "f1y", "f1p", "f2x", "f2y", "f2p", "sc", "gk", "gs" }
 local RATE = { gk = 0.36, gs = 0.36, lean = 0.22, drop = 0.26, hx = 0.25, head = 0.18, a1 = 0.30, r1 = 0.30, a2 = 0.30, r2 = 0.30, b = 0.32, st = 0.30,
                f1x = 0.32, f1y = 0.32, f1p = 0.32, f2x = 0.32, f2y = 0.32, f2p = 0.32, sc = 0.25 }
@@ -66,7 +67,7 @@ function K.armTo(Q, gx, gy, hold, k)
             long = sqrt(FORE1 * FORE1 + HAND * HAND + 2 * FORE1 * HAND * c)
             off = math.deg(atan2(HAND * s, FORE1 + HAND * c))
         else Q.m = 1 end
-        ex, ey, hx, hy = mid(J.sx, J.sy, gx, gy, UPPER, long, -1)
+        ex, ey, hx, hy = mid(J.sx, J.sy, gx, gy, UPPER, long, Q.e or -1)
         Q.f = boneAngle(ex, ey, hx, hy) - off
     end
     Q.t = Q.f + bend - FORE0
@@ -121,7 +122,7 @@ function K.basePose()
     local w = S.air and 0 or clamp(av / 0.55, 0, 1)
     local r = easeIO((av - CONFIG.RUN_BLEND[1]) / (CONFIG.RUN_BLEND[2] - CONFIG.RUN_BLEND[1]))
     W.w = W.w + (w - W.w) * perTick(0.12, dt)
-    W.q = (W.q or 0) + (r - (W.q or 0)) * perTick(0.16, dt)     -- how much he runs (0..1)
+    W.q = (W.q or 0) + (r - (W.q or 0)) * perTick(0.34, dt)     -- how much he runs (0..1)
     r, w = W.q, W.w
     local len = lerp(CONFIG.STRIDE[1] * clamp(av / CONFIG.WALK_SPEED, 0.55, 1.1), CONFIG.STRIDE[2], r)
     W.len = len
@@ -131,7 +132,7 @@ function K.basePose()
     local br = sin(S.t * 1.5)                           -- his breath
     T.lean = lerp(0, lerp(CONFIG.LEAN[1], CONFIG.LEAN[2], r), w) + 0.35 * br
     T.drop = lerp(0, lerp(CONFIG.CROUCH[1], CONFIG.CROUCH[2], r), w) - 0.5 * br - 0.5
-    T.hx, T.st, T.quick, T.snap, T.sc = 0, 0, 1 + 0.6 * r, false, 0
+    T.hx, T.st, T.quick, T.snap, T.sc = 0, 0, 1 + 1.6 * r, false, 0
     T.head = lerp(0, lerp(CONFIG.BOW[1], CONFIG.BOW[2], r), w)
     T.f1x, T.f1y, T.f1p, T.f2x, T.f2y, T.f2p = 26, 0, 0, -30, 0, 0
     -- his arms just hang and swing a little, each with the leg of the other side, a moment late
@@ -152,7 +153,7 @@ function K.basePose()
         T.gk = 1
     end
     if r > 0.01 and not S.air then
-        -- THE RUN: one still frame
+        -- THE RUN: he throws himself into it (then K.frameStep shows the still frame of it)
         local R = CONFIG.RUN_POSE
         T.lean, T.drop, T.hx, T.head, T.sc = lerp(T.lean, R.lean, r), lerp(T.drop, R.drop, r), R.hx * r, lerp(T.head, R.head, r), R.sc * r
         T.st = r
@@ -194,41 +195,38 @@ function K.idlePose()
     local k = easeIO(min(q / 0.45, (I.len - q) / 0.45))
     if I.kind == 1 then K.handToHilt(k); T.head = -5 * k else T.head = 7 * k * sin(q * 2.2) end
 end
--- BEING HURT: two frames, held like the frames of an animation (HURT_1, HURT_2). He is in each of them at once and goes back to himself softly
+-- BEING HURT: one still frame (see 19b). His jointed body is under it all the time, in the pose in which he comes out of it (HURT_POSE); in the middle of an attack only his body jerks back
+S.painIn = false                                        -- (it hit him in the middle of an attack)
 function K.flinch(x)                                    -- x = where the hit came from (nil: he looks where the nearest living is)
-    -- (many bullets at once are one hit; under constant fire both frames take turns, neither of them is skipped)
-    local F = CONFIG.HURT_FRAMES
-    if S.t - S.painT < F[1] + min(F[2], 0.12) then return end
+    -- (many bullets at once are one hit; under constant fire he is himself again between two of them)
+    if S.t - S.painT < CONFIG.HURT_TIME + (S.act and 0 or CONFIG.HURT_STOP_AGAIN) then return end
     if not x then local R = K.findTarget(30, true); x = R and R.x end
-    S.painT = S.t
+    S.painT, S.painIn = S.t, S.act ~= nil and S.act.kind ~= "sheathe"
     S.painSide = (x and (x - S.A.x) * S.face < -0.2) and -1 or 1
 end
 function K.hurtPose()
-    local F, q = CONFIG.HURT_FRAMES, S.t - S.painT
-    if q < 0 or q >= F[1] + F[2] or S.down or S.hidden then return end
-    local two = q >= F[1]
-    local H = two and CONFIG.HURT_2 or CONFIG.HURT_1
-    local side = (not two and S.painSide < 0) and -1 or 1                    -- (hit from behind it throws him forward)
+    local q, H = S.t - S.painT, CONFIG.HURT_POSE
+    J.near.e = -1
+    if q < 0 or q >= CONFIG.HURT_TIME or S.down or S.hidden then return end
     local A = S.act
-    if A then
+    if A and A.kind ~= "sheathe" then
         if A.kind == "sit" or A.kind == "white" or A.kind == "wake" or A.kind == "last" then return end
-        local k = CONFIG.HURT_IN_MOVE
-        T.lean, T.head, T.quick = T.lean + H.lean * side * k, T.head + H.head * k, max(T.quick or 1, 4)
+        local k = S.painSide * (1 - easeIO(q / CONFIG.HURT_TIME))            -- (hit from behind it throws him forward)
+        T.lean, T.head, T.quick = T.lean + CONFIG.HURT_IN_MOVE[1] * k, T.head + CONFIG.HURT_IN_MOVE[2] * k, max(T.quick or 1, 4)
         return
     end
     -- (his body stops, so his legs stop with it; should he walk on all the same, he only flinches from the hips up)
     local still = S.air and 0 or (S.t - S.stopT < CONFIG.HURT_STOP) and 1 or 1 - S.walk.w
-    local W = S.sword and H.sword or H
     T.quick = 9
-    T.lean, T.head, T.hx = H.lean * side, H.head, H.hx * side * still
+    T.lean, T.head, T.hx = H.lean, H.head, H.hx * still
     T.drop = T.drop + H.drop * still
-    T.a1, T.r1, T.a2, T.r2 = W.a1 * side, W.r1, W.a2 * side, W.r2
-    T.gs = 0
-    if S.sword then T.b, T.gk = W.b * side, 1 else T.gk = 0 end
+    T.a1, T.r1, T.gk = H.a1, H.r1, 0
+    J.near.e = H.e
     if not S.air then
         T.st = still
-        T.f1x, T.f1y, T.f1p, T.f2x, T.f2y, T.f2p = H.f1x, 0, H.f1p, H.f2x, 0, H.f2p
+        T.f1x, T.f1y, T.f1p, T.f2x, T.f2y, T.f2p = H.f1[1], H.f1[2], H.f1[3], H.f2[1], H.f2[2], H.f2[3]
     end
+    if CONFIG.SHEATH_HAND and J.gx then K.handToSheath(1) end                 -- (his far hand stays where it was, on the scabbard)
 end
 -- his near hand on the handle of the sword in the scabbard (k = how far it is there, 0..1)
 function K.handToHilt(k)
@@ -470,9 +468,22 @@ local function put(name, x, y, b, rot, m, big)
     sprShow(c)
 end
 local function putOff(name) local c = PIECE[name].c; if c then sprHide(c) end end
+-- his head on one of the still frames (see 19b): X, Y = its joint in the world, turned by rot, the frame is stretched by wide and high; its colour
+function K.headOn(X, Y, rot, wide, high, f, r, g, b)
+    local Q = PIECE[S.bare and "head2" or "head"]
+    local c = Q.c
+    if not c then return end
+    local a = rot * D2R
+    local co, si, ox, oy = cos(a), sin(a), Q.ox * wide * PXM, Q.oy * high * PXM
+    sprScale(c, SC * f * wide, SC * high)
+    sprMove(c, X - f * (ox * co - oy * si), Y - (ox * si + oy * co), rot * f)
+    if S.headTint or r + g + b < 2.99 then sprColor(c, r, g, b, 1); S.headTint = r + g + b < 2.99; if not S.headTint then S.tint.k = -1 end end
+    sprShow(c)
+end
 function K.drawBody()
-    if S.hidden then
-        if not S.isHidden then for _, Q in pairs(PIECE) do if Q.c then sprHide(Q.c) end end; S.isHidden = true end
+    if S.hidden or S.oneFrame then                                  -- (or he is one of his still frames: then only his head is his own, see 19b)
+        local keep = S.hidden and "nothing" or (S.bare and "head2" or "head")
+        if S.isHidden ~= keep then for n, Q in pairs(PIECE) do if Q.c and n ~= keep then sprHide(Q.c) end end; S.isHidden = keep end
         return
     end
     S.isHidden = false
@@ -544,7 +555,7 @@ function K.tintStep()
     local r, g, b = lerp(1, R[1], k) * sh, lerp(1, R[2], k) * sh, lerp(1, R[3], k) * sh
     for _, Q in pairs(PIECE) do
         local m = Q.far and CONFIG.FAR_SHADE or 1
-        if Q.c then sprColor(Q.c, r * m, g * m, b * m, al) end
+        if Q.c and not (S.oneFrame and Q.c.vis) then sprColor(Q.c, r * m, g * m, b * m, al) end      -- (on a still frame his head has the colour of the frame: K.headOn)
     end
     K.tintCloth(r, g, b, al)
 end
@@ -560,7 +571,7 @@ do
             LIT[i] = false
             if c then S.tint.k = (S.tint.k == 0) and 0 or -1; sprColor(c, 1, 1, 1, 1) end
         end
-        if not on then return end
+        if not on or S.oneFrame then return end                                        -- (one of his still frames flickers as a whole, see 19b)
         for i = 1, (S.gz.p >= 0.8) and 3 or 2 do
             local w = (n * 3 + i * 2) % 7 + 1
             local c = PIECE[(w == 2 and S.bare) and "head2" or WHICH[w]].c

@@ -9,8 +9,10 @@
   push them.
 
   YOUR PANEL (comes with the save):
-    joystick  he walks calmly with straight legs (KNEE), a pale shadow of himself behind him, and stops when you let go
-    RUN       on / off: with it the joystick makes him go very fast. It is his walk, only much quicker, with afterimages behind him
+    joystick  he walks calmly with straight legs (KNEE), one hand on the scabbard, the other arm almost still (ARM_SWING), a pale shadow
+              of himself behind him, and stops when you let go
+    RUN       on / off: with it the joystick makes him shoot along: one still frame of him, bent far forward with a hand on the handle and one
+              knee in front, that is stretched and squashed with every push (RUN_FRAME, RUN_STRETCH), the red line of his eye behind him
     SLASH     three big cuts with one hand, the first one straight out of the scabbard. Each cut is repeated a moment later by
               an afterimage that stands where he made it. If a living is a few metres away he is in front of it at once.
               For the last cut he turns once round himself, and it hits both sides.
@@ -30,9 +32,10 @@
   GLITCH:     his afterimages are blue and white with thin coloured edges, and he flickers for a moment whenever he does
               something. GLITCH below sets how strong that is.
 
-  HIS HEALTH: 300 (HEALTH). The more he has lost, the more blood is on his clothes.
-  BEING HURT: a hit that really costs him health shows in two frames: first it throws him back, then he doubles over with a
-              hand on the wound (HURT_FRAMES, HURT_1, HURT_2). His body stops on the spot meanwhile (HURT_STOP); DASH and attacks work all the time.
+  HIS HEALTH: 300 (HEALTH). The more he has lost, the more blood is on his clothes. Blood flies out of every wound, his and theirs, as a fan of
+              streaks that falls to the ground (BLOOD_FAN).
+  BEING HURT: a hit that really costs him health shows in one still frame: he leans back on one leg with a hand pressed on his face
+              (HURT_FRAME, HURT_TIME). His body stops on the spot meanwhile (HURT_STOP); DASH and attacks work all the time.
   HIS SECOND PHASE: at 0 he sinks to one knee, tears the cloth off his bloody face and gets up again: 400 new health, golden fire burns all around him
               (flames, white and yellow inside, soft orange at their edges, empty space between them: FIRE), a flat whirl of pale
               blue ribbons that runs round his feet like water (BLUE), a red light behind his eye, he flickers all the time, and everything he does is quicker, stronger and
@@ -40,10 +43,11 @@
               THE BUTTONS CHANGE with him: DRAW and STORM are gone from your screen, and three stronger moves are there instead (golden rim):
                 RAMPAGE  he raises the sword, then he races back and forth through everybody, a huge ring of light at every pass; he stands
                          still for a moment, and then comes one cut across the whole picture
-                AIR CUTS he sits down and does not move any more, he only flickers. His afterimages do all the work: 64 single cuts, each one by an
-                         afterimage of its own, quicker and quicker; at the end a whole row of them cuts to both sides at once
+                AIR CUTS he sits down and does not move any more, he only flickers. His afterimages do all the work: SIT_CUTS single cuts close
+                         around him, quicker and quicker, each one by an afterimage of its own; at the end a whole row of them cuts to both sides at once
                 WHITE CUT your camera goes right up to his face, all colours are gone, a light runs through his eye. Then it shoots far out, and there is one huge
-                         thin white cut from edge to edge in a black and white world. Everything in its way is gone for good (WHITE_DELETE = false: it is only hurt)
+                         thin white cut from edge to edge in a black and white world. Every living and every thing in its way is gone for good (WHITE_DELETE = false: it is
+                         only hurt). After every third one comes his LAST ATTACK by itself: he stands in one place inside a huge ball of white cuts (LAST_SIZE)
               And the two he keeps are stronger:
                 SLASH    five cuts, and two more that fly off and go through everything as far as FLY_FAR metres
                 DASH     much further and stronger, a huge bundle of light: through everybody, and back through them again
@@ -77,8 +81,8 @@ local CONFIG = {
     JOY_STALE       = 0.6,              -- (only if the game does not tell whether your thumb is on the joystick: the very same value for so long means it is not)
     WANDER_SPEED    = 1.5,
 
-    -- HIS WALK is quiet: short steps, his feet hardly leave the ground, his body stays level and his arms just hang. HIS RUN IS THE SAME WALK, only far quicker:
-    -- just as upright, his arms and the sword hang just the same way. { walking, running }
+    -- HIS WALK is quiet: short steps, his feet hardly leave the ground, his body stays level and his arms just hang. (HIS RUN is one still frame, see below.)
+    -- { walking, on the way into the run }
     STRIDE          = { 122, 138 },     -- pixels of ground for two steps
     STEPS           = { 1.65, 5.8 },     -- so many double steps a second at most: when he is quicker than that he glides, and his legs stay calm
     STANCE          = { 0.64, 0.62 },   -- the part of that time a foot stands on the ground
@@ -98,9 +102,16 @@ local CONFIG = {
     ARM_BEND        = { 1.3, 2.0 },     -- ...and are bent so much (pixels shorter)
     LOOSE           = 0.45,             -- his wrists are loose: a hand that holds nothing hangs down this much of the way
     RUN_BLEND       = { 3.0, 5.0 },     -- between these speeds the walk turns into the run
-    -- HIS RUN IS ONE STILL FRAME: bent far forward, low, a hand on the handle, the scabbard level, his legs trailing behind him.
-    -- (degrees and picture pixels; f1, f2 = near and far foot: how far from his hips, how high, how far its toes point down)
-    RUN_POSE        = { lean = 50, drop = 54, hx = 0, head = -2, sc = 0, f1 = { -84, 6, -58 }, f2 = { -100, 2, -50 } },
+    -- HIS RUN IS ONE STILL FRAME, a single picture of him: bent far forward, one hand on the handle, the scabbard level behind him, one knee forward, the other leg stretched out
+    -- (tools/bake_run.py puts it together out of his own pieces). It is the picture that moves: with every push his front shoots ahead while his rear still waits, then the rear
+    -- comes after. So he gets long and low, then short and high again; and he gets very long when he starts and short when he stops
+    RUN_FRAME       = true,             -- false: his jointed body runs in the pose RUN_POSE instead
+    RUN_STRETCH     = 1.0,              -- how much he is stretched and squashed (0 = not at all, 2 = twice as much)
+    RUN_PUSH        = 0.36,             -- seconds from one push to the next
+    RUN_HOP         = 0.05,             -- so high each of them lifts him off the ground (metres)
+    RUN_FROM        = 3.4,              -- from this speed on he is the picture (m/s)
+    -- the pose of his jointed body on the way into the run and out of it (degrees and picture pixels; f1, f2 = near and far foot: how far from his hips, how high, how far its toes point down)
+    RUN_POSE        = { lean = 50, drop = 58, hx = 0, head = -2, sc = 2, f1 = { -124, 8, -62 }, f2 = { -120, 2, -56 } },
     RUN_AIR         = 2.4,              -- running, his cloths feel the air only this strongly (m/s): they stream behind him, but do not stand out like a flag
     RUN_PULL        = 16,               -- ...and a sudden start or stop tugs at them only this hard (m/s in one second)
     WALK_WIND       = 0.9,              -- walking, a slow wind goes through his clothes (m/s)
@@ -179,8 +190,7 @@ local CONFIG = {
     -- AFTERIMAGES: whole pictures of him in one pose, made with the save. They fade in FADE seconds
     FADE            = 0.45,
     COPY_ALPHA      = 0.85,
-    RUN_COPIES      = { 7.0, 0.02, 0.40, 0.70 },    -- faster than this he leaves one at every second step (at the moment of the step that its picture
-                                                    -- shows: 0..1), that lives so long, this strong
+    RUN_COPIES      = { 7.0, 0.36, 0.75 },    -- faster than this he leaves one behind with every push; it lives so long, this strong
     RUN_LINES       = 0.10,             -- ...and a thin line of light shoots past him every so many seconds
     WALK_SHADOW     = { 0.30, 0.42 },   -- walking, a pale blue shadow of himself follows him: so far behind (metres), so strong (0 = none)
     WALK_MIST       = 0.30,             -- ...and mist creeps along the ground: so strong
@@ -268,6 +278,7 @@ local CONFIG = {
     FIRE_SIZE       = 1.0,              -- how big it is
     FIRE_SPEED      = 1.25,             -- how fast it burns upwards (metres a second; it gets quicker by itself when he moves or strikes)
     FIRE_LEAN       = 1.7,              -- how much it blows back when he is quick
+    FIRE_RUN        = 64, FIRE_BACK = 0.40,     -- ...and in his run it streams back along him like the tail of a comet: leaning so far (degrees), beginning so far behind his front (metres)
     FIRE_COLOR      = { 1, 1, 1 },      -- red, green, blue from 0 to 1 (1, 1, 1 = as drawn: yellow and white inside, orange outside)
     GLOW_LIGHT      = 0.35,             -- the aura GLOWS: besides the soft shine drawn round its flames there is one of the game's own lamps, hidden in him, that lights up what is near
                                         -- him (you see that one best on a dark map). How bright it is (0 = switched off .. 1). Brightness and colour are stored in the save, so
@@ -285,6 +296,8 @@ local CONFIG = {
     BLUE_COLOR      = { 1, 1, 1 },      -- red, green, blue from 0 to 1 (1, 1, 1 = as drawn: pale blue with white edges)
     -- the red line his eye leaves behind: so many seconds of his way, at most so many metres; how thick (pixels of your pictures: 1 = about 8 millimetres); how strong; how far its end swings (metres)
     TRAIL           = 0.42, TRAIL_LONG = 3.0, TRAIL_THICK = 1.3, TRAIL_ALPHA = 1.0, TRAIL_SWING = 0.035,
+    TRAIL_RUN       = 4.2,              -- ...in his run it gets this long (metres)...
+    TRAIL_FIRST     = 0.80,             -- ...and there it is also seen in his first form, this strong (0 = only in the second form)
     -- the blood on him: chest, arm, blue robe, white cloth: each comes when he has lost this part of his health; how strong
     STAINS          = { 0.15, 0.35, 0.55, 0.75 }, STAIN_ALPHA = 0.95,
     DRIP            = { 1.2, 3.0 },     -- in his second phase a drop falls from his chin once in so many seconds
@@ -379,6 +392,8 @@ local CONFIG = {
     PARK_Y          = 90,
 
     BLOOD_SIZE      = 0.075,            -- a drop (metres)
+    BLOOD_FAN       = 1.0,              -- THE BLOOD THAT FLIES out of a cut, a fan of streaks like the game's own: how big (0 = none)...
+    BLOOD_LIFE      = 0.56,             -- ...and how long it can be seen (seconds)
 
     -- AUTO: fighting on his own
     START_AUTO      = false,
@@ -402,19 +417,18 @@ local CONFIG = {
     BLUNT_TOOLS     = { "saw", "drill", "grind" },
     HURT_RED        = { 1.0, 0.30, 0.30 }, HURT_FLASH = 0.16,
 
-    -- BEING HURT: two frames, one after the other, whenever he really loses health. In the first the hit throws him back, his head and his arms fly up; in the
-    -- second he doubles over with a hand on the wound. Then he is himself again. Meanwhile his body stops where it is; an attack he has begun goes on.
-    HURT_FRAMES     = { 0.13, 0.25 },   -- so long he is held in the first and in the second one (seconds; { 0, 0 } = without them)
-    HURT_LEAST      = 3,                -- a hit weaker than this does not show them
+    -- BEING HURT IS ONE STILL FRAME, like his run: he leans back on one leg, the other knee drawn up, a hand pressed on his face (tools/bake_frame.py puts it together out of
+    -- his own pieces). The hit throws the picture back and squashes it, and it springs back. Meanwhile his body stops where it is; an attack he has begun goes on.
+    HURT_FRAME      = true,             -- false: his jointed body takes the pose HURT_POSE instead
+    HURT_TIME       = 0.38,             -- so long he is held in it (seconds; 0 = without it)
+    HURT_STRETCH    = 1.0,              -- how much the hit throws it about and squashes it (0 = not at all, 2 = twice as much)
+    HURT_LEAST      = 3,                -- a hit weaker than this does not show it
     HURT_STOP       = 0.38,             -- ...and his body stops on the spot for so long (seconds; 0 = he walks on). A dash or an attack is possible all the time
-    HURT_STOP_AGAIN = 0.35,             -- under constant fire he can move for so long before he is stopped again
-    HURT_IN_MOVE    = 0.45,             -- in the middle of an attack only his body and his head jerk, this strongly (0 = not at all)
-    -- his body (+ = leaning forward), how much lower he is, his hips, his head (+ = bowed), near arm and far arm (angle, how far the hand is from the
-    -- shoulder), near foot and far foot (place, + = toes up). sword = his arms and the blade when he has the sword in his hand
-    HURT_1          = { lean = -20, drop = 9, hx = -6, head = -17, a1 = 66, r1 = 61, a2 = 44, r2 = 60, f1x = 38, f1p = 17, f2x = -30, f2p = 0,
-                        sword = { a1 = -48, r1 = 65, b = -86, a2 = 64, r2 = 60 } },
-    HURT_2          = { lean = 29, drop = 21, hx = -9, head = 17, a1 = 25, r1 = 33, a2 = -16, r2 = 64, f1x = 27, f1p = 0, f2x = -46, f2p = -10,
-                        sword = { a1 = 10, r1 = 66, b = 53, a2 = 27, r2 = 34 } },
+    HURT_STOP_AGAIN = 0.35,             -- under constant fire he is himself again and can move for so long before the next one
+    HURT_IN_MOVE    = { -10, -8 },      -- in the middle of an attack only his body and his head jerk back, this far (degrees; { 0, 0 } = not at all)
+    -- his jointed body on the way out of it (degrees and pixels of the picture; + = leaning forward, bowed; a1, r1 = near hand: angle and distance from the shoulder, e = 1: its elbow stands
+    -- out behind him; f1, f2 = near and far foot: how far from his hips, how high, + = toes up)
+    HURT_POSE       = { lean = -5, drop = 3, hx = 0, head = 16, a1 = 44, r1 = 50, e = -1, f1 = { 15, 0, 0 }, f2 = { -7, 0, 0 } },
     DOWN_TIME       = 1.25,             -- at 0 health: he sinks to one knee, then he breaks up into afterimages
     REVIVE_AFTER    = 1.0,              -- any button this long after that brings him back
     REVIVE_TIME     = 0,                -- (more than 0: he comes back by himself after so many seconds)
@@ -592,13 +606,13 @@ local CONFIG = {
         { "ball1", "ball1", 7936, 1 },                                  -- (a ball of cuts behind him; ball2: before him)
         { "flow1", "flow1", 7941, 1 }, { "flow2", "flow2", 7943, 1 }, { "flow3", "flow3", 7945, 1 }, { "flow4", "flow4", 7947, 1 },      -- (the golden fire: six moments of it)
         { "flow5", "flow5", 7949, 1 }, { "flow6", "flow6", 7951, 1 },
-        { "smoke", "smoke", 8010, 2 }, { "c_run", "c_run", 8040, 2 },
-        { "c_dash", "c_dash", 8100, 3 }, { "c_cutA", "c_cutA", 8150, 2 }, { "c_cutB", "c_cutB", 8170, 2 }, { "c_stand", "c_stand", 8190, 1 },
+        { "smoke", "smoke", 8010, 2 }, { "c_run", "c_run", 8040, 1 },
+        { "c_dash", "c_dash", 8100, 2 }, { "c_cutA", "c_cutA", 8150, 2 }, { "c_cutB", "c_cutB", 8170, 2 }, { "c_stand", "c_stand", 8190, 1 },
         { "c_sit", "c_sit", 8193, 1 }, { "fig", "fig", 8196, 1 }, { "face", "face", 8801, 1 },        -- (he as he sits; the white cut: he all in white, his face)
         { "stain4", "stain4", 8485, 1 }, { "stain3", "stain3", 8695, 1 }, { "stain1", "stain1", 8725, 1 }, { "stain2", "stain2", 8895, 1 },     -- (each right in front of what it is on)
-        { "trail", "trail", 8803, 1 },
+        { "run", "run", 8775, 1 }, { "hurt", "hurt", 8811, 1 }, { "trail", "trail", 8803, 1 },          -- (the still frames of his run and of a hit: before his head, the first behind the cloth of his face; the red line of his eye)
         { "whirlB1", "whirlB1", 7955, 1 }, { "whirlB2", "whirlB2", 7956, 1 }, { "whirlF1", "whirlF1", 8920, 1 }, { "whirlF2", "whirlF2", 8921, 1 },      -- (the blue whirl: what runs past behind him, what runs past in front of him)
-        { "blood", "blood", 8930, 1 }, { "gore", "gore", 8950, 2 }, { "ring", "ring", 8980, 2 },
+        { "blood", "blood", 8930, 1 }, { "gore1", "gore1", 8946, 1 }, { "gore2", "gore2", 8948, 1 }, { "gore3", "gore3", 8950, 1 }, { "gore4", "gore4", 8952, 1 }, { "ring", "ring", 8980, 2 },
         { "arc",   "arc",   9000, 3 }, { "line", "line", 9035, 3 }, { "spark", "spark", 9065, 1 }, { "shards", "shards", 9080, 1 }, { "bars", "bars", 9100, 1 },
         { "wcut", "wcut", 9120, 1 }, { "ball2", "ball2", 9125, 1 },
     },

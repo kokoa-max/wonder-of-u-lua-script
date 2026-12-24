@@ -143,7 +143,7 @@ do
                 playCues(CONFIG.CUE_RIP)
                 K.glitch(1.5); K.shake(0.07, 0.16); K.kick(f * 0.14, 0.04)
                 local x, y = K.W(J.nx + 8, J.ny + 8)
-                K.gore(x, y, 1.1, (f > 0) and 12 or 168); K.bleed(x, y, 2, f, 0.8, 0.07)
+                K.gore(x, y, 0.9, (f > 0) and 12 or 168); K.bleed(x, y, 2, f, 0.8, 0.07)
             end
             if VEIL and VEIL.mode == "hand" and z > 0.13 then VEIL.mode, Fl.vx, Fl.vy, Fl.t0 = "fly", f * 3.6, 2.5, S.t end
             -- (his arm shoots out with it, then his hand goes back to the sword)
@@ -286,6 +286,8 @@ do
         -- how it leans: back from the wind, and with him when he bends. how high it is: as high as he is just now
         local offX = f * ((J.hx * 0.35 + J.nx * 0.65) * PXM - 0.045) - clamp(v * 0.006, -0.04, 0.04)
         local tilt, bend = clamp(v * CONFIG.FIRE_LEAN, -12, 12), clamp(-f * (P.lean or 0) * 0.40, -14, 14)
+        local run = S.oneFrame == "run" and clamp(abs(v) / 8, 0, 1) or 0                             -- (in his run it streams back along him)
+        tilt, bend, offX = lerp(tilt, ((v < 0) and -1 or 1) * CONFIG.FIRE_RUN, run), bend * (1 - run), offX - f * CONFIG.FIRE_BACK * run
         local tall = 0.22 + 0.78 * clamp((J.ny + 28) / 206, 0.40, 1.05)
         if not Fi.on then
             Fi.on, Fi.at = true, math.random() * 2 * STEPS
@@ -377,19 +379,25 @@ do
     -- the line swings a little. The quicker he is, the longer it gets; when he stands still there is none
     local N = 32
     local X, Y, WHEN = {}, {}, {}
-    local E = { x = SHAPE.headB.eye[1] - SHAPE.headB.at[1], y = SHAPE.headB.at[2] - SHAPE.headB.eye[2], at = 0, n = 0, c = false }
+    local E = { x = SHAPE.headB.eye[1] - SHAPE.headB.at[1], y = SHAPE.headB.at[2] - SHAPE.headB.eye[2], at = 0, n = 0, c = false, most = CONFIG.TRAIL_ALPHA }
     for i = 1, N do X[i], Y[i], WHEN[i] = 0, 0, -99 end
     function K.trailStep()
-        if not S.bare or S.hidden or not J.nx then
+        -- (in his first form it is there while he runs, and runs out when he stops)
+        if S.oneFrame == "run" then E.ran = S.t end
+        local first = CONFIG.TRAIL_FIRST > 0 and S.t - (E.ran or -9) < CONFIG.TRAIL
+        if not (S.bare or first) or S.hidden or S.down or not J.nx then
             if E.n > 0 then E.n = 0; if E.c then give(E.c); E.c = false end end
             return
         end
+        E.run = clamp((E.run or 0) + (S.oneFrame == "run" and 3 or -3) * S.dt, 0, 1)
+        E.most = E.most + clamp((S.bare and CONFIG.TRAIL_ALPHA or CONFIG.TRAIL_FIRST) - E.most, -4 * S.dt, 4 * S.dt)
         local h = J.headA * D2R
         local x = S.A.x + S.fs * (J.nx + E.x * cos(h) + E.y * sin(h)) * PXM
         local y = S.A.y + (J.ny - E.x * sin(h) + E.y * cos(h)) * PXM
+        if S.oneFrame and S.eyeT == S.t then x, y = S.eyeX, S.eyeY end       -- (he is one of his still frames: his eye is where it is in that picture)
         E.at, E.n = E.at % N + 1, min(N, E.n + 1)
         X[E.at], Y[E.at], WHEN[E.at] = x, y, S.t
-        local MOST = CONFIG.TRAIL_LONG
+        local MOST = lerp(CONFIG.TRAIL_LONG, CONFIG.TRAIL_RUN, E.run)
         local len, px, py, i = 0, x, y, E.at
         for _ = 2, E.n do
             i = (i - 2) % N + 1
@@ -405,7 +413,7 @@ do
         end
         local dx, dy = px - x, py - y
         local d = sqrt(dx * dx + dy * dy)
-        local al = clamp((min(len, d * 1.25) - 0.08) / 0.30, 0, 1) * CONFIG.TRAIL_ALPHA            -- (none when his head only shakes on the spot)
+        local al = clamp((min(len, d * 1.25) - 0.08) / 0.30, 0, 1) * E.most            -- (none when his head only shakes on the spot)
         if al < 0.04 or d < 0.03 then if E.c then give(E.c); E.c = false end; return end
         if not E.c then E.c = take("trail") or false end
         if not E.c then return end
@@ -426,6 +434,17 @@ do
         end
         return ON[i].PIC[(i == 3) and 19 or 18]
     end
+    -- on a still frame of him (19b) they lie where they belong in that picture (EFFECT.run.stain, EFFECT.hurt.stain), and right in front of it. Q = that place, as if it was a piece of him
+    local Q = { vis = true }
+    local function onFrame(i, p)
+        local Z = K.frame
+        Q.px, Q.py = K.onFrame(p[1], p[2])
+        Q.pa, Q.sx, Q.sy = (p[3] + Z.tilt) * Z.f, SC * Z.f * Z.fs * Z.wide * p[4], SC * Z.high * p[5]
+        return Q
+    end
+    local function lift(c, o)
+        if (c.up or false) ~= o then c.up = o; call(c.e, "setSortingLayer", "Default", o or c.ord) end
+    end
     function K.stainStep()
         local two = S.phase == 2 or (S.act ~= nil and S.act.kind == "wake")
         local lost = S.backT and 0 or two and 1 or 1 - S.hp / CONFIG.HEALTH
@@ -436,13 +455,15 @@ do
             if not (S.hidden or S.act or S.down) then local x, y = K.W(J.nx + 8, J.ny + 1); K.bleed(x, y, 1, S.face, -0.8, 0.045) end
         end
         for i = 1, 4 do
-            local q, H = ST[i], pieceOf(i)
+            local on = S.oneFrame and EFFECT[S.oneFrame].stain or nil
+            local q, H = ST[i], on and onFrame(i, on[i]) or pieceOf(i)
             q.al = q.al + clamp(clamp((lost - CONFIG.STAINS[i]) / 0.10, 0, 1) - q.al, -4 * S.dt, 4 * S.dt)
             local c = q.c
-            if q.al < 0.03 or S.hidden or not (H and H.vis and H.px and H.sx) then if c then give(c); q.c = nil end
+            if q.al < 0.03 or S.hidden or not (H and H.vis and H.px and H.sx) then if c then lift(c, false); give(c); q.c = nil end
             else
                 if not c then c = take(q.kind); q.c = c end
                 if c then
+                    lift(c, on and i ~= 2 and K.frame.c.ord + ((i == 1) and 1 or i - 1) or false)      -- (the one on his arm is in front of everything anyway)
                     if c.px ~= H.px or c.py ~= H.py then c.px, c.py = H.px, H.py; sendPos(c.e, c.px, c.py) end
                     if c.pa ~= H.pa then c.pa = H.pa; sendAng(c.e, c.pa) end
                     if c.sx ~= H.sx or c.sy ~= H.sy then c.sx, c.sy = H.sx, H.sy; setScale(c.e, c.sx, c.sy) end

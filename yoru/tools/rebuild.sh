@@ -8,6 +8,7 @@ $P $Y/tools/draw_glint.py $Y/textures                     # (the glint of light:
 $P $Y/tools/draw_whirl.py $Y/textures                     # (the blue whirl round his feet)
 $P $Y/tools/draw_white.py $Y/textures                     # (the thin white cut)
 $P $Y/tools/draw_balls.py $Y/textures                     # (the balls of slashes: AIR CUTS, his last attack)
+$P $Y/tools/draw_blood.py $Y/textures | cut -c1-100      # (the blood that flies out of a cut: four moments)
 $Y/tools/bake_all.sh | tail -11
 $P $Y/tools/sheets.py put effects
 $P $Y/tools/draw_buttons.py $Y/textures $Y/your_pictures/final/21_all_together.png

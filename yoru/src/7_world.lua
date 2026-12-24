@@ -502,16 +502,88 @@ function K.bleed(x, y, n, dirx, up, size)
            rand(0.9, 1.4), d * rand(0.5, 2.5), rand(-0.3, 1.8) + (up or 0), X(WHITE))
     end
 end
--- BLOOD BURSTS OUT where the sword goes through: a spray along the way of the cut. ang: which way it flies (degrees, 0 = to the right, 90 = up); size: metres
-function K.gore(x, y, size, ang, life)
-    if not (fin(x) and fin(y)) then return end
-    if seqLen(S.pool.gore) == 0 then recycleOldest(S.gore) end
-    local px = CONFIG.TEX_PX.gore
-    ang = (ang or rand(0, 360)) + rand(-9, 9)
-    local w, c, si = size * 0.62, cos(ang * D2R), sin(ang * D2R)
-    -- (its picture begins at its left end: that is where the blade is; it grows from there)
-    local h = w * px[2] / px[1] * ((math.random() < 0.5) and -1 or 1)
-    fx(S.gore, "gore", x + c * w * 0.34, y + si * w * 0.34, ang, w, h, life or 0.42, c * 1.9, si * 1.9 + 0.3, X(WHITE, 1, nil, nil, 3))
+-- BLOOD BURSTS OUT where the sword goes through: a fan of flat streaks, like the game's own. Each streak flies its own way, falls, gets thinner and darker. tools/draw_blood.py drew the whole
+-- fan at four moments (gore1 .. gore4; without its fall, that is the same for all of it). In between, the picture gets bigger just as the fan opens; a new one takes over while the old one
+-- fades. So one fan needs one or two holders at a time, and several of them can fly at once. If two of them need the same picture, the older one is over a little sooner
+do
+    local PART, NAME, B = {}, {}, {}
+    for i = 1, 4 do NAME[i] = "gore" .. i; PART[i] = EFFECT[NAME[i]] end
+    for i = 1, 6 do B[i] = { on = false, age = 0, n = 0, c = false, c0 = false, n0 = 0, t0 = 0 } end
+    local function stop(q)
+        q.on = false
+        if q.c then give(q.c); q.c = false end
+        if q.c0 then give(q.c0); q.c0 = false end
+    end
+    -- ang: which way it flies (degrees, 0 = to the right, 90 = up); size: 1 = as big as in the game; late: it comes so many seconds later, and only if not many others fly just then
+    function K.gore(x, y, size, ang, late)
+        if not (fin(x) and fin(y)) or CONFIG.BLOOD_FAN <= 0 then return end
+        local q, n = nil, 0
+        for i = 1, 6 do if B[i].on then n = n + 1 elseif not q then q = B[i] end end
+        if late and n > 2 then return end
+        if not q then q = B[1]; for i = 2, 6 do if B[i].age > q.age then q = B[i] end end end
+        stop(q)
+        ang = ((ang or rand(0, 360)) + rand(-7, 7)) % 360
+        q.dir = (ang > 90 and ang < 270) and -1 or 1        -- (to the left the picture is mirrored)
+        q.rot = (q.dir < 0) and ang - 180 or (ang > 180 and ang - 360 or ang)
+        q.co, q.si = cos(q.rot * D2R), sin(q.rot * D2R)
+        q.on, q.x, q.y, q.big, q.age, q.n = true, x, y, size * CONFIG.BLOOD_FAN * rand(0.92, 1.08), -(late or 0), 0
+    end
+    local function draw(q, c, n, al)
+        local E = PART[n]
+        local m = q.big * q.age / E.t * EFFECT.gore_pix
+        local ox, oy = (E[1] / 2 - E.at[1]) * m * q.dir, (E.at[2] - E[2] / 2) * m
+        K.fine(c, q.x + ox * q.co - oy * q.si, q.y + ox * q.si + oy * q.co - 0.5 * EFFECT.gore_fall * q.age * q.age, q.rot, m / TEXEL * q.dir, m / TEXEL, 1, 1, 1, al)
+    end
+    -- can the fan q have picture n? It may just be fading out on another fan; or (old) an older fan has it: that one is over then
+    local function free(q, n, old)
+        if seqLen(S.pool[NAME[n]]) > 0 then return true end
+        for i = 1, 6 do
+            local p = B[i]
+            if p.on and p ~= q then
+                if p.c0 and p.n0 == n then give(p.c0); p.c0 = false; return true end
+                if old and p.c and p.n == n and p.age > q.age + 0.015 then stop(p); return true end
+            end
+        end
+        return false
+    end
+    function K.goreStep(dt)
+        for i = 1, 6 do
+            local q = B[i]
+            if q.on then
+                q.age = q.age + dt
+                local t = q.age
+                if t >= CONFIG.BLOOD_LIFE then stop(q)
+                elseif t > 0.006 then
+                    -- the picture whose moment is the nearest one. Never one that is much too early: its streaks would be blown up to thick bars
+                    local has = q.c and q.n or 0
+                    local best, near, want, least = 0, 99, 4, 99
+                    for n = 1, 4 do
+                        local r = t / PART[n].t
+                        if r < 1.55 then
+                            if r < 1 then r = 1 / r end
+                            if n == has then r = r - 0.05 end
+                            if r < least then want, least = n, r end
+                            if r < near and (n == has or free(q, n)) then best, near = n, r end
+                        end
+                    end
+                    if best == 0 and free(q, want, true) then best = want end
+                    if best ~= has and best > 0 then
+                        if q.c0 then give(q.c0) end
+                        q.c0, q.n0, q.t0 = q.c, q.n, t
+                        q.c, q.n = take(NAME[best]) or false, best
+                    end
+                    if best == 0 or not q.c then stop(q) end
+                    local al = clamp((CONFIG.BLOOD_LIFE - t) / 0.12, 0, 1)
+                    if q.c0 then
+                        local k = 1 - (t - q.t0) / 0.05
+                        if k <= 0.05 then give(q.c0); q.c0 = false else draw(q, q.c0, q.n0, k * al) end
+                    end
+                    if q.c then draw(q, q.c, q.n, al) end
+                end
+            end
+        end
+    end
+    K.fans = B                                              -- (only for the test world)
 end
 -- DUST is smoke in the colour of the ground (col: another colour)
 local DUSTY = { 0.74, 0.70, 0.68 }

@@ -36,7 +36,8 @@ do
     end
     -- AN AFTERIMAGE of one kind: it stands on the floor at (x, y), facing dir, for `life` seconds. tilt: it dives forward so many degrees; vx, vy: it
     -- glides on; fix: it keeps this one colour. When all pictures of its kind are in use, the oldest one is taken
-    function K.copyAt(kind, x, y, dir, life, a0, tilt, vx, vy, fix)
+    -- wide, high: it is stretched so much (his running frame is)
+    function K.copyAt(kind, x, y, dir, life, a0, tilt, vx, vy, fix, wide, high)
         if not (fin(x) and fin(y)) then return nil end
         local list = S.copies
         if seqLen(S.pool[kind]) == 0 then
@@ -52,12 +53,13 @@ do
         S.hue = ((S.hue or 0) + 1) % NRGB
         q.hue, q.fix, q.st, q.jx = S.hue, fix, 0, 0
         local m = E.px * PXM                                -- metres for one pixel of it
-        local ox, oy = (E[1] / 2 - E.at[1]) * m * dir, (E.at[2] - E[2] / 2) * m - MIDDLE
+        wide, high = m * (wide or 1), m * (high or 1)
+        local ox, oy = (E[1] / 2 - E.at[1]) * wide * dir, (E.at[2] - E[2] / 2) * high - MIDDLE
         local a = q.rot * D2R
         local co, si = cos(a), sin(a)
         q.ox, q.oy = ox * co - oy * si, ox * si + oy * co + MIDDLE
         list[seqLen(list) + 1] = q
-        sprScale(c, m / TEXEL * dir, m / TEXEL)
+        sprScale(c, wide / TEXEL * dir, high / TEXEL)
         sprMove(c, x + q.ox, y + q.oy, q.rot)
         local t = tintOf(q, 0)
         sprColor(c, t[1], t[2], t[3], q.a0)
@@ -478,9 +480,9 @@ do
         if not bars then bars = take("bars"); if not bars then return end end
         local E = EFFECT.bars
         local w, h = rand(0.9, 1.5), rand(1.2, 1.7)
-        if S.rush then w, h = rand(2.4, 3.8), rand(0.9, 1.4) end
+        if S.rush then w, h = rand(2.4, 3.8), rand(0.9, 1.4) elseif S.oneFrame == "run" then w, h = rand(1.7, 2.8), rand(0.7, 1.1) end
         sprScale(bars, ((n % 2 == 0) and 1 or -1) * w / (E[1] * TEXEL), ((n % 3 == 0) and -1 or 1) * h / (E[2] * TEXEL))
-        sprMove(bars, S.A.x + rand(-0.14, 0.14), S.A.y + 0.86 + rand(-0.22, 0.22), 0)
+        sprMove(bars, S.A.x + rand(-0.14, 0.14) - (S.oneFrame == "run" and S.face * 0.2 or 0), S.A.y + (S.oneFrame == "run" and 0.6 or 0.86) + rand(-0.22, 0.22), 0)
         sprAlpha(bars, clamp(0.35 + 0.35 * p, 0, 0.9))
         sprShow(bars)
     end
@@ -493,12 +495,12 @@ do
         nightStep(); bigStep(); copiesStep(); arcsStep(); linesStep()
         fxStep(S.sparks, dt, 0, -0.45, true, 1)                  -- (a glint flashes up and closes again)
         fxStep(S.drops, dt, 11, 0, true, 2, true)
-        fxStep(S.gore, dt, 4, 1.1, true, 1)
+        K.goreStep(dt)
         K.shakeStep()
         K.auraStep()
     end
-    -- WHAT GOES WITH HIM. Walking: a pale blue shadow of himself follows him, always a moment late, and mist creeps along the ground where he went. Running: at
-    -- every second step an afterimage stays behind, smoke is torn off the ground, and thin lines of light shoot past him
+    -- WHAT GOES WITH HIM. Walking: a pale blue shadow of himself follows him, always a moment late, and mist creeps along the ground where he went. Running, thin
+    -- lines of light shoot past him (and with every push an afterimage stays behind and smoke is torn off the ground: see 19b)
     local MIST = { 0.62, 0.74, 1 }
     local Sh = { q = nil, x = nil, al = 0 }
     function K.auraStep()
@@ -510,48 +512,168 @@ do
         local want = (calm and v > 0.3 and run < 0.3 and abs(S.fs) > 0.9 and S.phase ~= 2) and G[2] or 0
         local q = Sh.q
         if q and (q.kind ~= "c_stand" or not q.shadow or q.t0 ~= Sh.t0) then q = nil; Sh.q = nil; Sh.al = 0 end
-        Sh.al = Sh.al + clamp(want - Sh.al, -S.dt * 0.7, S.dt * 0.35)
+        Sh.al = Sh.al + clamp(want - Sh.al, -S.dt * ((run > 0.3) and 1.6 or 0.7), S.dt * 0.35)
         if not q and Sh.al > 0.02 and want > 0 and seqLen(S.pool.c_stand) > 0 then
             q = K.copyAt("c_stand", S.A.x, S.A.y, f, 9999, 0.02, 0, 0, 0, MIST)
             if q then q.shadow = true; Sh.q, Sh.t0, Sh.x = q, q.t0, S.A.x end
         end
         if q then
-            Sh.x = Sh.x + (S.A.x - f * G[1] - Sh.x) * perTick(0.045 * max(1, v), S.dt)          -- (the quicker he goes, the quicker it follows)
+            if run < 0.3 then Sh.x = Sh.x + (S.A.x - f * G[1] - Sh.x) * perTick(0.045 * max(1, v), S.dt) end      -- (the quicker he goes, the quicker it follows; when he runs off it stays behind)
             q.x, q.y, q.a0 = Sh.x, S.A.y, Sh.al * (0.85 + 0.15 * sin(S.t * 2.3))
             sprMove(q.c, q.x + q.ox, q.y + q.oy, 0)
             if S.pic % 3 == 0 then sprColor(q.c, MIST[1], MIST[2], MIST[3], q.a0) end
             if Sh.al < 0.02 or q.dir ~= f or not calm then q.life = 0; Sh.q, Sh.al = nil, 0 end
         end
-        if v < 0.3 or not calm then S.runG, S.stepH = nil, nil; return end
+        if v < 0.3 or not calm then S.stepH = nil; return end
         -- mist round his feet as he walks
         if run < 0.4 and Wl.w > 0.5 and S.t > (S.mistT or 0) then
             S.mistT = S.t + rand(0.55, 0.8)
             K.smoke(S.A.x - f * rand(0.05, 0.5), S.A.y + 0.10, rand(1.5, 2.1), 1.5, f * v * 0.45, MIST, CONFIG.WALK_MIST, 0.42, 0.10)
         end
-        -- an afterimage at every second step: at the moment in which he looks just like its picture
-        local C = CONFIG.RUN_COPIES
-        local g = frac(Wl.ph - C[2] * 0.5)
-        if g < (S.runG or 0) and v > C[1] and abs(S.fs) > 0.9 then
-            K.copyAt("c_run", S.A.x, S.A.y, f, C[3], C[4])
-        end
-        S.runG = g
-        if run > 0.6 and v > C[1] and S.t > (S.lineT or 0) then
+        if run > 0.6 and v > CONFIG.RUN_COPIES[1] and S.t > (S.lineT or 0) then
             S.lineT = S.t + CONFIG.RUN_LINES
-            K.cutLine(S.A.x - f * rand(-0.2, 1.4), S.A.y + rand(0.25, 1.75), 0, rand(1.6, 3.0), 0.14, 0, 0.16)
+            K.cutLine(S.A.x - f * rand(-0.2, 1.4), S.A.y + rand(0.2, 1.4), 0, rand(1.6, 3.0), 0.14, 0, 0.16)
         end
         -- his steps
-        if Wl.w > 0.5 then
+        if Wl.w > 0.5 and run < 0.5 then
             local h = frac(Wl.ph * 2 + 0.06)                -- (it starts again whenever a foot comes down)
-            if h < (S.stepH or 0) and S.t - (S.stepT or -9) > 0.13 then     -- (with very quick steps only every second one is heard)
-                S.stepT = S.t
-                if run > 0.5 then
-                    playCues(CONFIG.CUE_RUN)
-                    S.stepN = (S.stepN or 0) + 1
-                    if S.stepN % 2 == 0 then K.smoke(S.A.x - f * 0.5, S.A.y + 0.22, 1.5, 0.45, -f * 1.2, nil, 0.55, 0.7) end
-                else playCues(CONFIG.CUE_STEP) end
-            end
+            if h < (S.stepH or 0) and S.t - (S.stepT or -9) > 0.13 then S.stepT = S.t; playCues(CONFIG.CUE_STEP) end
             S.stepH = h
         end
+    end
+end
+
+---------------------------------------------------------------------
+-- 19b. THE STILL FRAMES: his run and a hit are one single picture each (run, hurt; tools/bake_frame.py put them together out of his own pieces). All his pieces and his clothes are
+--      hidden meanwhile, only his head (with or without the cloth before his face) and the blood on his clothes are laid on the picture: so one picture is right in both forms.
+--      What moves is the picture. RUN: two weights hang on him as on springs, one in front, one behind, and the picture always reaches from the one to the other. A push throws the
+--      front one ahead while the rear one stays back, a moment later the rear one shoots after it. When he starts the rear one is left behind, when he stops it runs into the front
+--      one. The longer the picture is, the lower it gets. HURT: the hit throws it back, tilts and squashes it, and it springs back
+---------------------------------------------------------------------
+do
+    local Z = { c = false, x = 0, y = 0, co = 1, si = 0, tilt = 0, wide = 1, high = 1, f = 1, fs = 1 }      -- how the frame stands just now
+    K.frame = Z
+    -- a point of the frame (pixels of your picture, from the point on the floor under his hips; + = to his front, up) in the world
+    function K.onFrame(u, v)
+        local px, py = u * PXM * Z.wide, v * PXM * Z.high
+        return S.A.x + (Z.x + Z.f * (px * Z.co - py * Z.si)) * Z.fs, S.A.y + Z.y + px * Z.si + py * Z.co
+    end
+    local function off()
+        if Z.c then give(Z.c); Z.c = false end
+        S.oneFrame = false
+        if S.headTint then S.headTint = false; S.tint.k = -1 end                             -- (his head gets its own colour back)
+    end
+    -- draws it. x, y = how far the point on the floor is from where he stands (metres); tilt = its front goes up so far (degrees); wide, high = stretched so much; f = which way he looks
+    local function place(kind, x, y, tilt, wide, high, f, col)
+        if S.oneFrame ~= kind then
+            if Z.c then give(Z.c) end
+            Z.c = take(kind) or false
+            S.oneFrame = Z.c and kind or false              -- (its picture is missing: his jointed body does it)
+        end
+        if not Z.c then return end
+        local E, m = EFFECT[kind], EFFECT[kind].px
+        Z.x, Z.y, Z.tilt, Z.co, Z.si, Z.wide, Z.high, Z.f, Z.fs = x, y, tilt, cos(tilt * D2R), sin(tilt * D2R), wide, high, f, max(0.05, abs(S.fs))
+        local X, Y = K.onFrame((E[1] / 2 - E.at[1]) * m, (E.at[2] - E[2] / 2) * m)
+        local M, sh = m * PXM / TEXEL, clamp(S.shade or 1, 0, 1)
+        K.fine(Z.c, X, Y, tilt * f, M * f * wide * Z.fs, M * high, col[1] * sh, col[2] * sh, col[3] * sh, 1)
+        -- his head, and where it is now (the cloth of his face hangs from it, and it is what a bullet can hit); his eye: there the red line begins (K.trailStep)
+        X, Y = K.onFrame(E.neck[1], E.neck[2])
+        K.headOn(X, Y, tilt - E.neck[3], wide * Z.fs, high, f, col[1] * sh, col[2] * sh, col[3] * sh)
+        J.nx, J.ny, J.headA = (X - S.A.x) / Z.fs * f / PXM, (Y - S.A.y) / PXM, E.neck[3] - tilt
+        S.eyeX, S.eyeY = K.onFrame(E.eye[1], E.eye[2]); S.eyeT = S.t
+    end
+    local WHITE1, BLUE1, BLUE2 = { 1, 1, 1 }, { 0.64, 0.96, 1 }, { 0.84, 0.86, 1 }            -- (in a glitch he flickers bluish; red would look as if he was hurt)
+    local JUMPY = { WHITE1, BLUE1, BLUE2 }
+    -- RUN
+    local E = EFFECT.run
+    local REAR, FRONT = E.at[1] * E.px * PXM, (E[1] - E.at[1]) * E.px * PXM                  -- so far it reaches behind his hips and before them (metres)
+    local W1, Z1, W2, Z2 = 25, 0.42, 17, 0.36               -- the two springs: how quick, how soon they are still
+    local F = { a = 0, va = 0, b = 0, vb = 0, h = 0, vh = 0, v = 0, f = 1, k = 1, next = 0, late = false, hard = 1, air = 0, on = false }
+    -- one push; hard: how hard
+    local function push(f, hard)
+        F.va, F.vb = F.va + f * 8.5 * hard, F.vb - f * 4.2 * hard
+        F.late, F.hard, F.next = S.t + 0.10, hard, S.t + CONFIG.RUN_PUSH / S.F.pace
+        F.vh = sqrt(18 * CONFIG.RUN_HOP * hard)
+        playCues(CONFIG.CUE_RUN)
+        K.smoke(S.A.x - f * 0.85, S.A.y + 0.20, 1.5, 0.45, -f * 1.2, nil, 0.55, 0.7)
+        local C = CONFIG.RUN_COPIES
+        if abs(S.vx or 0) > C[1] and abs(S.fs) > 0.9 then K.copyAt("c_run", S.A.x, S.A.y, f, C[2], C[3], 0, 0, 0, nil, F.k, F.k ^ -0.6) end
+    end
+    -- HURT: three springs: how far it is thrown aside (x), tilted (t) and squashed (k)
+    local H = { t0 = -9, x = 0, vx = 0, t = 0, vt = 0, k = 0, vk = 0 }
+    local function hit(f, dt)
+        local G, q = CONFIG.HURT_STRETCH, S.t - S.painT
+        if H.t0 ~= S.painT then
+            H.t0 = S.painT
+            H.x, H.t, H.k = -f * S.painSide * 0.05 * G, S.painSide * 2.5 * G, 0.10 * G       -- (it is thrown back at once: the very first picture is already that of a blow)
+            H.vx, H.vt, H.vk = -f * S.painSide * 1.9 * G, S.painSide * 120 * G, 2.6 * G
+            if S.sword or S.act then
+                if S.act then K.endAct() end
+                K.swordOut(false)
+            end
+        end
+        local n = dt > 0.02 and math.ceil(dt / 0.02) or 1
+        local s = dt / n
+        for _ = 1, n do
+            H.vx = H.vx - (400 * H.x + 18 * H.vx) * s; H.x = H.x + H.vx * s
+            H.vt = H.vt - (400 * H.t + 17 * H.vt) * s; H.t = H.t + H.vt * s
+            H.vk = H.vk - (900 * H.k + 20 * H.vk) * s; H.k = H.k + H.vk * s
+        end
+        local shake = (q < 0.10) and ((S.pic % 2 == 0) and 1 or -1) * 0.030 * G * (1 - q / 0.10) or 0
+        local wide = clamp(1 + H.k, 0.7, 1.4)
+        local red = clamp(1 - (S.t - S.hurtT) / CONFIG.HURT_FLASH, 0, 1)
+        place("hurt", H.x + shake, 0, H.t + 1.5 * min(1, q / CONFIG.HURT_TIME), wide, wide ^ -0.6, f, red > 0 and CONFIG.HURT_RED or S.tear.on and JUMPY[S.gz.n % 3 + 1] or WHITE1)
+    end
+    function K.frameStep()
+        local dt, A, v = S.dt, S.act, S.vx or 0
+        local want, f = S.wantVx or 0, (S.fs < 0) and -1 or 1
+        F.air = S.air and F.air + dt or 0
+        -- (what he does, a dash or an attack, always comes before both of them)
+        local free = not (A and A.kind ~= "sheathe") and not (S.down or S.hidden or S.rush or S.spin) and (S.body or 1) > 0.99
+        local hurts = free and CONFIG.HURT_FRAME and not S.painIn and S.t - S.painT < CONFIG.HURT_TIME
+        -- is he the picture just now? Not while he does something else, is hurt, jumps or falls; and before he is it for the first time he has to lean into it
+        local runs = free and CONFIG.RUN_FRAME and S.t - S.painT > CONFIG.HURT_TIME and F.air < 0.14
+        if runs then
+            if F.on then runs = abs(v) > CONFIG.RUN_FROM or abs(want) > 4
+            else runs = abs(v) > CONFIG.RUN_FROM and abs(want) > 4 and v * want > 0 and not S.air and (P.lean or 0) > 0.3 * CONFIG.RUN_POSE.lean end
+        end
+        if not runs then
+            F.a, F.va, F.b, F.vb, F.h, F.vh, F.v, F.late, F.k, F.on = 0, 0, 0, 0, 0, 0, v, false, 1, false
+            if hurts then hit(f, dt) elseif Z.c or S.oneFrame then off() end
+            return
+        end
+        if f ~= F.f then F.f = f; F.a, F.va, F.b, F.vb = F.b, F.vb, F.a, F.va end           -- (he turned round: his front is his rear now)
+        if not F.on then
+            F.on, F.v = true, v
+            if S.sword or A then                            -- (the drawn sword is back in the scabbard in the same moment)
+                if A then K.endAct() end
+                K.swordOut(false); playCues(CONFIG.CUE_SHEATHE)
+            end
+            push(f, 1.7)
+        end
+        -- the two weights: what is behind lags when he gets quicker, and runs on when he gets slower
+        local dv = clamp(v - F.v, -4, 4); F.v = v
+        if dv * f > 0 then F.vb = F.vb - 0.50 * dv else F.vb, F.va = F.vb - 0.55 * dv, F.va - 0.10 * dv end
+        if F.late and S.t >= F.late then F.late = false; F.vb = F.vb + f * 6.6 * F.hard end
+        if S.t >= F.next and abs(v) > 5 and v * f > 0 then push(f, rand(0.9, 1.15)) end
+        local n = dt > 0.02 and math.ceil(dt / 0.02) or 1
+        local s = dt / n
+        for _ = 1, n do
+            F.va = F.va - (W1 * W1 * F.a + 2 * Z1 * W1 * F.va) * s; F.a = F.a + F.va * s
+            F.vb = F.vb - (W2 * W2 * F.b + 2 * Z2 * W2 * F.vb) * s; F.b = F.b + F.vb * s
+        end
+        F.vh = F.vh - 9 * dt; F.h = F.h + F.vh * dt
+        if F.h < 0 then F.h, F.vh = 0, 0 end
+        local G = CONFIG.RUN_STRETCH
+        -- how long, how high, how far tilted
+        local k = clamp(1 + G * f * (F.a - F.b) / (REAR + FRONT), 0.64, 1.75)
+        local high = k ^ -0.6
+        F.k = k
+        local tilt = clamp(12 * G * f * F.a, -3.5, 5)
+        local x0, col = G * F.b + f * REAR * (k - 1), WHITE1                                 -- (the point on the floor under his hips)
+        if S.tear.on then col = JUMPY[S.gz.n % 3 + 1]; x0 = x0 + ((S.gz.n % 2 == 0) and 1 or -1) * 1.1 * CONFIG.GLITCH_SHIFT * PXM * S.gz.p end      -- (the glitch: all of him jumps)
+        if S.t - S.hurtT < CONFIG.HURT_FLASH then col = CONFIG.HURT_RED end
+        place("run", x0, F.h + max(0, tilt) * D2R * REAR * k, tilt, k, high, f, col)         -- (tilted back, his rear foot stays on the ground)
     end
 end
 
@@ -752,7 +874,8 @@ function K.cutLiving(R, x, y, dir, dmg, ang, push, heavy, saber)
     K.hurtBody(R, dmg * S.F.dmg, not heavy)
     if push then throw(R, dir * push[1], push[2]) end
     K.bleed(x, y, heavy and 2 or 1, (mx >= 0) and 1 or -1, heavy and 1.6 or 0.8)
-    K.gore(x, y, heavy and rand(2.4, 3.0) or rand(1.3, 1.7), ang)
+    K.gore(x, y, heavy and rand(1.1, 1.25) or rand(0.95, 1.1), ang)
+    if heavy then K.gore(x, y, rand(0.9, 1.0), ang + ((mx >= 0) and -1 or 1) * rand(24, 40), 0.07) end
     K.sparkAt(x + rand(-0.08, 0.08), y + rand(-0.15, 0.2), heavy and rand(1.5, 1.9) or rand(0.9, 1.15))
     if saber then K.bladeFire(x - mx, y - my, x, y, true, heavy and CONFIG.BLADE or CONFIG.BLADE_LIGHT) end
     S.n.cuts = S.n.cuts + 1
@@ -1079,7 +1202,7 @@ function K.flick(A, k)
         local x, y = K.tip()
         y = max(y, S.A.y + 0.15)
         K.shine(nil, nil, S.face, 118, 40, 0.07, 0.10, 1.05, 0.5, 0, 0.2)
-        if A.hit then K.bleed(x, y, 2, S.face, 0.6, 0.12); K.gore(x, y + 0.12, 0.9, (S.face > 0) and -6 or 186) end
+        if A.hit then K.bleed(x, y, 2, S.face, 0.6, 0.12); K.gore(x, y + 0.12, 0.8, (S.face > 0) and -6 or 186) end
     end
 end
 
@@ -1606,7 +1729,7 @@ do
             local d = (R.x >= x0) and 1 or -1
             x1, face = K.freeSpot(R.x + d * CONFIG.DODGE_BEHIND, d), -d
         else x1, face = K.freeSpot(x0 - f0 * CONFIG.DODGE_AWAY, -f0), f0 end
-        K.copyAt("c_stand", x0, y0, f0, CONFIG.FADE * 1.3, 1)
+        K.copyAt(S.oneFrame == "run" and "c_run" or "c_stand", x0, y0, f0, CONFIG.FADE * 1.3, 1)          -- (the hit finds him as he was: running or standing)
         K.glitch(1.2); playCues(CONFIG.CUE_GLITCH)
         K.rushTo(x1, 0.05, 2.5)                             -- (his robe does not fly about)
         if S.phase == 2 then S.ramT = S.t - 0.12 end        -- (he dodges so often now that he would never be hurt again if he ignored
@@ -1644,7 +1767,7 @@ do
             -- (it flies out on the side the hit came from, away from him: so he himself can be seen)
             local d = S.face * S.painSide
             if S.painT == S.t and not S.act then x = x - d * 0.12 end
-            K.gore(x, y, lerp(0.9, 2.0, big), (d > 0) and rand(-15, 45) or rand(135, 195), 0.23)
+            K.gore(x, y, lerp(0.8, 1.25, big), (d > 0) and rand(-15, 45) or rand(135, 195))
             K.bleed(x, y, floor(lerp(1, 3, big) + 0.5), nil, 0.8 + big)
         end
         if S.t - (S.hurtSndT or -9) > 0.28 then S.hurtSndT = S.t; playCues(CONFIG.CUE_HURT) end

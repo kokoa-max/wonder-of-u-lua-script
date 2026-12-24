@@ -810,7 +810,8 @@ function K.clothStep()
             C.lx, C.ly = C.lx + jx, C.ly + jy
         end
         if not C.mode and (S.freshCloth or C.fresh or not fin(C.X[2]) or not fin(C.Y[C.N * C.W])) then C.fresh = false; hang(C) end
-        if C.mode then K.veilStep(C)                                                  -- (the cloth of his face, torn off: see 29)
+        if S.oneFrame and C.kind == "veil" and not C.mode then C.fresh = true         -- (on a still frame of him it is still too, see K.drawCloth; afterwards it hangs anew)
+        elseif C.mode then K.veilStep(C)                                                  -- (the cloth of his face, torn off: see 29)
         elseif C.kind == "sleeve" then sleeveTick(C, S.dt)
         elseif C.D.WRAP then wrapTick(C, S.dt)
         else
@@ -832,10 +833,22 @@ local function sendLink(c, x, y, a, sx, sy)
     if first then sprShow(c) end
 end
 function K.drawCloth()
-    if S.hidden then
-        if not S.clothHidden then
-            S.clothHidden = true
-            for n = 1, seqLen(CLOTH) do local C = CLOTH[n]; for k = 1, C.N * C.M do if C.PIC[k] then sprHide(C.PIC[k]) end end end
+    if S.hidden or S.oneFrame then                                                    -- (on a still frame of him, see 19b, only the cloth of his face hangs from his head)
+        local keep = S.hidden and "nothing" or "veil"
+        if S.clothHidden ~= keep then
+            S.clothHidden = keep
+            for n = 1, seqLen(CLOTH) do local C = CLOTH[n]; for k = 1, (C.kind == keep) and 0 or C.N * C.M do if C.PIC[k] then sprHide(C.PIC[k]) end end end
+        end
+        local Z, at = K.frame, S.oneFrame and EFFECT[S.oneFrame].veil or nil          -- (there it lies where it belongs in that picture)
+        for n = 1, at and seqLen(CLOTH) or 0 do
+            local C = CLOTH[n]
+            for j = 1, (C.kind == "veil" and C.mode ~= "gone") and C.M or 0 do
+                local p, x, y = at[j], 0, 0
+                if p and C.PIC[j] and not S.hidden then
+                    x, y = K.onFrame(p[1], p[2])
+                    sendLink(C.PIC[j], x, y, (p[3] + Z.tilt) * Z.f, SC * Z.f * Z.fs * Z.wide * p[4], SC * Z.high * p[5])
+                end
+            end
         end
         return
     end

@@ -16,7 +16,7 @@ out = ['''-- made by tools/draw_effects.py and tools/bake_copies.py: the size of
 -- the angle of its bright end
 local EFFECT = {''']
 out.append('    blood = { %d, %d },' % size('blood'))
-for k in ('gore', 'spark', 'web', 'shards', 'smoke', 'night', 'bars', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'trail', 'whirlF1', 'whirlB1', 'whirlF2', 'whirlB2', 'stain1', 'stain2', 'stain3', 'stain4', 'ball1', 'ball2'): out.append('    %s = { %d, %d },' % ((k,) + size(k)))
+for k in ('spark', 'web', 'shards', 'smoke', 'night', 'bars', 'flow1', 'flow2', 'flow3', 'flow4', 'flow5', 'flow6', 'trail', 'whirlF1', 'whirlB1', 'whirlF2', 'whirlB2', 'stain1', 'stain2', 'stain3', 'stain4', 'ball1', 'ball2'): out.append('    %s = { %d, %d },' % ((k,) + size(k)))
 out.append('    line = { %d, %d, long = 496, star = -10.0 },' % size('line'))         # (long, high, wide: how much of it is the cut itself; star: its small star is so many pixels beside the middle)
 out.append('    beam = { %d, %d, long = 490, high = 84 },' % size('beam'))
 out.append('    wcut = { %d, %d, long = 504, high = 16 },' % size('wcut'))
@@ -29,6 +29,18 @@ F = json.load(open(q)) if os.path.exists(q) else dict(px=2, tall=30, neck=(20, 2
 out.append('    face = { %d, %d, px = %g, tall = %g, neck = { %g, %g }, eye = { %g, %g }, blade = { %g, %g, %g, %g } },' % (size('face') + (F['px'], F['tall']) + tuple(F['neck']) + tuple(F['eye']) + tuple(F['blade'])))
 out.append('    ring = { %d, %d, wide = 428 },' % size('ring'))
 out.append('    arc = { %d, %d, at = { 8, 256 }, px = 0.7154, head = 78 },' % size('arc'))    # (its circle: 246 of its own pixels = 176 of the user's = 1.48 m)
+# the blood: four moments of a fan (at = the wound, t = the moment; gore_pix = metres for a pixel, gore_fall = how it falls): draw_blood.py
+q = os.path.join(TEX, 'gore.json')
+if not os.path.exists(q): os.system('"%s" -I "%s" "%s"' % (sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'draw_blood.py'), TEX))
+F = json.load(open(q))
+for n in range(1, 5): out.append('    gore%d = { %d, %d, at = { %g, %g }, t = %g },' % ((n,) + tuple(F['gore%d' % n])))
+out.append('    gore_pix = %g, gore_fall = %g,' % (F['pix'], F['fall']))
+# his two still frames: at = the point on the floor under his hips, eye, neck = where they are from there (pixels of your pictures; neck also how far his head is bowed), stain = the
+# four stains of blood (place, angle, how long and how high), veil = the three pieces of the cloth before his face: bake_frame.py
+for k in ('run', 'hurt'):
+    q = os.path.join(TEX, k + '.json')
+    if not os.path.exists(q): Image.new('RGBA', (40, 40)).save(os.path.join(TEX, k + '.png')); json.dump(dict(w=40, h=40, at=[20, 38], px=.4167, eye=[40, 110], neck=[30, 100, 0], stain=[[0, 60, 0, 1, 1]] * 4, veil=[[40, 110, 0, 1, 1]] * 3), open(q, 'w'))
+    F = json.load(open(q)); out.append('    %s = { %d, %d, at = { %g, %g }, px = %g, eye = { %g, %g }, neck = { %g, %g, %g }, stain = { %s }, veil = { %s } },' % ((k, F['w'], F['h']) + tuple(F['at']) + (F['px'],) + tuple(F['eye']) + tuple(F['neck']) + tuple(', '.join('{ %g, %g, %g, %g, %g }' % tuple(v) for v in F[w]) for w in ('stain', 'veil'))))
 for k in COPIES: out.append('    %s = { %d, %d, at = { %g, %g }, px = %g },' % ((k,) + tuple(C[k])))
 open(LUA, 'w').write('\n'.join(out) + '\n}\n')
 print('\n'.join(out[1:]))
