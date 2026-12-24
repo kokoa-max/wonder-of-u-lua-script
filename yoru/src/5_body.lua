@@ -207,6 +207,12 @@ end
 function K.hurtPose()
     local q, H = S.t - S.painT, CONFIG.HURT_POSE
     J.near.e = -1
+    -- (the blood he loses by himself in his second form makes him cough: body and head jerk forward for a moment, he goes on with what he is doing. See K.drainStep)
+    local d = S.t - (S.drainT or -9)
+    if d >= 0 and d < 0.42 and not (S.act or S.down or S.hidden or S.air) then
+        local k = (d < 0.07) and d / 0.07 or 1 - easeIO((d - 0.07) / 0.35)
+        T.lean, T.head, T.quick = T.lean + 5 * k, T.head + 13 * k, max(T.quick or 1, 4)
+    end
     if q < 0 or q >= CONFIG.HURT_TIME or S.down or S.hidden then return end
     local A = S.act
     if A and A.kind ~= "sheathe" then

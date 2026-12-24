@@ -37,7 +37,7 @@
               streaks that falls to the ground (BLOOD_FAN).
   BEING HURT: a hit that really costs him health shows in one still frame: he leans back on one leg with a hand pressed on his face
               (HURT_FRAME, HURT_TIME). His body stops on the spot meanwhile (HURT_STOP); DASH and attacks work all the time.
-  HIS SECOND PHASE: at 0 he sinks to one knee, tears the cloth off his bloody face and gets up again: 400 new health, golden fire burns all around him
+  HIS SECOND PHASE: at 0 he sinks to one knee, tears the cloth off his bloody face and gets up again: 1000 new health (HEALTH2), golden fire burns all around him
               (flames, white and yellow inside, soft orange at their edges, empty space between them: FIRE), a flat whirl of pale
               blue ribbons that runs round his feet like water (BLUE), a red light behind his eye, he flickers all the time, and everything he does is quicker, stronger and
               reaches further (P2 below).
@@ -54,6 +54,7 @@
                 SLASH    five cuts, and two more that fly off and go through everything as far as FLY_FAR metres
                 DASH     much further and stronger, a huge bundle of light: through everybody, and back through them again
               He dodges again after 0.6 seconds instead of 2.5 (P2.DODGE_PAUSE), and after a dodge he cuts back at once.
+              But he BLEEDS OUT: every 3 seconds he loses 20 health by himself (P2.DRAIN, P2.DRAIN_EVERY). He turns red and coughs blood, but that never stops him.
   At 0 again he falls and breaks up into afterimages. Press any button and he is back, as he was at the start.
   He does not burn, and he does not fall through the ground.
 
@@ -268,8 +269,10 @@ local CONFIG = {
     -- HIS SECOND PHASE. The first time his health is at 0 he does not fall: he tears the cloth off his face and gets up again
     PHASE2          = true,             -- false: there is no second phase, he falls the first time
     START_PHASE2    = false,            -- he is in it from the start
-    HEALTH2         = 400,              -- his health in it
+    HEALTH2         = 1000,             -- his health in it
     P2 = {
+        DRAIN       = 20,               -- HE BLEEDS OUT in it: by himself he loses so much health...
+        DRAIN_EVERY = 3,                -- ...once in so many seconds (0 = never). With 20 every 3 seconds his 1000 last for two and a half minutes
         SWIFT       = 1.4,              -- all his moves are so many times as quick
         DAMAGE      = 1.6,              -- ...hurt so many times as much
         REACH       = 1.2,              -- ...and reach so much further
@@ -598,7 +601,7 @@ local CONFIG = {
     CUE_SHEATHE  = { "click", "click2", "ring2" },
     CUE_GLITCH   = { "glitch" },
     CUE_JUMP     = { "swish" }, CUE_LAND = { "thud", "step2" },
-    CUE_HURT     = { "hurt", "punch", "flesh" },
+    CUE_HURT     = { "hurt", "punch", "flesh" }, CUE_DRAIN = { "flesh", "beat", "beat2" },
     CUE_WAKE     = { "slam", "slam2", "hurt", "thud", "rumble" }, CUE_BEAT = { "beat", "beat2" }, CUE_RIP = { "rip", "rip", "rip2", "swish2" },
     CUE_FIRE     = { "huge", "huge2", "roar", "roar", "roar2", "slam", "tear" },
     CUE_SIT      = { "air", "hum", "heart", "heart2" }, CUE_SITLAST = { "huge", "huge", "huge2", "tear", "roar", "shing", "ring", "tail" },

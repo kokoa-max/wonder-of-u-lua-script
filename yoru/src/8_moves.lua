@@ -1892,6 +1892,32 @@ do
         end
         if S.frame % 30 == 5 then K.sensorCare() end
         if CONFIG.REGEN > 0 and S.hp < K.fullHealth() and S.t - S.lastHurtT > 4 then S.hp = min(K.fullHealth(), S.hp + CONFIG.REGEN * S.dt) end
+        K.drainStep()
+    end
+    -- HE BLEEDS OUT in his second form: every P2.DRAIN_EVERY seconds he loses P2.DRAIN health. It looks like a hit (he turns red, blood bursts out of him), but it never stops him or
+    -- breaks off what he is doing, and it is nothing he could dodge. While he gets up, during the white cut and in his last attack his blood waits until that is over
+    function K.drainStep()
+        local n, every, A = CONFIG.P2.DRAIN or 0, CONFIG.P2.DRAIN_EVERY or 0, S.act
+        if S.phase ~= 2 or S.down or n <= 0 or every <= 0 or (A and A.kind == "wake") then S.drainAt = nil; return end
+        if not S.drainAt then S.drainAt = S.t + every; return end
+        if S.t < S.drainAt or S.hidden or S.rush or (A and (A.kind == "white" or A.kind == "last")) then return end
+        S.drainAt = (S.t - S.drainAt < 0.5) and S.drainAt + every or S.t + every
+        local old = S.hp
+        S.hp = max(0, old - n)
+        S.taken = S.taken + n
+        S.hurtT, S.lastHurtT, S.drainT = S.t, S.t, S.t
+        -- standing, walking and running he coughs it up; in the middle of a move it bursts out of his body
+        local f, h = S.face, (J.headA or 0) * D2R
+        local x, y = K.W(J.nx + 9 * cos(h) + 2 * sin(h), J.ny - 9 * sin(h) + 2 * cos(h))
+        local a = rand(-28, 8)
+        local g = A and S.G and S.G.seg.upper
+        if g then local k = rand(0.15, 0.8); x, y, a = lerp(g[1], g[3], k), lerp(g[2], g[4], k), rand(110, 200) end
+        K.gore(x, y, rand(0.75, 0.95), (f > 0) and a or 180 - a)
+        K.bleed(x, y, 2, g and -f or f, 0.2)
+        K.glitch(0.5)
+        playCues(CONFIG.CUE_DRAIN)
+        if floor(S.hp / 100) ~= floor(old / 100) then log(string.format("[Yoru] he bleeds out: health %d of %d", floor(S.hp + 0.5), K.fullHealth())) end
+        if S.hp <= 0 then K.die() end
     end
 end
 
