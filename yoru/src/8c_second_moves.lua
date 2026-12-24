@@ -4,13 +4,14 @@
 ---------------------------------------------------------------------
 do
     local FLY, last = { {}, {}, {}, {} }, 0
-    -- from (x, y) on the ground towards dir, `far` metres; ang = the way it cuts (0 = level, 90 = up)
-    function K.fly(x, y, dir, far, size, dmg, push, ang)
+    -- from (x, y) on the ground towards dir, `far` metres; ang = the way it cuts (0 = level, 90 = up); look: the ink cut of SLASH (CONFIG.SLASH_LOOK) instead of the crescent of DASH
+    function K.fly(x, y, dir, far, size, dmg, push, ang, look)
         if not (fin(x) and fin(y)) then return end
         last = last + 1
         local w = FLY[last % seqLen(FLY) + 1]
         w.on, w.x, w.x0, w.y, w.dir, w.far, w.d, w.size, w.dmg, w.push, w.ang, w.id, w.n, w.mist = true, x, x, y, dir, far, 0, size, dmg, push, ang, last, 0, 1.6
-        K.shine(x, y + 0.95, dir, -30, 172, 0.02, far / CONFIG.FLY_SPEED, size, 1, 0, 0, 0, dir * CONFIG.FLY_SPEED)
+        if look then K.sweep(look, x, y, dir, size / CONFIG.FLY_SIZE, far / CONFIG.FLY_SPEED * 0.55, far / CONFIG.FLY_SPEED, 0, dir * CONFIG.FLY_SPEED)
+        else K.shine(x, y + 0.95, dir, -30, 172, 0.02, far / CONFIG.FLY_SPEED, size, 1, 0, 0, 0, dir * CONFIG.FLY_SPEED) end
         playCues(CONFIG.CUE_FLY)
         S.n.flies = (S.n.flies or 0) + 1
     end

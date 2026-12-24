@@ -15,7 +15,8 @@
               knee in front, that stretches forwards and backwards with every push (RUN_FRAME, RUN_STRETCH), the red line of his eye behind him
     SLASH     three big cuts with one hand, the first one straight out of the scabbard. Each cut is repeated a moment later by
               an afterimage that stands where he made it. If a living is a few metres away he is in front of it at once.
-              For the last cut he turns once round himself, and it hits both sides.
+              For the last cut he turns once round himself, and it hits both sides. The cuts are thin light with torn dark ink
+              behind it, and no two of them look the same (SLASH_LOOK).
     DASH      dash cut: he crosses several metres in an instant, leaves a row of fading copies behind and cuts everyone in
               his way
     DRAW      quick draw, his huge cut: he stands still with a hand on the sword and it gets dark, then he is suddenly behind
@@ -209,6 +210,20 @@ local CONFIG = {
     SLASH_ECHO      = { 0.15, 0.4 },    -- the afterimage repeats a cut after this time, with this part of its damage
     SLASH_PUSH      = { { 1.2, 2.6 }, { 1.6, -1.5 }, { 10, 5 } },      -- how fast they are thrown by each cut: along, and up
     SLASH_COOLDOWN  = 0.12,
+    -- HOW ITS CUTS LOOK: a razor-thin light that drags torn black ink behind it. Every cut has a few looks that take turns, so that no two of them, and no two SLASHes, are the same.
+    -- { picture (inkA = a hook, inkB = a bow), how far before him and how high the middle of its curve is (metres), where its bulge points (degrees: 0 = ahead, 90 = up), which end of it
+    -- is torn (1 = the left one, looking along the bulge; -1 = the right one), how far the light is from the middle (metres), stretched so much along the bulge, and across it }
+    SLASH_LOOK = {
+        { { "inkA", 0.55, 1.45, 30, -1, 1.80, 1.00, 1.00 }, { "inkB", 1.30, 1.75, -62, -1, 1.65, 0.80, 1.20 }, { "inkA", 0.95, 1.20, 58, -1, 1.75, 1.30, 0.68 } },       -- up out of the scabbard: a hook, a bowl, a tall narrow arch
+        { { "inkB", 0.40, 1.25, 26, 1, 1.90, 1.00, 1.00 }, { "inkA", 1.30, 0.75, 76, 1, 1.75, 1.12, 0.82 }, { "inkA", 0.80, 1.40, -6, 1, 1.85, 0.78, 1.12 } },         -- down: a bow, a roof over the living, a steep hook
+        { { "inkB", 0.60, 1.00, 5, 1, 2.60, 1.00, 0.29 }, { "inkA", 0.80, 1.10, 9, -1, 2.50, 1.00, 0.38 }, { "inkB", 0.70, 0.95, -8, -1, 2.70, 1.00, 0.24 } },          -- the spin: flat round him...
+        { { "inkA", 1.55, 1.25, 38, 1, 1.90, 1.00, 1.00 }, { "inkB", 1.60, 1.30, 76, 1, 1.85, 1.10, 1.00 }, { "inkA", 1.50, 1.45, -20, -1, 1.85, 0.95, 1.05 } },       -- ...and a big one right after it
+        { { "inkA", 0, 1.10, 6, -1, 1.65, 0.76, 1.10 }, { "inkB", 0, 1.10, -6, 1, 1.70, 0.70, 1.10 } },         -- the two that fly off
+    },
+    SLASH_WILD      = 1.0,              -- every one lies a little differently again (0 = always exactly like above)
+    SLASH_HAIRS     = 0.90,             -- the loose dark hairs that are left when the ink falls apart: how strong (0 = none)
+    -- what the afterimage does to the living, in turns: a cross of light, a slanting stroke, a needle in a flat ring, the stroke the other way
+    SLASH_ECHO_LOOK = { "stroke", "cross", "back", "needle" },
     -- DASH: the dash cut
     DASH_FAR        = 7,                -- metres, if nobody is in the way...
     DASH_PAST       = 2.0,              -- ...through a living: he stops this far behind it
@@ -617,6 +632,7 @@ local CONFIG = {
         { "smoke", "smoke", 8010, 2 }, { "c_run", "c_run", 8040, 1 },
         { "c_dash", "c_dash", 8100, 2 }, { "c_cutA", "c_cutA", 8150, 2 }, { "c_cutB", "c_cutB", 8170, 2 }, { "c_stand", "c_stand", 8190, 1 },
         { "c_sit", "c_sit", 8193, 1 }, { "fig", "fig", 8196, 1 }, { "face", "face", 8801, 1 },        -- (he as he sits; the white cut: he all in white, his face)
+        { "inkA", "inkA", 8197, 1 }, { "inkB", "inkB", 8198, 1 },      -- (the cuts of SLASH: behind him, so that the ink never hides him)
         { "stain4", "stain4", 8485, 1 }, { "stain3", "stain3", 8695, 1 }, { "stain1", "stain1", 8725, 1 }, { "stain2", "stain2", 8895, 1 },     -- (each right in front of what it is on)
         { "run", "run", 8775, 1 }, { "hurt", "hurt", 8811, 1 }, { "trail", "trail", 8803, 1 },          -- (the still frames of his run and of a hit: before his head, the first behind the cloth of his face; the red line of his eye)
         { "whirlB1", "whirlB1", 7955, 1 }, { "whirlB2", "whirlB2", 7956, 1 }, { "whirlF1", "whirlF1", 8920, 1 }, { "whirlF2", "whirlF2", 8921, 1 },      -- (the blue whirl: what runs past behind him, what runs past in front of him)

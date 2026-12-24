@@ -7,6 +7,7 @@ $P -W ignore $Y/tools/draw_fire.py $Y/textures            # (the golden fire)
 $P $Y/tools/draw_glint.py $Y/textures                     # (the glint of light: after draw_attacks.py, it takes the place of the old star)
 $P $Y/tools/draw_whirl.py $Y/textures                     # (the blue whirl round his feet)
 $P $Y/tools/draw_erase.py $Y/textures                     # (the brush stroke of the white cut, and the ink)
+$P $Y/tools/draw_ink.py $Y/textures                       # (the cuts of SLASH: light and torn ink)
 $P $Y/tools/draw_balls.py $Y/textures                     # (the balls of slashes: AIR CUTS, his last attack)
 $P $Y/tools/draw_blood.py $Y/textures | cut -c1-100      # (the blood that flies out of a cut: four moments)
 $Y/tools/bake_all.sh | tail -11

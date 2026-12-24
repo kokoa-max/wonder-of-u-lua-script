@@ -210,7 +210,7 @@ sleeve = art("sleeve", layer("09")); l, r = edges(sleeve, [109, 120, 130, 140]);
 PTS["sleeveB"] = windows("sleeveB", sleeve, 108, 2, [153], l, line([(108, 84), (120, 87), (130, 88), (142, 86), (156, 82)]))
 PTS["veil"] = windows("veil", art("veil", layer("16")), 48, 3, [67], line([(48, 81), (67, 81)]), line([(48, 93), (67, 93)]), lap=.25, soft=False)
 cord = art("cord", keep(layer("02"), lambda x, y: y > CORD_TOP)); cx = [float(np.nonzero(mask(cord)[y])[0].mean() + .5) for y in range(CORD_TOP + 1, 169)]
-PTS["cord"] = windows("cord", cord, CORD_TOP + 1, 5, [169], line([(CORD_TOP + 1, np.mean(cx[:6]) - 2), (169, np.mean(cx[-8:]) - 2)]), line([(CORD_TOP + 1, np.mean(cx[:6]) + 2), (169, np.mean(cx[-8:]) + 2)]), lap=1.5, soft=False)
+PTS["cord"] = windows("cord", cord, CORD_TOP + 1, 3, [169], line([(CORD_TOP + 1, np.mean(cx[:6]) - 2), (169, np.mean(cx[-8:]) - 2)]), line([(CORD_TOP + 1, np.mean(cx[:6]) + 2), (169, np.mean(cx[-8:]) + 2)]), lap=1.5, soft=False)
 # ---------------------------------------------------------------- the measures for the script
 num = lambda v: ("%.2f" % v).rstrip("0").rstrip(".") if abs(v) > .004 else "0"; tup = lambda t: "{ " + ", ".join(num(v) for v in t) + " }"; rel = lambda p: (p[0] - HIP[0], HIP[1] - p[1])
 L = ["-- made by tools/cut_final.py from the finished pictures: the size of every picture and where its joints are (in picture pixels, from its left top corner)", "local SHAPE = {"]

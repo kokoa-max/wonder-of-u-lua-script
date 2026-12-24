@@ -36,8 +36,8 @@ local SHAPE = {
     veil = { strips = 1, links = 3, w = 20, h = 8, lap = 0.25, reach = 2.5, wide = { 12, 12, 12, 12 }, joints = {
         { 8, 67 }, { 8, 60.67 }, { 8, 54.33 }, { 8, 48 },
     } },
-    cord = { strips = 1, links = 5, w = 12, h = 20, lap = 1.5, reach = 2.5, wide = { 4, 4, 4, 4, 4, 4 }, joints = {
-        { 10, 22 }, { 9.7, 6.8 }, { 9.4, -8.4 }, { 9.1, -23.6 }, { 8.8, -38.8 }, { 8.5, -54 },
+    cord = { strips = 1, links = 3, w = 12, h = 30, lap = 1.5, reach = 2.5, wide = { 4, 4, 4, 4 }, joints = {
+        { 10, 22 }, { 9.5, -3.33 }, { 9, -28.67 }, { 8.5, -54 },
     } },
     guard_at = { 19.6, 11.8 },      -- the guard of the sword in the scabbard, from the hip (forward, up)
     -- his skeleton as he stands in the picture: the hip above the ground, and every joint from the hip (forward, up)

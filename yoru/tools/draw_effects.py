@@ -28,7 +28,11 @@ if not os.path.exists(os.path.join(TEX, 'face.png')):                           
 F = json.load(open(q)) if os.path.exists(q) else dict(px=2, tall=30, neck=(20, 26), eye=(24, 18), blade=(26, 22, 62, 22))
 out.append('    face = { %d, %d, px = %g, tall = %g, neck = { %g, %g }, eye = { %g, %g }, blade = { %g, %g, %g, %g } },' % (size('face') + (F['px'], F['tall']) + tuple(F['neck']) + tuple(F['eye']) + tuple(F['blade'])))
 out.append('    ring = { %d, %d, wide = 428 },' % size('ring'))
-out.append('    arc = { %d, %d, at = { 8, 256 }, px = 0.7154, head = 78 },' % size('arc'))    # (its circle: 246 of its own pixels = 176 of the user's = 1.48 m)
+out.append('    arc = { %d, %d, at = { 8, 256 }, px = 0.7154, head = 78 },' % size('arc'))
+# the two cuts of SLASH: r = how many of its pixels the light is away from the middle of the curve (draw_ink.py)
+q = os.path.join(TEX, 'ink.json')
+if not os.path.exists(q): os.system('"%s" -I "%s" "%s"' % (sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'draw_ink.py'), TEX))
+for k, v in json.load(open(q)).items(): out.append('    %s = { %d, %d, at = { %g, %g }, r = %g },' % ((k,) + tuple(v)))
 # the blood: four moments of a fan (at = the wound, t = the moment; gore_pix = metres for a pixel, gore_fall = how it falls): draw_blood.py
 q = os.path.join(TEX, 'gore.json')
 if not os.path.exists(q): os.system('"%s" -I "%s" "%s"' % (sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'draw_blood.py'), TEX))

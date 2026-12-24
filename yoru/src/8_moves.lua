@@ -219,7 +219,7 @@ do
         for i = 1, two and 2 or 1 do
             local q = big("beam", (i == 1) and hold + after or hold + 0.07)
             if not q then return end
-            q.x, q.y, q.len, q.thick, q.hold, q.i = (xa + xb) / 2, y, abs(xb - xa), thick, hold, i
+            q.x, q.y, q.len, q.thick, q.hold, q.i, q.slash = (xa + xb) / 2, y, abs(xb - xa), thick, hold, i, false
             q.flip = ((xb >= xa) == (i == 1)) and 1 or -1
         end
     end
@@ -229,6 +229,15 @@ do
     end
     function STEP.beam(q, age)
         local E = EFFECT.beam
+        if q.slash then                                     -- (the stroke of an afterimage in SLASH: it shoots out, then it closes to a thin blue line that stays a little longer)
+            local k = clamp((age - q.hold) / (q.life - q.hold), 0, 1)
+            local n = min(1, k / 0.35)
+            local th = q.thick * (1 + 0.5 * max(0, 1 - age / 0.05)) * lerp(1, 0.10, n)
+            sprColor(q.c, lerp(0.80, 0.26, n), lerp(1, 0.48, n), 1, 1 - k ^ 3)
+            sprScale(q.c, q.len * lerp(0.35, 1, 1 - (1 - clamp(age / 0.045, 0, 1)) ^ 2) / (E.long * TEXEL), th / (E.high * TEXEL))
+            sprMove(q.c, q.x, q.y, q.ang)
+            return
+        end
         local open = clamp(age / 0.05, 0, 1)
         local long, thick, al = lerp(0.5, 1, open), lerp(0.35, 1, open), 1
         local n = floor(age / 0.05)
@@ -289,6 +298,68 @@ do
         if light(q.c, age, 1) then local r, g, b = cold(out * 0.9); sprColor(q.c, r, g, b, 1 - out ^ 1.6) end
         sprScale(q.c, s * q.dir * ((n % 2 == 1) and -1 or 1), s * q.flat * ((n % 4 >= 2) and -1 or 1))
         sprMove(q.c, q.x, q.y, q.a)
+    end
+    -- THE INK CUT, only for SLASH: a razor-thin light that drags torn black ink behind it (tools/draw_ink.py). It comes round in two pictures of the game, stands for `hold` seconds, then its
+    -- light turns violet and pink and it is gone after `life` seconds. (x, y) = where he stands; L = how it lies: a row of CONFIG.SLASH_LOOK; k: so much bigger; vx: it flies on
+    -- so fast. hairs: what is left of it is the bow once more in the same place, in dark violet
+    local Left = { t = false }                              -- (what will be left of the last one, and when)
+    function K.sweep(L, x, y, dir, k, hold, life, wait, vx, hairs)
+        if not (L and EFFECT[L[1]] and EFFECT[L[1]].r and fin(x) and fin(y)) then return end
+        local wild = CONFIG.SLASH_WILD
+        local q = big(L[1], life)
+        if not q then return end
+        x, y, k = x + dir * L[2] * (k or 1), y + L[3], k or 1
+        q.t0, q.left = S.t + (wait or 0), false
+        q.x, q.y, q.turn, q.torn = x, y, L[4] + (vx and 0 or rand(-8, 8) * wild), L[5] * dir
+        if dir < 0 then q.turn = 180 - q.turn end
+        q.size, q.deep, q.long = L[6] * k * (1 + rand(-0.05, 0.05) * wild), L[7], L[8]
+        q.hold, q.vx, q.flat = hold, vx or 0, min(L[7], L[8]) < 0.5
+        if hairs then Left.t, Left.life, Left.x, Left.y, Left.turn, Left.torn, Left.size, Left.deep, Left.long = q.t0 + hold * 0.8, life - hold * 0.4, x, y, q.turn, q.torn, q.size, q.deep, q.long end
+    end
+    function K.hairsStep()
+        if not Left.t or S.t < Left.t then return end
+        Left.t = false
+        local q = big("inkB", Left.life)
+        if q then q.left, q.x, q.y, q.turn, q.torn, q.size, q.deep, q.long, q.hold, q.vx, q.flat = true, Left.x, Left.y, Left.turn, Left.torn, Left.size, Left.deep, Left.long, 0, 0, false end
+    end
+    function STEP.inkA(q, age)
+        local E, ink = EFFECT[q.kind], not q.left
+        local open = ink and 1 - (1 - clamp(age / 0.04, 0, 1)) ^ 2 or 1
+        local z = clamp((age - q.hold) / (q.life - q.hold), 0, 1)
+        local m = q.size / E.r * (0.90 + 0.10 * open + 0.06 * z)                 -- metres for one pixel of it
+        -- (it comes round from its torn end; a flat one, seen from the side, shoots out instead)
+        local sx, sy, th = m * q.deep, m * q.long, q.turn
+        if q.flat then sx = sx * lerp(0.45, 1, open) else th = th + q.torn * 46 * (1 - open) end
+        local ox, oy = (E[1] / 2 - E.at[1]) * sx, (E.at[2] - E[2] / 2) * sy * q.torn
+        local a = th * D2R
+        local co, si = cos(a), sin(a)
+        sprScale(q.c, sx / TEXEL * q.torn, sy / TEXEL)
+        sprMove(q.c, q.x + q.vx * age + ox * co - oy * si, q.y + ox * si + oy * co, (q.torn > 0) and th or th + 180)
+        if not ink then sprColor(q.c, lerp(0.42, 0.62, z), lerp(0.34, 0.16, z), lerp(0.95, 0.60, z), CONFIG.SLASH_HAIRS * min(1, age / 0.05) * (1 - z ^ 2))
+        elseif light(q.c, age, 1) then local r, g, b = cold(z * 0.8); sprColor(q.c, r, g, b, (1 - z) ^ 1.3) end
+    end
+    STEP.inkB = STEP.inkA
+    -- he winds up for the next cut: what is still there of the last one is gone within `time` seconds (not what flies)
+    function K.sweepOff(time)
+        Left.t = false
+        for i = 1, seqLen(S.big) do
+            local q = S.big[i]
+            if (q.kind == "inkA" or q.kind == "inkB") and q.vx == 0 then q.life = min(q.life, max(0, S.t - q.t0) + time) end
+        end
+    end
+    -- WHAT AN AFTERIMAGE CUTS in SLASH: straight through (x, y). "stroke", "back": a ragged stroke of the brush, slanting this way or that way, that closes to a thin blue line; "cross": a
+    -- level one and an upright needle; "needle": the needle alone, in a flat ring
+    function K.stroke(x, y, ang, len, thick, life)
+        if not (fin(x) and fin(y)) then return end
+        local q = big("beam", life)
+        if q then q.x, q.y, q.ang, q.len, q.thick, q.hold, q.slash, q.i = x, y, ang, len, thick, 0.06, true, 2 end
+    end
+    function K.echoCut(kind, x, y, dir, k, t)
+        local w = rand(-7, 7) * CONFIG.SLASH_WILD
+        if kind == "stroke" then K.stroke(x, y, (36 + w) * dir, 4.8 * k, 0.25 * k, 0.34 * t)
+        elseif kind == "back" then K.stroke(x, y, (-32 + w) * dir, 4.6 * k, 0.23 * k, 0.34 * t)
+        elseif kind == "cross" then K.stroke(x, y, (4 + w * 0.4) * dir, 3.8 * k, 0.20 * k, 0.36 * t); K.cutLine(x, y, 90 + (4 + w * 0.4) * dir, 4.4 * k, 0.40 * t, 0, 0.42)
+        else K.cutLine(x, y, 90 + w * 0.5, 5.0 * k, 0.40 * t, 0, 0.42); K.ring(x, y - 0.15, 3.6 * k, 0.17, (-7 + w * 0.5) * dir, dir, 0.05, 0.24) end
     end
     -- SMOKE: size: metres; it swells, drifts on with vx, turns blue and is gone. col: another colour (dust), al: how strong, low: so flat (mist), up: it rises
     function K.smoke(x, y, size, life, vx, col, al, low, up)
@@ -500,6 +571,7 @@ do
     -- every picture: all effects move on, and at a full run he leaves faint afterimages behind
     function K.effectsStep()
         local dt = S.dt
+        K.hairsStep()
         nightStep(); bigStep(); copiesStep(); arcsStep(); linesStep()
         fxStep(S.sparks, dt, 0, -0.45, true, 1)                  -- (a glint flashes up and closes again)
         fxStep(S.drops, dt, 11, 0, true, 2, true)
@@ -1040,6 +1112,14 @@ do
           f1 = 50, f2 = -52, step = 12, size = 1.60, stop = 0.10, cue = "CUE_CUT3", copy = "c_dash" },
     }
     local HOLD = 0.10                                       -- after the last cut he stays in its pose for so long; then he lets the sword fall
+    -- the looks of each kind of cut take turns (see SLASH_LOOK), and those of the afterimages too
+    local LOOK, looks, echoes = CONFIG.SLASH_LOOK, { 0, 0, 0, 0, 0 }, -1
+    local function look(c)
+        local n = LOOK and LOOK[c] and seqLen(LOOK[c]) or 0
+        if n == 0 then return nil end
+        looks[c] = looks[c] + 1
+        return LOOK[c][(looks[c] - 1) % n + 1]
+    end
     -- R: the living to cut (or nobody: he cuts the air). one: only the first cut (his answer after a dodge)
     function K.startSlash(R, one)
         -- (i = the how manieth it is, c = which of the three cuts)
@@ -1071,8 +1151,13 @@ do
                 q.on = false
                 local D = CUTS[q.cut]
                 K.copyAt(D.copy, q.x, q.y, q.dir, 0.36, CONFIG.COPY_ALPHA)
-                -- (after the last cut he has stepped forward: the afterimage's shine would go through his own head, so it has none)
-                if q.cut < 3 then K.shine(q.x, q.y + (HIPY + RS.shoulder[2]) * PXM, q.dir, D.b[1], D.b[2], 0.06, 0.18, D.size * 0.92, 0.8, 0, 0.3) end
+                -- (after the last cut he has stepped forward: the afterimage's cut would go through his own head, so it has none)
+                if q.cut < 3 then
+                    local E = CONFIG.SLASH_ECHO_LOOK
+                    local n = E and seqLen(E) or 0
+                    echoes = echoes + 1
+                    if n > 0 then K.echoCut(E[echoes % n + 1], q.x + q.dir * CONFIG.SLASH_NEAR, q.y + 1.05, q.dir, S.F.reach, 1 / S.F.swift) end
+                end
                 playCues(CONFIG.CUE_ECHO)
                 local n = K.frontCut(q.x, q.y, q.dir, CONFIG.SLASH_REACH, CONFIG.SLASH_DAMAGE[q.cut] * CONFIG.SLASH_ECHO[2], (D.b[2] > D.b[1]) and 60 or -50, nil, false, false)
                 S.n.echoes = S.n.echoes + 1
@@ -1092,6 +1177,7 @@ do
         if not A.blue and S.t - A.t0 > ((A.c0 > A.t0) and 0.075 or 0) then A.blue = true; if A.last > 1 then K.blue(0.50) end end       -- (where he stands when he begins)
         if q < D.ready then
             local R = A.R
+            if A.wipe ~= A.i then A.wipe = A.i; K.sweepOff(D.ready * 0.9) end
             if A.seq and A.i == CONFIG.P2.SLASH_BLINK and not A.over and R and R.x and not R.gone and abs(R.x - S.A.x) < 5 then
                 -- (his second phase: suddenly he is on the other side of it)
                 A.over = true
@@ -1130,17 +1216,17 @@ do
             -- NOW
             A.done, A.bit = A.i, false
             if not S.sword then K.swordOut(true); S.pull = 0; playCues(CONFIG.CUE_DRAWN) end
-            -- (the shine, an echo of it that is violet at once and turns magenta, and a wide thin one far out)
+            -- (the light with its ink; the ones that fly off have it with them)
             if A.c < 3 then
-                K.shine(nil, nil, f, D.b[1], D.b[2], D.cut, 0.17, D.size * wide, 1)
-                K.shine(nil, nil, f, D.b[1], D.b[2], D.cut, 0.23, D.size * 0.90 * wide, 0.85, 0.035, 0.34, -f * 0.26)
-                K.shine(nil, nil, f, D.b[1] + 14, D.b[2], D.cut, 0.13, D.size * 1.24 * wide, 0.55, 0.02, 0.10, f * 0.16)
+                if not (A.seq and A.i > A.last - CONFIG.P2.SLASH_FLY) then
+                    K.sweep(look(A.c), S.A.x, S.A.y, f, wide, 0.11, 0.30, 0.018, nil, CONFIG.SLASH_HAIRS > 0)
+                end
             else
-                -- the last one: he spins, and the blade goes round flat; a big slanting ring round the living before him; the ground smokes
+                -- the last one: he spins, and the blade goes round flat; right after it a big one over the living before him; the ground smokes
                 S.spin = { t0 = S.t, T = 0.17 }
-                K.ring(S.A.x + f * 0.55, S.A.y + 0.92, 4.9 * wide, 0.24, f * 5, f, 0.15, 0.17, true)
-                K.ring(S.A.x + f * 1.5, S.A.y + 1.15, 4.6 * wide, 0.90, f * 26, f, 0.10, 0.22, false, 0.05)
-                K.shine(nil, nil, f, -40, 128, 0.09, 0.22, D.size * wide, 1, 0.05)
+                K.ring(S.A.x + f * 0.55, S.A.y + 0.92, 4.9 * wide, 0.20, f * 5, f, 0.10, 0.20, true)
+                K.sweep(look(3), S.A.x, S.A.y, f, wide, 0.08, 0.20, 0.01)
+                K.sweep(look(4), S.A.x, S.A.y, f, wide, 0.13, 0.36, 0.06, nil, CONFIG.SLASH_HAIRS > 0)
                 K.shardsAt(S.A.x + f * 1.4, S.A.y + 1.0, 4.4, 0.5, 0.05)
                 K.smoke(S.A.x + f * 1.2, S.A.y + 0.42, 3.4, 0.8, f * 2.2); K.smoke(S.A.x - f * 0.8, S.A.y + 0.34, 2.6, 0.7, -f * 1.6)
             end
@@ -1151,7 +1237,7 @@ do
             if A.seq and A.i > A.last - CONFIG.P2.SLASH_FLY then
                 -- (his second phase: this one flies off, far along the ground)
                 A.drive = nil
-                K.fly(S.A.x + f * 0.5, S.A.y, f, CONFIG.FLY_FAR, CONFIG.FLY_SIZE * (1 + 0.15 * (A.i - A.last)), CONFIG.FLY_DAMAGE, CONFIG.FLY_PUSH, (A.c == 1) and 34 or -20)
+                K.fly(S.A.x + f * 0.5, S.A.y, f, CONFIG.FLY_FAR, CONFIG.FLY_SIZE * (1 + 0.15 * (A.i - A.last)), CONFIG.FLY_DAMAGE, CONFIG.FLY_PUSH, (A.c == 1) and 34 or -20, look(5))
                 K.kick(f * 0.16, 0)
             end
             -- the echo stands where he stands now; the second one on the other side of the living, looking back at him
