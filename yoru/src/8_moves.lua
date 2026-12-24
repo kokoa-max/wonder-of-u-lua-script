@@ -556,16 +556,17 @@ end
 --      hidden meanwhile, only his head (with or without the cloth before his face) and the blood on his clothes are laid on the picture: so one picture is right in both forms.
 --      What moves is the picture. RUN: two weights hang on him as on springs, one in front, one behind, and the picture always reaches from the one to the other. A push throws the
 --      front one ahead while the rear one stays back, a moment later the rear one shoots after it. When he starts the rear one is left behind, when he stops it runs into the front
---      one. The longer the picture is, the lower it gets. HURT: the hit throws it back, tilts and squashes it, and it springs back
+--      one. It only gets longer and shorter, its height stays (RUN_SQUASH), and his head is stretched half as much as his body. HURT: the hit throws it back, tilts and squashes it, and it springs back
 ---------------------------------------------------------------------
 do
-    local Z = { c = false, x = 0, y = 0, co = 1, si = 0, tilt = 0, wide = 1, high = 1, f = 1, fs = 1 }      -- how the frame stands just now
+    local Z = { c = false, x = 0, y = 0, co = 1, si = 0, tilt = 0, wide = 1, high = 1, f = 1, fs = 1, nu = 0, hs = 1 }      -- how the frame stands just now
     K.frame = Z
     -- a point of the frame (pixels of your picture, from the point on the floor under his hips; + = to his front, up) in the world
     function K.onFrame(u, v)
         local px, py = u * PXM * Z.wide, v * PXM * Z.high
         return S.A.x + (Z.x + Z.f * (px * Z.co - py * Z.si)) * Z.fs, S.A.y + Z.y + px * Z.si + py * Z.co
     end
+    function K.onHead(u, v) return K.onFrame(Z.nu + (u - Z.nu) * Z.hs, v) end                -- (the same for a point of his face)
     local function off()
         if Z.c then give(Z.c); Z.c = false end
         S.oneFrame = false
@@ -586,9 +587,10 @@ do
         K.fine(Z.c, X, Y, tilt * f, M * f * wide * Z.fs, M * high, col[1] * sh, col[2] * sh, col[3] * sh, 1)
         -- his head, and where it is now (the cloth of his face hangs from it, and it is what a bullet can hit); his eye: there the red line begins (K.trailStep)
         X, Y = K.onFrame(E.neck[1], E.neck[2])
-        K.headOn(X, Y, tilt - E.neck[3], wide * Z.fs, high, f, col[1] * sh, col[2] * sh, col[3] * sh)
+        Z.nu, Z.hs = E.neck[1], (kind == "run" and wide > 1) and (0.5 + 0.5 * wide) / wide or 1
+        K.headOn(X, Y, tilt - E.neck[3], wide * Z.hs * Z.fs, high, f, col[1] * sh, col[2] * sh, col[3] * sh)
         J.nx, J.ny, J.headA = (X - S.A.x) / Z.fs * f / PXM, (Y - S.A.y) / PXM, E.neck[3] - tilt
-        S.eyeX, S.eyeY = K.onFrame(E.eye[1], E.eye[2]); S.eyeT = S.t
+        S.eyeX, S.eyeY = K.onHead(E.eye[1], E.eye[2]); S.eyeT = S.t
     end
     local WHITE1, BLUE1, BLUE2 = { 1, 1, 1 }, { 0.64, 0.96, 1 }, { 0.84, 0.86, 1 }            -- (in a glitch he flickers bluish; red would look as if he was hurt)
     local JUMPY = { WHITE1, BLUE1, BLUE2 }
@@ -605,7 +607,7 @@ do
         playCues(CONFIG.CUE_RUN)
         K.smoke(S.A.x - f * 0.85, S.A.y + 0.20, 1.5, 0.45, -f * 1.2, nil, 0.55, 0.7)
         local C = CONFIG.RUN_COPIES
-        if abs(S.vx or 0) > C[1] and abs(S.fs) > 0.9 then K.copyAt("c_run", S.A.x, S.A.y, f, C[2], C[3], 0, 0, 0, nil, F.k, F.k ^ -0.6) end
+        if abs(S.vx or 0) > C[1] and abs(S.fs) > 0.9 then K.copyAt("c_run", S.A.x, S.A.y, f, C[2], C[3], 0, 0, 0, nil, F.k, F.k ^ -CONFIG.RUN_SQUASH) end
     end
     -- HURT: three springs: how far it is thrown aside (x), tilted (t) and squashed (k)
     local H = { t0 = -9, x = 0, vx = 0, t = 0, vt = 0, k = 0, vk = 0 }
@@ -673,11 +675,12 @@ do
         F.vh = F.vh - 9 * dt; F.h = F.h + F.vh * dt
         if F.h < 0 then F.h, F.vh = 0, 0 end
         local G = CONFIG.RUN_STRETCH
-        -- how long, how high, how far tilted
-        local k = clamp(1 + G * f * (F.a - F.b) / (REAR + FRONT), 0.64, 1.75)
-        local high = k ^ -0.6
+        -- how long, how high, how far tilted. (He is drawn out much more than he is pushed together: short at the same height he would only look thin)
+        local k = 1 + G * f * (F.a - F.b) / (REAR + FRONT)
+        k = (k > 1) and min(k, 1.75) or max(0.80, 1 - 0.55 * (1 - k))
+        local high = k ^ -CONFIG.RUN_SQUASH
         F.k = k
-        local tilt = clamp(12 * G * f * F.a, -3.5, 5)
+        local tilt = clamp(12 * G * f * F.a, -3.5, 5) * min(1, CONFIG.RUN_SQUASH / 0.6)
         local x0, col = G * F.b + f * REAR * (k - 1), WHITE1                                 -- (the point on the floor under his hips)
         if S.tear.on then col = JUMPY[S.gz.n % 3 + 1]; x0 = x0 + ((S.gz.n % 2 == 0) and 1 or -1) * 1.1 * CONFIG.GLITCH_SHIFT * PXM * S.gz.p end      -- (the glitch: all of him jumps)
         if S.t - S.hurtT < CONFIG.HURT_FLASH then col = CONFIG.HURT_RED end

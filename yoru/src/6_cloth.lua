@@ -845,8 +845,8 @@ function K.drawCloth()
             for j = 1, (C.kind == "veil" and C.mode ~= "gone") and C.M or 0 do
                 local p, x, y = at[j], 0, 0
                 if p and C.PIC[j] and not S.hidden then
-                    x, y = K.onFrame(p[1], p[2])
-                    sendLink(C.PIC[j], x, y, (p[3] + Z.tilt) * Z.f, SC * Z.f * Z.fs * Z.wide * p[4], SC * Z.high * p[5])
+                    x, y = K.onHead(p[1], p[2])
+                    sendLink(C.PIC[j], x, y, (p[3] + Z.tilt) * Z.f, SC * Z.f * Z.fs * Z.wide * Z.hs * p[4], SC * Z.high * p[5])
                 end
             end
         end

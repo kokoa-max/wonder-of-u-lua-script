@@ -12,7 +12,7 @@
     joystick  he walks calmly with straight legs (KNEE), one hand on the scabbard, the other arm almost still (ARM_SWING), a pale shadow
               of himself behind him, and stops when you let go
     RUN       on / off: with it the joystick makes him shoot along: one still frame of him, bent far forward with a hand on the handle and one
-              knee in front, that is stretched and squashed with every push (RUN_FRAME, RUN_STRETCH), the red line of his eye behind him
+              knee in front, that stretches forwards and backwards with every push (RUN_FRAME, RUN_STRETCH), the red line of his eye behind him
     SLASH     three big cuts with one hand, the first one straight out of the scabbard. Each cut is repeated a moment later by
               an afterimage that stands where he made it. If a living is a few metres away he is in front of it at once.
               For the last cut he turns once round himself, and it hits both sides.
@@ -104,12 +104,13 @@ local CONFIG = {
     LOOSE           = 0.45,             -- his wrists are loose: a hand that holds nothing hangs down this much of the way
     RUN_BLEND       = { 3.0, 5.0 },     -- between these speeds the walk turns into the run
     -- HIS RUN IS ONE STILL FRAME, a single picture of him: bent far forward, one hand on the handle, the scabbard level behind him, one knee forward, the other leg stretched out
-    -- (tools/bake_run.py puts it together out of his own pieces). It is the picture that moves: with every push his front shoots ahead while his rear still waits, then the rear
-    -- comes after. So he gets long and low, then short and high again; and he gets very long when he starts and short when he stops
+    -- (tools/bake_frame.py puts it together out of his own pieces). It is the picture that moves: with every push his front shoots ahead while his rear still waits, then the rear
+    -- comes after. So he gets long and short again, forwards and backwards, at (almost) the same height; and he gets very long when he starts and short when he stops
     RUN_FRAME       = true,             -- false: his jointed body runs in the pose RUN_POSE instead
-    RUN_STRETCH     = 1.0,              -- how much he is stretched and squashed (0 = not at all, 2 = twice as much)
+    RUN_STRETCH     = 2.0,              -- how far he stretches forwards and backwards (0 = not at all, 3 = half as much again)
+    RUN_SQUASH      = 0.06,             -- how much of that also goes up and down (0 = nothing: he always stays the same height; 0.6 = flat when he is long, tall when he is short)
     RUN_PUSH        = 0.36,             -- seconds from one push to the next
-    RUN_HOP         = 0.05,             -- so high each of them lifts him off the ground (metres)
+    RUN_HOP         = 0,                -- so high each of them lifts him off the ground (metres)
     RUN_FROM        = 3.4,              -- from this speed on he is the picture (m/s)
     -- the pose of his jointed body on the way into the run and out of it (degrees and picture pixels; f1, f2 = near and far foot: how far from his hips, how high, how far its toes point down)
     RUN_POSE        = { lean = 50, drop = 58, hx = 0, head = -2, sc = 2, f1 = { -124, 8, -62 }, f2 = { -120, 2, -56 } },
