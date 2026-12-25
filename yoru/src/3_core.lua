@@ -206,6 +206,7 @@ local function perTick(k, dt) return 1 - (1 - k) ^ (min(0.1, dt) * 60) end
 -- 2. STATE
 ---------------------------------------------------------------------
 local K = {}                        -- Yoru's own functions (a table keeps the chip under the limit of 200 local names)
+function K.rootsAnew() ROOT, nROOT = {}, 0 end      -- (a limb that was cut off is no part of that body any more: who belongs to whom is asked again)
 local D2R = pi / 180
 local PXM = CONFIG.PX               -- metres for one picture pixel
 local SC = PXM / TEXEL / 2          -- the size of a sprite whose picture is stored twice as big

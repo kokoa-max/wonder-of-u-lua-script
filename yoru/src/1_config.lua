@@ -46,10 +46,11 @@
                          still for a moment, and then comes one cut across the whole picture
                 AIR CUTS he sits down and does not move any more, he only flickers. His afterimages do all the work: SIT_CUTS single cuts close
                          around him, quicker and quicker, each one by an afterimage of its own; at the end a whole row of them cuts to both sides at once
-                WHITE CUT your camera goes right up to his face, all colours are gone, a light runs through his eye. Then it shoots far out: one huge white cut like
-                         the stroke of a brush comes down across the whole picture, in black ink that runs out into a white world. The cut gets thin, the ink tears and
-                         fades, the world is pale and empty: every living and every thing in its way is gone for good (WHITE_DELETE = false: it is
-                         only hurt). After every third one comes his LAST ATTACK by itself: he stands in one place inside a huge ball of white cuts (LAST_SIZE)
+                WHITE CUT your camera goes right up to his face, all colours are gone, a light runs through his eye. Then it shoots far out: the whole world is
+                         white, everybody and everything in it is black, he too, and one huge white cut like the stroke of a brush comes down across the
+                         whole picture. The cut gets thin, and every living, every thing and every loose piece in its way is gone for good
+                         (WHITE_DELETE = false: it is only hurt). After every third one comes his LAST ATTACK by itself: he stands in one place inside a
+                         huge ball of white cuts (LAST_SIZE)
               And the two he keeps are stronger:
                 SLASH    five cuts, and two more that fly off and go through everything as far as FLY_FAR metres
                 DASH     much further and stronger, a huge bundle of light: through everybody, and back through them again
@@ -359,18 +360,17 @@ local CONFIG = {
     WHITE_SPARE     = { "camera", "panel", "button", "joystick", "sensor", "screen", "lever", "switch", "spawn" },      -- machines with such names stay...
     WHITE_NEVER     = { "ground", "terrain", "map", "chip", "lua", "trigger", "synth", "controller" },                  -- ...and these
     WHITE_AT        = 1.12,             -- (what is in its way is counted from this height over the ground)
-    WHITE_LINE      = { 36, 1.30, 0.25 },       -- the cut itself: how long, how thick in its first moment, how thick when the ink has gone (metres)
+    WHITE_LINE      = { 36, 1.30, 0.25 },       -- the cut itself: how long, how thick in its first moment, how thick at the end (metres)
     WHITE_SLANT     = 19,               -- it comes down slanting by so many degrees, from high above him to the ground behind those in front of him (0 = level)
     WHITE_MIDDLE    = { 5.0, 1.4 },     -- its middle: so far in front of him, so high over the ground
-    WHITE_INK       = 1,                -- how black the ink round it is (0..1)
-    WHITE_PALE      = { 0.95, 0.64 },   -- how light the empty world is: at first, and when the ink is gone (1 = white)
-    WHITE_MIST      = { 0.62, 0.68, 1 },        -- the colour of the mist where it came down
+    WHITE_EDGE      = { 1.12, 0.07 },   -- its torn black edges, without them nobody would see a white cut in a white world: how wide for the thickness of the cut, and how much more (metres)
+    WHITE_WORLD     = 0.97,             -- the whole world is white, and everything in it is black (1 = pure white, less = greyer)
     WHITE_NEAR      = 0.42,             -- the camera goes to his face
     WHITE_FACE      = 0.86,             -- his face
     WHITE_FLASH     = 0.05,             -- the whole screen is white
     WHITE_OUT       = 0.24,             -- the camera shoots out
-    WHITE_BLACK     = 0.50,             -- (all together with the way out:) the cut burns in the black ink
-    WHITE_WHITE     = 0.78,             -- the ink tears and fades, the pale world is empty
+    WHITE_BLACK     = 0.50,             -- (all together with the way out:) the cut stands there, broad, and everybody and everything in the white world is black
+    WHITE_WHITE     = 0.78,             -- the cut gets thin, one after the other is gone, the white world is empty
     WHITE_BACK      = 0.50,             -- light, colours and camera come back
     WHITE_ZOOM      = 4.9,              -- so far out it shoots: half the height of the picture (metres)
     WHITE_LOOK_AT   = 2.9,              -- ...and it looks at this height over the ground
@@ -378,7 +378,7 @@ local CONFIG = {
     WHITE_DELETE    = true,             -- everything in its way is gone for good (false: it is only hurt by WHITE_LAST and thrown)
     WHITE_THINGS    = true,             -- things too (houses, boxes, weapons, vehicles), not only livings
     WHITE_MOST      = 60,               -- so many livings and things at most...
-    WHITE_PIECES    = 40,               -- ...and so many loose pieces of bodies that lie about
+    WHITE_PIECES    = 150,              -- ...and so many loose pieces of bodies that lie about
     WHITE_LAST      = 400, WHITE_PUSH = { 8, 8 },
     WHITE_COOLDOWN  = 5,
     -- THE LAST ATTACK: the third WHITE CUT goes over into it by itself. He stands in one place, and a great ball of white cuts goes through everything round him; then the count begins again
@@ -649,7 +649,7 @@ local CONFIG = {
         { "flow5", "flow5", 7949, 1 }, { "flow6", "flow6", 7951, 1 },
         { "smoke", "smoke", 8010, 2 }, { "c_run", "c_run", 8040, 1 },
         { "c_dash", "c_dash", 8100, 2 }, { "c_cutA", "c_cutA", 8150, 2 }, { "c_cutB", "c_cutB", 8170, 2 }, { "c_stand", "c_stand", 8190, 1 },
-        { "c_sit", "c_sit", 8193, 1 }, { "fig", "fig", 8196, 1 }, { "face", "face", 8801, 1 },        -- (he as he sits; the white cut: he all in white, his face)
+        { "c_sit", "c_sit", 8193, 1 }, { "fig", "fig", 8196, 1 }, { "face", "face", 8801, 1 },        -- (he as he sits; the white cut: he as a black figure, his face)
         { "inkA", "inkA", 8197, 1 }, { "inkB", "inkB", 8198, 1 },      -- (the cuts of SLASH: behind him, so that the ink never hides him)
         { "stain4", "stain4", 8485, 1 }, { "stain3", "stain3", 8695, 1 }, { "stain1", "stain1", 8725, 1 }, { "stain2", "stain2", 8895, 1 },     -- (each right in front of what it is on)
         { "run", "run", 8775, 1 }, { "hurt", "hurt", 8811, 1 }, { "trail", "trail", 8803, 1 },          -- (the still frames of his run and of a hit: before his head, the first behind the cloth of his face; the red line of his eye)

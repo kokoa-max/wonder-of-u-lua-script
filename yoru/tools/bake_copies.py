@@ -63,7 +63,8 @@ for y in range(N):
     for ch, side in ((0, -1), (1, 0), (2, 1)): d = off[y] + side * wide[y]; L[y, :, ch] = np.roll(v[ch][y], d) * np.roll(solid[y], d); M[y, :, ch] = np.roll(solid[y], d)
 n = M.sum(2); one = n == 1
 for where, c in ((one & (M[..., 1] > 0), (196, 236, 255)), (one & (M[..., 0] > 0), (240, 62, 46)), (one & (M[..., 2] > 0), (56, 100, 255)), ((n == 2) & (M[..., 2] == 0), (250, 222, 74)), ((n == 2) & (M[..., 0] == 0), (92, 232, 255))): L[where] = c     # (the edge)
-a = np.zeros((N, N, 4)); a[..., :3] = L; a[..., 3] = np.where(n >= 2, 255, np.where(one, 232, 0)); a[gap, :, 3] = 0
+a = np.zeros((N, N, 4)); a[..., :3] = L; a[..., 3] = np.where(n >= 2, 255, np.where(one, 232, 0)); 
+if POSE != "fig": a[gap, :, 3] = 0                              # (empty lines between them; not in the white cut, where he is a black figure in a white world)
 a[::4, :, :3] *= .92                                            # (the lines of an old screen)
 im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'RGBA')
 b = im.getbbox(); b = (b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2); im = im.crop(b); at = (ox - b[0], oy - b[1])

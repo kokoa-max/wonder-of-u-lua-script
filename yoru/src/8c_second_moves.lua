@@ -507,9 +507,9 @@ end
 ---------------------------------------------------------------------
 -- 38. THE WHITE CUT, only in his second phase. He raises the sword upright before his face, it gets black round him, and nobody can move any more. YOUR CAMERA goes right up to his
 --     face. All colours are gone, only his eye and the blood stay red, and his eye is mirrored in the blade; a light runs up the blade and through his eye; silence. The screen is white, and the camera shoots
---     far out: ONE HUGE WHITE CUT, the stroke of a brush, comes down across the whole picture. Round it there is nothing but black ink, torn at its edges, and behind that a white world in which everything is
---     black; he is white. The cut gets thinner and thinner, the ink tears and fades, and whatever was in the way burns up in ink and is gone: a pale, empty world, he in it, a thin double line and
---     black flakes. Light and colours come back, and the camera is where you had it (the camera itself: 14b in the world's part)
+--     far out: A WHITE WORLD, and everybody and everything in it is black, he too. ONE HUGE WHITE CUT, the stroke of a brush, comes down across the whole picture; only its thin, torn black edges
+--     part it from the white world. The cut gets thinner and thinner, and whatever was in its way burns up in black flames and is gone, one after the other, the loose pieces on the ground too: an
+--     empty white world, and he alone in it. Light and colours come back, and the camera is where you had it (the camera itself: 14b in the world's part)
 ---------------------------------------------------------------------
 do
     local WHITE, BLACK = { 1, 1, 1 }, { 0, 0, 0 }
@@ -549,8 +549,9 @@ do
         end
     end
     -- WHAT IS IN ITS WAY: V[1] .. V[V.n], from him outwards. Each one: its parts, whether it is a living (R), a thing, or something hidden (the block of another creature: that is only
-    -- hurt), and how all its parts looked before they were made black. V.ball: not along the cut, but everything so near all round him (his last attack, 39)
-    local V = { n = 0, x = 0, y = 0, feet = 0, till = 0, pieces = 0, seen = {} }
+    -- hurt), and how all its parts looked before they were made black. V.ball: not along the cut, but everything so near all round him (his last attack, 39).
+    -- V.seen: the bodies that were looked at, V.have: each single part of them
+    local V = { n = 0, x = 0, y = 0, feet = 0, till = 0, pieces = 0, seen = {}, have = {} }
     local MAP = { i = 0 }                                   -- (the list of everything on the map; a few of them are looked at in each picture)
     local function inWay(x, y)
         if V.ball then return (x - V.x) ^ 2 + (y - V.y) ^ 2 < (V.ball + 0.5) ^ 2 end
@@ -559,7 +560,8 @@ do
     end
     -- A THING COUNTS WITH ALL ITS SIZE: a house is in the way although its middle is high above the cut. (The game tells the middle and the size of the box round it; should it tell
     -- two corners, that is understood as well.) Never taken: the floor he stands on, what lies deeper than his feet, and what is as big as the map
-    local function thingInWay(parts)
+    -- (piece: a loose piece of a body. It may lie as deep as a living can stand)
+    local function thingInWay(parts, piece)
         local x0, x1, y0, y1 = 1e9, -1e9, 1e9, -1e9
         for i = 1, min(seqLen(parts), 6) do
             local x, y = getPos(parts[i])
@@ -581,7 +583,7 @@ do
             end
         end
         local wide = x1 - x0
-        if wide < 0 or max(wide, y1 - y0) > CONFIG.WHITE_HUGE or y1 < V.feet + 0.08 or (wide > 4 and y1 < V.feet + 0.35) then return false end
+        if wide < 0 or max(wide, y1 - y0) > CONFIG.WHITE_HUGE or y1 < V.feet + (piece and V.y - V.feet + CONFIG.WHITE_HIGH[1] or wide > 4 and 0.35 or wide > 2.5 and 0.08 or 0.02) then return false end
         if V.ball then return (V.x - clamp(V.x, x0, x1)) ^ 2 + (V.y - clamp(V.y, y0, y1)) ^ 2 < V.ball ^ 2 end
         return x1 > V.x - CONFIG.WHITE_FAR and x0 < V.x + CONFIG.WHITE_FAR and y0 < V.y + CONFIG.WHITE_HIGH[2]
     end
@@ -592,8 +594,35 @@ do
         elseif V.n - V.pieces >= CONFIG.WHITE_MOST then return end
         V.n = V.n + 1
         V[V.n] = { rid = rid, R = R, parts = parts, x = x, y = y, d = V.ball and sqrt((x - V.x) ^ 2 + (y - V.y) ^ 2) or abs(x - V.x), hidden = hidden, look = {}, k = 0 }
+        for i = 1, seqLen(parts) do V.have[parts[i]._id] = true end
         if R then K.hold(R, V.till - S.t) end               -- (nobody gets away)
     end
+    -- from him outwards, all of them (safeSort takes no more than 64)
+    function V.sort()
+        local gap, again = V.n, true
+        while gap > 1 or again do
+            gap, again = max(1, floor(gap / 1.3)), false
+            for i = 1, V.n - gap do
+                local p, q = V[i], V[i + gap]
+                if q.d < p.d then V[i], V[i + gap] = q, p; again = true end
+            end
+        end
+    end
+    -- a piece of a body by itself: that part and whatever hangs on it
+    function V.limb(id)
+        local parts, i = { ent(id) }, 1
+        while parts[i] and i <= CONFIG.MAX_PARTS do
+            local l = call(parts[i], "getChildren")
+            for k = 1, min(seqLen(l), 16) do
+                local c = idOf(l[k])
+                if c and c ~= 0 and not V.have[c] and not S.own[c] then V.have[c] = true; parts[seqLen(parts) + 1] = ent(c) end
+            end
+            i = i + 1
+        end
+        return parts
+    end
+    -- the whole map is to be looked through (once more). What was cut off since then is something of its own now
+    function V.lookAnew() K.rootsAnew(); MAP.list, MAP.i = K.mapList(), 0 end
     local function lookAtMap()
         local l = MAP.list
         if not l then return end
@@ -608,23 +637,36 @@ do
             if id and id ~= 0 and not S.own[id] then
                 asked = asked + 1
                 local x, y = getPos(toEntity(v))
-                local rid = x and abs(x - V.x) < far and abs(y - V.y) < high and rootIdOf(id)
-                if rid and not S.own[rid] and not V.seen[rid] then
-                    V.seen[rid] = true
-                    asked = asked + 4                       -- (a look at a whole body is a dozen calls)
-                    local what, parts, _, nm = K.classify(rid, false, true)
-                    if what == "living" then
-                        if inWay(x, y) then addOne(rid, { rid = rid, parts = parts, core = parts[2] or parts[1], x = x, y = y }, parts, x, y) end
-                    elseif what == "obj" and C.WHITE_THINGS and parts and parts[1] and not containsAny(nm, C.WHITE_SPARE) and thingInWay(parts) then
-                        local seen = call(parts[1], "isVisible")
-                        local _, _, _, al = call(parts[1], "getColor")
-                        addOne(rid, nil, parts, x, y, seen == 0 or seen == false or (fin(al) and al < 0.05), containsAny(nm, C.BODY_WORDS))
+                local rid = x and not V.have[id] and abs(x - V.x) < far and abs(y - V.y) < high and rootIdOf(id)
+                if rid and not S.own[rid] then
+                    if not V.seen[rid] and (rid == id or getPos(ent(rid))) then
+                        asked = asked + 4                   -- (a look at a whole body is a dozen calls)
+                        local what, parts, _, nm = K.classify(rid, false, true)
+                        for i = 1, seqLen(parts) do V.have[parts[i]._id] = true end
+                        local near = what ~= "living" or inWay(x, y)
+                        if near then V.seen[rid] = what end                     -- (a living that is not in the way may still come into it: newcomers in 39)
+                        if what == "living" then
+                            if near then addOne(rid, { rid = rid, parts = parts, core = parts[2] or parts[1], x = x, y = y }, parts, x, y) end
+                        elseif what == "obj" and C.WHITE_THINGS and parts[1] and not containsAny(nm, C.WHITE_SPARE) then
+                            local piece = containsAny(nm, C.BODY_WORDS)
+                            if thingInWay(parts, piece) then
+                                local seen = call(parts[1], "isVisible")
+                                local _, _, _, al = call(parts[1], "getColor")
+                                addOne(rid, nil, parts, x, y, seen == 0 or seen == false or (fin(al) and al < 0.05), piece)
+                            end
+                        end
+                    end
+                    -- (a piece that has come off, but still tells the name of the body it belonged to: it is taken by itself)
+                    if rid ~= id and not V.have[id] and V.seen[rid] ~= "never" and C.WHITE_THINGS and K.nameHas(id, C.BODY_WORDS) then
+                        V.have[id] = true
+                        local parts = V.limb(id)
+                        if thingInWay(parts, true) then addOne(id, nil, parts, x, y, false, true) end
                     end
                 end
             end
         end
     end
-    -- all of them are made black, a few parts in each picture (nobody sees it: the screen is black), and are taken to the front of it. When the screen turns white they are what is seen
+    -- all of them are made black, a few parts in each picture (nobody sees it: his face fills the screen), and are taken to the front. When the world turns white they are what is seen
     -- (in his last attack they keep their colours: they stand in the light of the cuts)
     local FRONT = 7920
     local function darken()
@@ -685,24 +727,19 @@ do
         local w = (abs(z0 - z1) < 0.02) and 1 - k or (z - z1) / (z0 - z1)
         K.camTo(x1 + (x0 - x1) * w, y1 + (y0 - y1) * w, z)
     end
-    -- THE LOOK OF THE CUT. No picture is loaded only for this: he is hidden meanwhile, so his flames, the whirl round his feet, his smoke and his cuts are free. They are borrowed, made
-    -- black (or white), and given back. The dark that fills the screen is the ink, and one bundle of light, far behind everything, is the pale world.
-    -- Each one: the picture, where (metres, in front of him and up), its angle, how wide and how high, how far it goes meanwhile, how much it grows, its colour, from when to when, how strong
-    V.INKY = { 0.03, 0.03, 0.03 }
+    -- THE LOOK OF THE CUT: the world is white, and whatever is in it is black. Only the cut is white, too: what shows it are its thin, torn, black edges. No picture is loaded only for this:
+    -- he is hidden meanwhile, so the whirl round his feet and his cuts are free. They are borrowed, made black, and given back. One bundle of light, far behind everything, is the white
+    -- world, and the picture of the darkness, drawn out long and narrow, is the edge of the cut.
+    -- Each one: the picture, where (metres, in front of him and up), its angle, how wide and how high, how far it goes meanwhile, how much it grows, from when to when
     V.LOOK = {
-        -- the way his sword went: white, then black
-        { "whirlF2", 0.8, 1.0, 20, 6.4, 3.4, 0, 0, 0.15, WHITE, 0, 0.34, 1 }, { "whirlB2", 0.5, 1.3, 26, 5.4, 3.0, 0, 0, 0.15, WHITE, 0, 0.30, 1 },
-        { "whirlF1", 0.6, 0.9, 8, 5.0, 1.4, 0, 0, 0.12, V.INKY, 0.16, 1.22, 1 }, { "whirlB1", 0.3, 1.2, 14, 4.4, 1.9, 0, 0, 0.12, V.INKY, 0.16, 1.16, 1 },
-        { "arc", 0.9, 1.5, 38, 2.1, 4.4, 0.2, 0.1, 0.08, V.INKY, 0.12, 1.26, 1 }, { "arc", -0.9, 0.9, 205, 1.3, 2.7, -0.2, 0, 0.08, V.INKY, 0.20, 1.18, 1 },
-        -- mist along the ground
-        { "smoke", 2.6, 0.75, 0, 6.2, 1.5, 1.2, 0, 0.45, CONFIG.WHITE_MIST, 0.05, 1.00, 0.62 }, { "smoke", 5.4, 0.90, 0, -5.6, 1.3, 1.4, 0, 0.45, CONFIG.WHITE_MIST, 0.08, 0.92, 0.62 },
-        -- what the ink leaves in the air: drops and flakes
-        { "stain1", 3.6, 3.2, 70, 2.0, 2.9, 0.5, -0.35, 0.10, V.INKY, 0.46, 1.27, 1 }, { "stain2", 7.6, 4.9, 160, 1.6, 2.7, 0.6, -0.30, 0.10, V.INKY, 0.52, 1.25, 1 },
-        { "stain3", -2.6, 4.4, 20, 1.5, 2.6, -0.5, -0.35, 0.10, V.INKY, 0.40, 1.24, 1 }, { "stain4", 9.9, 2.6, 250, 1.6, 2.4, 0.6, -0.25, 0.10, V.INKY, 0.56, 1.28, 1 },
-        { "shards", 2.2, 5.0, 24, 4.6, 3.4, 0.4, -0.5, 0.12, V.INKY, 0.46, 1.22, 1 },
+        -- the way his sword went
+        { "whirlF1", 0.5, 0.22, 2, 6.4, 0.9, 0, 0, 0.18, 0.04, 1.22 }, { "whirlB1", 0.2, 0.34, 4, 5.6, 1.1, 0, 0, 0.18, 0.04, 1.16 },
+        { "arc", 0.9, 1.5, 38, 2.1, 4.4, 0.2, 0.1, 0.08, 0, 1.26 }, { "arc", -0.9, 0.9, 205, 1.3, 2.7, -0.2, 0, 0.08, 0.08, 1.18 },
+        -- flakes in the air
+        { "shards", 2.2, 5.0, 24, 4.6, 3.4, 0.4, -0.5, 0.12, 0.30, 1.22 },
     }
     -- a value along the time: { time, value, time, value, ... }, soft in between
-    V.WAY = { thick = { 0, 1, 0.10, 0.84, 0.26, 0.55, 0.44, 0.24, 0.60, 0.02, 0.70, 0 }, sweep = { 0, 0, 0.44, 0, 0.88, 1 }, pale = { 0, 0, 0.42, 0.06, 0.60, 1 }, close = { 0, 1, 1.12, 1, 1.28, 0 } }
+    V.WAY = { thick = { 0, 1, 0.10, 0.84, 0.26, 0.55, 0.44, 0.24, 0.60, 0.02, 0.70, 0 }, close = { 0, 1, 1.12, 1, 1.28, 0 } }
     function V.along(t, P)
         for i = 3, 99, 2 do
             local t1 = P[i]
@@ -720,15 +757,14 @@ do
         if c.lent then c.lent = nil; BUD.n = BUD.n + 1; ecall(c.e, "setSortingLayer", "Default", c.ord) end
         give(c)
     end
-    function V.lookOff(all)                                 -- (all = false: the pale world stays, it fades by itself)
+    function V.lookOff(all)                                 -- (all = false: the white world stays, it fades by itself)
         local Lk = V.lk
         for i = 1, seqLen(V.LOOK) do local q = V.LOOK[i]; if q.c then V.back(q.c); q.c = nil end end
         for i = 1, 6 do local q = Lk[i]; if q then V.back(q.c); Lk[i] = nil end end
         if Lk.cut then V.back(Lk.cut); Lk.cut = nil end
-        if Lk.split then V.back(Lk.split); Lk.split = nil end
         if all and Lk.pale then V.back(Lk.pale); Lk.pale = nil end
     end
-    -- the pale world fills the screen, behind everything (g = how light, al = how much of it). front: before everything
+    -- the white world fills the screen, behind everything (g = how light, al = how much of it). front: before everything
     function V.pale(A, g, al, front)
         local Lk = V.lk
         local c = Lk.pale
@@ -748,7 +784,7 @@ do
         if c.px and abs(x - c.px) < 0.5 and abs(y - c.py) < 0.3 then x, y = c.px, c.py end
         K.fine(c, x, y, 0, (2.3 * h + 1.5 + wx) / 3.8, (h + 0.5 + wy) / 0.46, g, g, g * 0.985, al)
     end
-    -- somebody is gone: what he was is ink, and the wind of the cut blows it away. d = which way, m = how big (1 = a melon)
+    -- somebody is gone: what he was is black ink, and the wind of the cut blows it away. d = which way, m = how big (1 = a melon)
     function V.burn(x, y, d, m)
         local Lk = V.lk
         Lk.burn = Lk.burn % 6 + 1
@@ -763,36 +799,28 @@ do
     function V.look(A, t)
         local C, x, y, f, B, Lk = CONFIG, A.x, A.y, A.dir, A.big, V.lk
         t = (t < C.WHITE_BLACK) and t * 0.50 / C.WHITE_BLACK or 0.50 + (t - C.WHITE_BLACK) * 0.78 / C.WHITE_WHITE
-        V.pale(A, lerp(C.WHITE_PALE[1], C.WHITE_PALE[2], V.along(t, V.WAY.pale)), 1, false)
-        -- the ink: its torn edge is a little behind him, in front of him it goes on out of the picture. Then it tears away, the way he cut, drawn out long, and what stood in it is gone
-        local w = V.along(t, V.WAY.sweep)
-        local s = 2.1 * (1 + 0.08 * t + 0.75 * w)
-        K.ink(x + f * (7.8 + 27 * w * w) * B, y + 3.6 * B, s * f * B, 2.85 * B * (1 + 0.10 * t), (w < 1) and C.WHITE_INK * (1 - 0.25 * w) or 0)      -- (0: it stays away)
+        V.pale(A, C.WHITE_WORLD, 1, false)
+        -- THE CUT: a brush full of light, thinner and thinner, until it closes; and right behind it its black edges. (That picture is solid 3.54 metres up and down, times its size, its middle
+        -- 0.166 above the picture's, and 3.13 to each side)
+        local L, M, E = C.WHITE_LINE, C.WHITE_MIDDLE, EFFECT.wcut
+        local a, cl = -C.WHITE_SLANT * f, V.along(t, V.WAY.close)
+        local cx, cy, th = x + f * M[1] * B, y + M[2] * B, lerp(L[3], L[2], V.along(t, V.WAY.thick)) * B * (1 + 0.05 * sin(S.t * 83)) * (0.1 + 0.9 * cl)
+        if not Lk.cut then Lk.cut = V.lend("wcut") end
+        if Lk.cut then K.fine(Lk.cut, cx, cy, a, f * L[1] * B / (E.long * TEXEL), th / (E.high * TEXEL), 1, 1, 1, (cl > 0.03) and 1 or 0) end
+        local s, w = (th * C.WHITE_EDGE[1] + C.WHITE_EDGE[2] * B * (0.2 + 0.8 * cl)) / 3.54, a * D2R
+        K.ink(cx + sin(w) * 0.166 * s, cy - cos(w) * 0.166 * s, f * L[1] * 1.25 * B / 6.26, s, min(1, cl * 2), a)
         for i = 1, seqLen(V.LOOK) do
             local q = V.LOOK[i]
-            local k = (t - q[11]) / (q[12] - q[11])
+            local k = (t - q[10]) / (q[11] - q[10])
             if k >= 0 and k < 1 then
                 if not q.c then q.c = V.lend(q[1]) end
                 if q.c then
                     local E, o = EFFECT[q[1]], 1 - (1 - k) ^ 2
                     local s1 = B * (1 + q[9] * o)
-                    K.fine(q.c, x + f * (q[2] + q[7] * o) * B, y + (q[3] + q[8] * o) * B, q[4] * f, f * q[5] * s1 / (E[1] * TEXEL), q[6] * s1 / (E[2] * TEXEL), q[10][1], q[10][2], q[10][3],
-                        q[13] * clamp((t - q[11]) / 0.05 + (q[11] == 0 and 1 or 0), 0, 1) * (1 - k * k))
+                    K.fine(q.c, x + f * (q[2] + q[7] * o) * B, y + (q[3] + q[8] * o) * B, q[4] * f, f * q[5] * s1 / (E[1] * TEXEL), q[6] * s1 / (E[2] * TEXEL), 0.03, 0.03, 0.03,
+                        clamp((t - q[10]) / 0.05 + (q[10] == 0 and 1 or 0), 0, 1) * (1 - k * k))
                 end
             elseif q.c then V.back(q.c); q.c = nil end
-        end
-        -- THE CUT: a brush full of light, thinner and thinner; then it is split by a fine dark line, and closes
-        local L, M, E = C.WHITE_LINE, C.WHITE_MIDDLE, EFFECT.wcut
-        local a, cl = -C.WHITE_SLANT * f, V.along(t, V.WAY.close)
-        local th = lerp(L[3], L[2], V.along(t, V.WAY.thick)) * B * (1 + 0.05 * sin(S.t * 83)) * (0.15 + 0.85 * cl)
-        if not Lk.cut then Lk.cut = V.lend("wcut") end
-        if Lk.cut then K.fine(Lk.cut, x + f * M[1] * B, y + M[2] * B, a, f * L[1] * B / (E.long * TEXEL), th / (E.high * TEXEL), 1, 1, 1, cl) end
-        local sp = clamp((t - 0.44) / 0.18, 0, 1)
-        if sp > 0 and not Lk.split then Lk.split = V.lend("beam", 9122) end
-        if Lk.split then
-            local G1 = 0.24
-            E = EFFECT.beam
-            K.fine(Lk.split, x + f * M[1] * B, y + M[2] * B, a, f * L[1] * 1.1 * B / (E.long * TEXEL), L[3] * B * sp * cl * 0.27 / (E.high * TEXEL), G1, G1, G1, min(1, sp * 6) * cl)
         end
         -- those who are blown away
         for i = 1, 6 do
@@ -818,7 +846,7 @@ do
             if q.R then K.letGo(q.R) end
             V[i] = nil
         end
-        V.n, V.pieces, V.seen, MAP.list = 0, 0, {}, nil
+        V.n, V.pieces, V.seen, V.have, MAP.list = 0, 0, {}, {}, nil
         K.night(0, 0, nil, 0.3); K.camBack(0.35)
         for i = 1, seqLen(S.big) do local q = S.big[i]; if q.kind == "wcut" then q.life = min(q.life, S.t - q.t0 + 0.05) end end
         S.shade = 1
@@ -842,11 +870,11 @@ do
         K.glitch(1.2); K.fire(1.2)
         K.hushSound(0); playCues(C.CUE_WHITENEAR)
         -- everybody it knows cannot move any more; then the rest of the map is looked through
-        V.x, V.y, V.feet, V.till, V.seen, V.n, V.pieces, V.ball = x, y + C.WHITE_AT, y, S.t + all + 0.4, {}, 0, 0, nil
+        V.x, V.y, V.feet, V.till, V.seen, V.have, V.n, V.pieces, V.ball = x, y + C.WHITE_AT, y, S.t + all + 0.4, {}, {}, 0, 0, nil
         for _, R1 in pairs(S.life.roots) do
             if R1.x and not R1.gone and inWay(R1.x, R1.y) then V.seen[R1.rid] = true; addOne(R1.rid, R1, R1.parts, R1.x, R1.y, false, R1.piece) end
         end
-        MAP.list, MAP.i = K.mapList(), 0
+        V.lookAnew()
         A.cam = K.camTake(all + C.WHITE_BACK + 1)
         S.n.whites = (S.n.whites or 0) + 1
     end
@@ -919,7 +947,7 @@ do
             if q < F + C.WHITE_FLASH then return end
             A.phase, A.p0 = "black", S.t
             faceOff(); K.unmark()
-            A.fig = K.copyAt("fig", x, y, f, 60, 1, 0, 0, 0, WHITE)
+            A.fig = K.copyAt("fig", x, y, f, 60, 1, 0, 0, 0, BLACK)
             K.kick(f * 0.9, 0.25); K.shake(0.30, 0.40)
             V.look(A, 0)
             return
@@ -930,16 +958,16 @@ do
         K.stance(W.f1, W.f2, W.drop, W.lean)
         T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = W.a1, W.r1, W.b, 1, W.a2, 64, 0, -8
         if A.phase == "black" then
-            -- BLACK INK IN A WHITE WORLD, and the cut. The camera shoots out, then it goes on a little. What stands in the white is black
+            -- A WHITE WORLD, everybody and everything in it black, and the cut. The camera shoots out, then it goes on a little
             lookAtMap(); darken()
             local k = 1 - (1 - clamp(q / C.WHITE_OUT, 0, 1)) ^ 3
             if A.cam then glide(k, A.fx, A.fy, A.fz * 0.91, A.zx, A.zy, A.zz * (1 + 0.05 * q)) end
             if q < C.WHITE_BLACK then V.look(A, q); return end
-            safeSort(V, "d")
+            V.sort()
             A.phase, A.p0 = "white", S.t
             S.whites = (S.whites or 0) + 1
             A.last = C.LAST_AFTER > 0 and S.whites >= C.LAST_AFTER
-            -- THE LAST OF THEM (LAST_AFTER): they are all still there. The ink does not tear, it closes over everything, and he does not stop here (39)
+            -- THE LAST OF THEM (LAST_AFTER): they are all still there. All at once the white world is a dark one, and he does not stop here (39)
             if A.last then
                 log("[Yoru] the white cut, " .. S.whites .. " of " .. C.LAST_AFTER .. ": he does not stop there")
                 V.lookOff(true)
@@ -953,13 +981,17 @@ do
             return
         end
         if A.phase == "white" then
-            -- THE INK TEARS. One after the other is gone, from him outwards, and the world gets pale and empty
+            -- THE CUT GETS THIN. One after the other is gone, from him outwards, until the white world is empty. Meanwhile the map is looked through once more: what has come off only now
+            -- is gone, too
             if A.cam then K.camTo(A.zx, A.zy, A.zz * (1 + 0.05 * (C.WHITE_BLACK + q))) end
             V.look(A, C.WHITE_BLACK + q)
-            local want = floor(q / min(0.05, (C.WHITE_WHITE - 0.30) / max(1, V.n))) + 1
-            for _ = 1, (V.n > 30) and 3 or 2 do
-                if A.j < V.n and A.j < want then
+            if not A.again and q > C.WHITE_WHITE * 0.4 then A.again = true; V.lookAnew() end
+            lookAtMap()
+            local want, gone = floor(q / min(0.05, (C.WHITE_WHITE - 0.30) / max(1, V.n))) + 1, 0       -- (gone: how many parts in this picture)
+            for i = 1, 12 do
+                if A.j < V.n and A.j < want and gone < 30 and (i == 1 or not over()) then
                     A.j = A.j + 1
+                    gone = gone + seqLen(V[A.j].parts)
                     local v = V[A.j]
                     local R, vx, vy, d = v.R, v.x, v.y, (v.x >= x) and 1 or -1
                     if R then vx, vy = R.x or vx, R.y or vy end
@@ -975,7 +1007,7 @@ do
                     v.done, A.hit = true, true
                 end
             end
-            if q < C.WHITE_WHITE or A.j < V.n then return end
+            if q < C.WHITE_WHITE or A.j < V.n or (MAP.list and q < C.WHITE_WHITE + 0.3) then return end
             log("[Yoru] the white cut: " .. ((V.n == 0) and "nothing was in its way" or V.n .. (C.WHITE_DELETE and " in its way are gone" or " in its way were hit"))
                 .. ((C.LAST_AFTER > 0) and " (" .. S.whites .. " of " .. C.LAST_AFTER .. ")" or ""))
             -- LIGHT AND COLOURS COME BACK, he stands there with the sword stretched out
@@ -991,7 +1023,7 @@ do
         if q > 0.12 then sweep() end
         if V.lk.pale then
             local al = 1 - q / (C.WHITE_BACK * 0.9)
-            if al > 0.02 then V.pale(A, C.WHITE_PALE[2], al, false) else V.lookOff(true) end
+            if al > 0.02 then V.pale(A, C.WHITE_WORLD, al, false) else V.lookOff(true) end
         end
         T.snap = q < 0.05
         if q < C.WHITE_BACK then return end
@@ -1001,7 +1033,7 @@ do
     end
 
 ---------------------------------------------------------------------
--- 39. THE LAST ATTACK: the third WHITE CUT goes over into it by itself. The cut has gone through everything, but nobody is gone yet: the white world falls back into darkness, and he does not
+-- 39. THE LAST ATTACK: the third WHITE CUT goes over into it by itself. The cut has gone through everything, but nobody is gone yet: the white world turns into a dark one, and he does not
 --     put the sword down. He stands in one place, low, and nobody round him can move. Then he cuts, in every direction, so quickly that only the ends of his cuts can be seen: A GREAT BALL OF
 --     WHITE CUTS opens round him, wider and wider, and everything it reaches is cut to pieces and gone, livings and things. Silence. And then the whole ball at once, and with it all that
 --     was in the way of the white cut. Nothing can hurt him meanwhile
@@ -1016,7 +1048,7 @@ do
             if q.R then K.letGo(q.R) end
             V[i] = nil
         end
-        V.n, V.pieces, V.seen, V.ball, MAP.list, S.allWhite, S.negative = 0, 0, {}, nil, nil, nil, nil
+        V.n, V.pieces, V.seen, V.have, V.ball, MAP.list, S.allWhite, S.negative = 0, 0, {}, {}, nil, nil, nil, nil
         K.night(0, 0, nil, 0.4); K.camBack(0.45)
         K.fire((S.phase == 2 and not S.down) and 1 or 0)
     end
@@ -1036,15 +1068,16 @@ do
         K.glitch(1.6); K.fire(1.5, 1.0); K.blue(all, 1.15)
         K.hushSound(0); playCues(C.CUE_RISE); playCues(C.CUE_BEAT)
         -- whoever stood in the way of the white cut is still there, and still cannot move; now everything else in the ball is looked for, too
-        V.x, V.y, V.feet, V.till, V.seen, V.ball = x, y + 1.0, y, S.t + all + 0.6, {}, C.LAST_SIZE
+        V.x, V.y, V.feet, V.till, V.seen, V.have, V.ball = x, y + 1.0, y, S.t + all + 0.6, {}, {}, C.LAST_SIZE
         for i = 1, V.n do
             local q = V[i]
             V.seen[q.rid] = true
+            for k = 1, seqLen(q.parts) do V.have[q.parts[k]._id] = true end
             if q.R then K.hold(q.R, all + 0.6); q.x, q.y = q.R.x or q.x, q.R.y or q.y end
             q.d = sqrt((q.x - V.x) ^ 2 + (q.y - V.y) ^ 2)
         end
         V.newcomers()
-        MAP.list, MAP.i = K.mapList(), 0
+        V.lookAnew()
         A.cam = K.camTake(all + C.LAST_BACK + 1)
         S.n.lasts = (S.n.lasts or 0) + 1
         log("[Yoru] his last attack: everything within " .. C.LAST_SIZE .. " metres")
@@ -1145,7 +1178,7 @@ do
             T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = O[3], O[4], O[5], 1, O[6], 64, 0, O[7]
             S.long = 0
             -- WHAT THE BALL REACHES is cut; a moment later it is gone. From him outwards, spread over the whole time
-            if not MAP.list and not A.sorted then A.sorted = true; safeSort(V, "d") end
+            if not MAP.list and not A.sorted then A.sorted = true; V.sort() end
             if A.sorted then
                 local due = (V.n + 1) * clamp((q - 0.15) / (C.LAST_TIME * 0.80), 0, 1)
                 for _ = 1, 2 do
@@ -1166,7 +1199,7 @@ do
             -- SILENCE: he stands there, upright, the sword held low; nothing moves
             A.phase, A.p0 = "hush", S.t
             K.night(1, C.LAST_HUSH + 1.2, "black", 0.05); K.hushSound(C.LAST_HUSH)
-            V.newcomers()
+            V.newcomers(); V.lookAnew()                     -- (and what his cuts have cut off meanwhile)
             return
         end
         q = S.t - A.p0
@@ -1174,6 +1207,7 @@ do
         K.stance(26, -30, 6, 2)
         T.a1, T.r1, T.b, T.gk, T.a2, T.r2, T.gs, T.head = 34, 69, 62, 1, -14, 66, 0, 9
         if A.phase == "hush" then
+            lookAtMap()
             if not A.glint2 and q > C.LAST_HUSH * 0.4 then A.glint2 = true; local gx, gy = K.tip(); K.flare(gx, gy, 9, C.LAST_HUSH * 0.6, "tip") end
             if q < C.LAST_HUSH then return end
             -- THE WHOLE BALL AT ONCE: for a moment the world is white and the cuts are black, then it is over
@@ -1188,11 +1222,13 @@ do
         end
         if A.phase == "end" then
             if S.negative and q > 0.13 then S.negative = nil; K.night(1, 1, "black", 0.001) end
-            for _ = 1, 3 do
+            lookAtMap()
+            local gone = 0                                  -- (how many parts in this picture)
+            for i = 1, 12 do
                 local v = V[A.e + 1]
-                if v and q > 0.02 then A.e = A.e + 1; if not v.done then V.goneIn(v) end end
+                if v and q > 0.02 and gone < 30 and (i == 1 or not over()) then A.e = A.e + 1; if not v.done then gone = gone + seqLen(v.parts); V.goneIn(v) end end
             end
-            if q < 0.34 or A.e < V.n then return end
+            if q < 0.34 or A.e < V.n or (MAP.list and q < 0.6) then return end
             log("[Yoru] his last attack: " .. V.n .. (C.WHITE_DELETE and " are gone" or " were hit"))
             A.phase, A.p0 = "back", S.t
             S.allWhite = nil
