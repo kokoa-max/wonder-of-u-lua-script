@@ -50,7 +50,9 @@
                          white, everybody and everything in it is black, he too, and one huge white cut like the stroke of a brush comes down across the
                          whole picture. The cut gets thin, and every living, every thing and every loose piece in its way is gone for good
                          (WHITE_DELETE = false: it is only hurt). After every third one comes his LAST ATTACK by itself: he stands in one place inside a
-                         huge ball of white cuts (LAST_SIZE)
+                         huge ball of white cuts (LAST_SIZE).
+                         WHAT HE HAS ERASED CANNOT COME BACK: whatever of the same kind you spawn afterwards is cut away the moment it appears, for as long
+                         as he is on the map (BAN = false: it can come back)
               And the two he keeps are stronger:
                 SLASH    five cuts, and two more that fly off and go through everything as far as FLY_FAR metres
                 DASH     much further and stronger, a huge bundle of light: through everybody, and back through them again
@@ -380,6 +382,18 @@ local CONFIG = {
     WHITE_MOST      = 60,               -- so many livings and things at most...
     WHITE_PIECES    = 150,              -- ...and so many loose pieces of bodies that lie about
     WHITE_LAST      = 400, WHITE_PUSH = { 8, 8 },
+    -- WHAT HE HAS ERASED CANNOT COME BACK: he remembers the kind of everything his white cut and his last attack have deleted. Spawn something of that kind again, anywhere on the map, and it
+    -- turns black, a white cut goes through it, and it is gone. (Nothing can be taken out of the spawn menu by a script, so it is there for a moment.) Everything is allowed again as soon as you
+    -- take him off the map; a new Yoru has erased nothing yet
+    BAN             = true,             -- (false: it can be spawned again as before)
+    BAN_ENDS        = false,            -- true: it ends when he falls at 0 health
+    BAN_WAIT        = 0.10,             -- it is black for so long, then it is gone (seconds)
+    BAN_LOOK        = { 0.06, 1.2, 0.3 },       -- he counts what is on the map so often; he looks through all of it at least so often; and so often in a game that
+                                        -- cannot count (seconds. The last two five times as long if the game's list is made of objects instead of numbers: that is a lot of garbage)
+    BAN_SHOW        = 3,                -- many at once (a whole house): so many of them get a cut of their own, the others are just gone
+    BAN_NOT         = { "bullet", "pellet", "projectile", "casing", "shell", "arrow", "nail|", "laserbeam", "blood", "debris", "splinter" },     -- never forbidden: what weapons fire, blood, splinters
+    BAN_THINGS      = { "armchair", "armor", "football", "resizable", "headphone" },    -- (things with a part of a body in their name: a loose limb is never forbidden, but these are)
+    LIVING_SORTS    = { "living_melon", "living_pumpkin", "living_corn", "living_apple", "living_cactus", "living_tomato", "living_dragon_fruit", "living_robot", "living_coral" },
     WHITE_COOLDOWN  = 5,
     -- THE LAST ATTACK: the third WHITE CUT goes over into it by itself. He stands in one place, and a great ball of white cuts goes through everything round him; then the count begins again
     LAST_AFTER      = 3,                -- it comes with this white cut (3 = with every third one, 0 = never)
@@ -623,6 +637,7 @@ local CONFIG = {
     CUE_FLY      = { "shred", "steel2", "shred2", "wave", "crack" },                     -- a cut flies off
     CUE_RISE     = { "gather", "gather2", "hum", "heart" }, CUE_PASS = { "shred", "steel2", "shred4", "tear", "swish2" }, CUE_RAMPAGE = { "long1", "shred3", "shred4", "weight", "hack", "tail" },
     CUE_WHITENEAR = { "scrape", "air", "hum" }, CUE_WHITEFACE = { "beat", "beat2", "hum" }, CUE_WHITEEYE = { "shing", "shing2", "ring" }, CUE_WHITEBACK = { "back", "tail" },
+    CUE_BAN      = { "shred", "snip1", "rip" },
     CUE_LASTCUT  = { "shred3", "steel1", "shred4", "tear", "swish2" }, CUE_LASTEND = { "long1", "shred3", "weight2", "hack", "white" },
     CUE_WHITE    = { "long1", "shred3", "weight", "white2", "white" }, CUE_GONE = { "gone", "gone2", "ring" },
     CUE_DOWN     = { "weight2", "hack", "thud", "tail" }, CUE_FADE = { "fade" }, CUE_BACK = { "back", "shing" },

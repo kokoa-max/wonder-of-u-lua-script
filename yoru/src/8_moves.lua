@@ -480,15 +480,16 @@ do
         sprMove(q.c, q.x, q.y, q.a + 5 * k * q.flip)
     end
     STEP.ball2 = STEP.ball1
-    function K.shardsAt(x, y, size, life, wait)
+    function K.shardsAt(x, y, size, life, wait, col)        -- (col: all of them in this colour)
         if not (fin(x) and fin(y)) then return end
         local q = big("shards", life)
-        if q then q.t0 = S.t + (wait or 0); q.x, q.y, q.size, q.a, q.spin = x, y, size, rand(0, 360), rand(-26, 26) end
+        if q then q.t0 = S.t + (wait or 0); q.x, q.y, q.size, q.a, q.spin, q.col = x, y, size, rand(0, 360), rand(-26, 26), col or false end
     end
     function STEP.shards(q, age)
         local k = age / q.life
         local s = q.size / (EFFECT.shards[1] * TEXEL) * lerp(0.4, 1.15, 1 - (1 - k) ^ 2.4)
-        if light(q.c, age, 1 - k ^ 2.6) then sprColor(q.c, lerp(1, 0.62, k), lerp(1, 0.80, k), 1, 1 - k ^ 2.6) end
+        if q.col then sprColor(q.c, q.col[1], q.col[2], q.col[3], 1 - k ^ 2.6)
+        elseif light(q.c, age, 1 - k ^ 2.6) then sprColor(q.c, lerp(1, 0.62, k), lerp(1, 0.80, k), 1, 1 - k ^ 2.6) end
         sprScale(q.c, s, s)
         sprMove(q.c, q.x, q.y - 0.3 * k * k, q.a + q.spin * k)
     end
@@ -1932,6 +1933,7 @@ function K.die()
     S.wantVx = 0
     if not S.sword then K.swordOut(true) end
     K.fire(0)                                               -- (the fire goes out)
+    if CONFIG.BAN_ENDS then K.banEnd() end
     S.n.deaths = S.n.deaths + 1
     playCues(CONFIG.CUE_DOWN)
     log("[Yoru] his health is at 0: he sinks to one knee. Press any button to bring him back")

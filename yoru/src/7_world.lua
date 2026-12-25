@@ -1326,6 +1326,7 @@ function K.arrived(requestId, first)
         return
     end
     removeAt(q, k)
+    S.n.mine, S.n.mineT = (S.n.mine or 0) + 1, S.t          -- (one more thing on the map that is his)
     if Rq.kind == "hb" or Rq.kind == "spare" then
         local have = S.spare
         if Rq.kind == "hb" then have = S.hb[Rq.slot] and S.hb[Rq.slot].e end

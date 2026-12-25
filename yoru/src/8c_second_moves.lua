@@ -593,7 +593,7 @@ do
             V.pieces = V.pieces + 1
         elseif V.n - V.pieces >= CONFIG.WHITE_MOST then return end
         V.n = V.n + 1
-        V[V.n] = { rid = rid, R = R, parts = parts, x = x, y = y, d = V.ball and sqrt((x - V.x) ^ 2 + (y - V.y) ^ 2) or abs(x - V.x), hidden = hidden, look = {}, k = 0 }
+        V[V.n] = { rid = rid, R = R, parts = parts, x = x, y = y, d = V.ball and sqrt((x - V.x) ^ 2 + (y - V.y) ^ 2) or abs(x - V.x), hidden = hidden, piece = piece, look = {}, k = 0 }
         for i = 1, seqLen(parts) do V.have[parts[i]._id] = true end
         if R then K.hold(R, V.till - S.t) end               -- (nobody gets away)
     end
@@ -874,7 +874,7 @@ do
         for _, R1 in pairs(S.life.roots) do
             if R1.x and not R1.gone and inWay(R1.x, R1.y) then V.seen[R1.rid] = true; addOne(R1.rid, R1, R1.parts, R1.x, R1.y, false, R1.piece) end
         end
-        V.lookAnew()
+        V.lookAnew(); V.banSeed()
         A.cam = K.camTake(all + C.WHITE_BACK + 1)
         S.n.whites = (S.n.whites or 0) + 1
     end
@@ -997,6 +997,7 @@ do
                     if R then vx, vy = R.x or vx, R.y or vy end
                     if v.hidden then local O = S.life.objs[v.rid]; if O and not O.gone then K.hurtObj(O, C.WHITE_LAST) end        -- (another creature: it is only hurt, but badly)
                     elseif C.WHITE_DELETE then
+                        V.forbid(v)
                         if R then K.erase(R) else local O = S.life.objs[v.rid]; if O then O.gone = true end; deleteAll(v.rid, v.parts) end
                         V.burn(vx, vy, d, R and 1 or 0.6)
                     else
@@ -1103,6 +1104,7 @@ do
         local O = not R and S.life.objs[v.rid]
         if v.hidden then if O and not O.gone then K.hurtObj(O, C.WHITE_LAST) end
         elseif C.WHITE_DELETE then
+            V.forbid(v)
             if R then K.erase(R) else if O then O.gone = true end; deleteAll(v.rid, v.parts) end
         else
             undarken(v)
@@ -1240,5 +1242,286 @@ do
         A.free = true
         K.flick(A, (q - C.LAST_BACK * 0.6) / 0.24)
         if q > C.LAST_BACK * 0.6 + 0.28 then K.endAct() end
+    end
+
+---------------------------------------------------------------------
+-- 40. WHAT HE HAS ERASED CANNOT COME BACK (BAN). No script can take anything out of the game's spawn menu. So he remembers the kind of everything his white cut and his last attack have
+--     deleted, and whenever something new of such a kind appears, anywhere on the map, it turns black, a white cut goes through it, and it is gone, too. Whatever was there before the first
+--     white cut and was not in its way stays, even if it is of the same kind: only what comes later is not allowed to be. It lasts as long as he is on the map (BAN_ENDS: until he falls)
+---------------------------------------------------------------------
+    -- thing: things that are forbidden ("box|crate"); body: how a forbidden living is called, and how many parts it had; sort: forbidden sorts of livings, and how many parts, where the game can
+    -- tell them apart (tell), any: where it cannot; known: everything he has seen on the map, and in which look through the list last (pass); dueId, dueT: what to look at a second time, and when;
+    -- dead: what he has deleted, and when; q: what has to go now; of: which living is of which sort
+    function V.banNew()
+        V.B = { on = false, n = 0, known = {}, nk = 0, pass = 0, dueId = {}, dueT = {}, nd = 0, dead = {}, own = 0, lookT = -9, thing = {}, body = {}, sort = {}, any = {}, of = {}, ofT = -9, q = {}, nq = 0, nextT = 0, fullT = 0, goneT = -9, shown = 0 }
+        S.ban = V.B
+    end
+    V.banNew()
+    -- the game's list of everything on the map, or (alias) of all livings of one sort. Its inner function gives bare numbers; the one that is meant for chips makes an object for each of them
+    function V.find(alias)
+        for k = 1, 2 do
+            local f = (k == 1) and rawf("findAll") or k == 2 and entity and entity.findAll
+            if f then
+                BUD.n = BUD.n + 1
+                local ok, l
+                if alias then ok, l = pcall(f, alias) else ok, l = pcall(f) end
+                if ok and type(l) == "table" and (alias or l[1] ~= nil) then return l end
+            end
+        end
+        if alias then return nil end
+        return K.mapList()
+    end
+    -- WHAT KIND OF THING IT IS: the name the game has for it, and its name in the spawn menu. Everything of one kind has the same two
+    function V.name(e)
+        local a = lowName(e)
+        local p = string.find(a, "(", 1, true)              -- (a copy may be called "box (clone)")
+        if p and p > 1 then
+            a = string.sub(a, 1, p - 1)
+            if string.sub(a, p - 1, p - 1) == " " then a = string.sub(a, 1, p - 2) end
+        end
+        a = a .. "|" .. string.lower(tostring(call(e, "getLocalizedName") or ""))
+        if V.B.blind then                                   -- (a game in which all names are the same: then the size it is made with has to tell)
+            local w, h = call(e, "getBaseSize")
+            if not (fin(w) and fin(h)) then return "|" end
+            a = a .. "|" .. floor(w * 20 + 0.5) .. "x" .. floor(h * 20 + 0.5)
+        end
+        return a
+    end
+    -- WHICH LIVING IS OF WHICH SORT: for a chip a melon and a pumpkin may have the same name, but the game has a list of all livings of each sort. all: every sort is asked for, otherwise only
+    -- the forbidden ones. (A game that does not know this question answers with everything there is, whatever the sort: then it is not asked again, and the names have to do. That his own
+    -- pictures are in one of the lists is all right: what they are painted on may be a melon for the game)
+    function V.sorts(all)
+        local B, of, L, mine = V.B, {}, CONFIG.LIVING_SORTS, 0
+        if B.noSorts then return of end
+        for i = 1, seqLen(L) do
+            local l, own = (all or B.sort[L[i]]) and V.find(L[i]) or nil, false
+            for k = 1, l and 5000 or 0 do
+                local id = l[k] ~= nil and idOf(l[k])
+                if not id then break end
+                if S.own[id] then own = true
+                elseif of[id] and of[id] ~= L[i] then B.noSorts = true; return {}
+                else of[id] = L[i] end
+            end
+            if own then mine = mine + 1 end
+        end
+        if mine > 1 then B.noSorts = true; return {} end
+        return of
+    end
+    function V.sortOf(rid, parts, all)
+        local B = V.B
+        -- (asked again after a tenth of a second: somebody new may have come. Whoever is being erased was there already: for them one answer lasts for the whole cut)
+        local old = S.t - B.ofT
+        local good = old <= 0.1 and (B.ofAll or not all) or all and B.ofAll and old < 6 and B.of[rid]
+        if not good then B.of, B.ofT, B.ofAll = V.sorts(all), S.t, all end
+        local of = B.of
+        if of[rid] then return of[rid] end
+        for i = 1, seqLen(parts) do local s = of[parts[i]._id]; if s then return s end end          -- (the list may name a part of it instead of the whole)
+        return nil
+    end
+    -- the first white cut begins: everything that is on the map at this moment is old
+    function V.banSeed()
+        local B = V.B
+        if B.on or not CONFIG.BAN then return end
+        local l, known, n = MAP.list, {}, 0
+        for i = 1, l and 20000 or 0 do
+            local v = l[i]
+            if v == nil then break end
+            local id = idOf(v)
+            if id then known[id] = B.pass; n = n + 1 end
+        end
+        B.known, B.nk, B.ready, B.blind = known, n, n > 0, false
+        -- (do the names tell anything? His lamp and the block that carries him are two very different things)
+        local a, b = ent(devId(CONFIG.LAMP_INPUT)), ent(devId(CONFIG.WALKER_INPUT))
+        if a and b then B.blind = V.name(a) == V.name(b) end
+        -- (the hidden things his pictures are painted on: other creatures are made of the same ones, so those are never forbidden)
+        B.mine = S.allCar[1] and V.name(S.allCar[1].e)
+    end
+    -- THIS ONE IS BEING DELETED: its kind is not to come back. (Never forbidden: loose limbs, what weapons fire, and what nobody could see)
+    function V.forbid(q)
+        local B, C = V.B, CONFIG
+        if not (C.BAN and B.ready) or q.hidden then return end
+        B.dead[q.rid] = S.t
+        local kind, new = V.name(ent(q.rid)), false
+        if kind == "|" or q.piece and not containsAny(kind, C.BAN_THINGS) then return end
+        if q.R then
+            local s, n = V.sortOf(q.rid, q.parts, true), min(seqLen(q.parts), 15)
+            if s then new = not B.sort[s]; B.sort[s] = max(B.sort[s] or 0, n); B.tell = true else new = not B.any[kind]; B.any[kind] = true end
+            B.body[kind] = max(B.body[kind] or 0, n)
+        elseif kind ~= B.mine and not containsAny(kind, C.BAN_NOT) then new = not B.thing[kind]; B.thing[kind] = true
+        else return end
+        B.on = true
+        if new then
+            B.n = B.n + 1
+            if B.n <= 12 then log("[Yoru] erased for good, it cannot come back: " .. kind) end
+        end
+    end
+    -- SOMETHING NEW IS ON THE MAP: is it of a forbidden kind? Then back comes what has to be known to delete it (or nothing and true: he cannot say yet)
+    function V.banned(id)
+        local B = V.B
+        local kind = V.name(ent(id))
+        local most, thing = B.body[kind], B.thing[kind]
+        local s
+        if B.tell and not most and seqLen(call(ent(id), "getChildren")) > 0 then       -- (where the game can tell its livings apart, it does not matter what they are called)
+            s = V.sortOf(id, nil)
+            most = s and B.sort[s]
+        end
+        if not most and not thing then return nil end
+        local what, parts = K.classify(id, false, true)
+        if what == "living" then
+            -- (only a whole one: half a body that was cut off somebody who is allowed to be here is nothing new)
+            if not most or seqLen(parts) < most * 0.8 then return nil end
+            local R = S.life.roots[id]
+            if not R or R.gone then R = { rid = id, parts = parts, core = parts[2] or parts[1] }
+            elseif seqLen(parts) > seqLen(R.parts) then R.parts = parts end
+            if not K.partNamed(R, "head") then return nil end
+            if not B.any[kind] then
+                s = V.sortOf(id, parts)
+                if not (s and B.sort[s]) then return nil end
+            end
+            return { rid = id, R = R, parts = R.parts, look = {}, k = 0, t = S.t }
+        elseif what == "obj" and thing and parts[1] then
+            -- (what cannot be seen belongs to another creature)
+            local seen = call(parts[1], "isVisible")
+            local _, _, _, al = call(parts[1], "getColor")
+            if seen == 0 or seen == false or fin(al) and al < 0.05 then return nil end
+            -- (and what appears that high above him was asked for by a chip: his own next blade, most likely. If it ever comes down and is not his, it is seen then)
+            local _, y = getPos(parts[1])
+            if fin(y) and fin(S.A.y) and y > S.A.y + CONFIG.PARK_Y * 0.5 then return nil, true end
+            return { rid = id, parts = parts, look = {}, k = 0, t = S.t }
+        end
+        return nil
+    end
+    -- it turns black at once (undarken knows how it looked)
+    function V.blacken(q)
+        for k = 1, seqLen(q.parts) do
+            local p, j, w = q.parts[k], (k - 1) * 6, q.look
+            w[j + 3], w[j + 4], w[j + 5], w[j + 6] = call(p, "getColor")
+            if fin(w[j + 3]) then call(p, "setColor", 0, 0, 0, fin(w[j + 6]) and w[j + 6] or 1) end
+            q.k = k
+        end
+    end
+    -- and it is gone: a white cut, a second one across it, black flakes and black smoke. Of many at once (a whole house) only the first few are shown
+    function V.refuse(x, y, m)
+        local B, C = V.B, CONFIG
+        if S.t > B.goneT + 0.3 then B.shown = 0 end
+        B.shown = B.shown + 1
+        if B.shown > C.BAN_SHOW or not x then return end
+        local a = rand(24, 66) * ((rand(0, 1) < 0.5) and -1 or 1)
+        K.cutLine(x, y, a, 5.6 * m, 0.24, 0, 0.55, WHITE); K.cutLine(x, y, -a * 0.7, 3.4 * m, 0.18, 0.05, 0.45, WHITE)
+        K.shardsAt(x, y, 2.6 * m, 0.60, 0, BLACK); K.smoke(x, y - 0.2 * m, 2.0 * m, 0.55, 0, BLACK, 0.8, 1, 0.7)
+        if B.shown == 1 then playCues(C.CUE_BAN); K.glitch(0.6) end
+    end
+    function V.wipe(n0)                                     -- (n0: how many calls there were in this picture before. A few of them in each picture, the others wait for the next one)
+        local B, i, waiting = V.B, 1, seqLen(S.req) > 0
+        while i <= B.nq and BUD.n - n0 < 30 do
+            local q, out = B.q[i], false
+            local age = S.t - q.t
+            if S.own[q.rid] then undarken(q); out = true            -- (one of his own blades: the chip itself had asked for it)
+            elseif waiting and not q.R and not q.t0 and age < 0.6 then     -- (he has just asked the game for a blade: perhaps this is it, so wait and see)
+            elseif not q.t0 then q.t0 = S.t; V.blacken(q)
+            elseif S.t - q.t0 >= CONFIG.BAN_WAIT then
+                local x, y = getPos(q.R and K.trunk(q.R) or q.parts[1])
+                if q.R then K.erase(q.R) else local O = S.life.objs[q.rid]; if O then O.gone = true end; deleteAll(q.rid, q.parts) end
+                V.refuse(x, y, q.R and 1 or 0.7)
+                B.goneT, B.dead[q.rid], B.wiped, out = S.t, S.t, (B.wiped or 0) + 1, true
+            end
+            if out then B.q[i] = B.q[B.nq]; B.q[B.nq] = nil; B.nq = B.nq - 1 else i = i + 1 end
+        end
+    end
+    -- one look at something. If it may stay, it is looked at once more a little later: it may not have been complete yet
+    function V.glance(id, new)
+        local B = V.B
+        local rid = not S.own[id] and not S.gone[id] and rootIdOf(id)
+        if not rid or S.own[rid] or S.gone[rid] then return end
+        if new and rid ~= id then                           -- (what counts is the whole of it, not the part that happens to be in the list)
+            local was = B.known[rid]
+            if was and was >= B.pass - 1 then return end
+            B.known[rid] = B.pass
+        end
+        local q, wait = V.banned(rid)
+        if q then B.nq = B.nq + 1; B.q[B.nq] = q
+        elseif new or wait then
+            local n = B.nd + 1
+            B.nd, B.dueId[n], B.dueT[n] = n, id, S.t + (wait and 1 or 0.4)
+        end
+    end
+    -- HAS ANYTHING NEW COME? The game says how many things there are (one number). More of them than at the last look, and not only his own blades: then the list has to be looked through.
+    -- (The list itself is a lot of garbage for the game, so he does not ask for it without a reason: now and then all the same, and always in a game that cannot count)
+    function V.anyNew()
+        local B, C, n = V.B, CONFIG, nil
+        if env and env.entityCount then
+            BUD.n = BUD.n + 1
+            local ok, v = pcall(env.entityCount)
+            if ok and fin(v) then n = v end
+        end
+        if not n then B.count = nil; return true end
+        local own, open = S.n.mine or 0, 0
+        if B.count and S.t < B.fullT then
+            local more = n - B.count - (own - B.own)
+            if more <= 0 then B.count, B.own = n, own; return false end
+            for i = 1, seqLen(S.req) do if S.t - (S.req[i].t or S.req[i].t0 or 0) < 0.6 then open = open + 1 end end
+            if more <= open then return false end           -- (his next blade is just being made)
+            -- (perhaps one blade counts as several things in this game: while he fights he looks no more than about once a second)
+            if (open > 0 or S.t - (S.n.mineT or -9) < 0.5) and S.t < B.lookT + 1.2 then return false end
+        end
+        B.count, B.own = n, own
+        return true
+    end
+    -- ON WATCH, as long as anything is forbidden: whoever is in the list and was not there the last time is looked at
+    function K.banStep()
+        local B, C, act = V.B, CONFIG, S.act
+        if not B.on or act and (act.kind == "white" or act.kind == "last") then return end
+        local l, known, n0 = B.list, B.known, BUD.n
+        if LEFT.n > 0 and S.t > B.goneT + 0.15 then sweep() end
+        if B.nq > 0 then V.wipe(n0) end
+        while B.nd > 0 and S.t >= B.dueT[1] and BUD.n - n0 < 30 and not over() do
+            local id = B.dueId[1]
+            removeAt(B.dueId, 1); removeAt(B.dueT, 1); B.nd = B.nd - 1
+            V.glance(id, false)
+        end
+        if not l then
+            if S.t < B.nextT or over() then return end
+            B.nextT = S.t + C.BAN_LOOK[1]
+            if not V.anyNew() then return end
+            l = V.find()
+            if not l then B.nextT = S.t + 2; return end
+            local much = (type(l[1]) == "number") and 1 or 5            -- (objects instead of bare numbers: a hundred times the garbage, so he asks less often)
+            B.list, B.i, B.pass, B.lookT = l, 0, B.pass + 1, S.t
+            B.nextT, B.fullT = S.t + (B.count and 0.1 or C.BAN_LOOK[3]) * much, S.t + C.BAN_LOOK[2] * much
+        end
+        for _ = 1, 800 do
+            if BUD.n - n0 > 30 or over() then return end
+            local v = l[B.i + 1]
+            if v == nil then
+                -- (through. What is long gone is forgotten)
+                if B.nk > 4000 then
+                    known = {}
+                    for i = 1, B.i do local id = idOf(l[i]); if id then known[id] = B.pass end end
+                    B.known, B.nk, B.dead = known, B.i, {}
+                end
+                B.list = nil
+                return
+            end
+            B.i = B.i + 1
+            local id = idOf(v)
+            local was, dead = id and known[id], id and B.dead[id]
+            if id then known[id] = B.pass end
+            if id and not was then B.nk = B.nk + 1; V.glance(id, true)
+            elseif id and (was < B.pass - 1 or dead and S.t > dead + 0.5) and isValid(ent(id)) then       -- (some lists still name what is long gone)
+                -- (it was not there the last time, or he himself has deleted it: the game has given the number of something that is long gone to somebody new)
+                local L = S.life
+                S.gone[id], L.cls[id], B.dead[id] = nil, nil, nil; K.rootsAnew()
+                if L.roots[id] and L.roots[id].gone then L.roots[id] = nil end
+                if L.objs[id] and L.objs[id].gone then L.objs[id] = nil end
+                V.glance(id, true)
+            end
+        end
+    end
+    function K.banEnd()                                     -- (everything can come back)
+        local B = V.B
+        if not B.on then return end
+        for i = 1, B.nq do undarken(B.q[i]) end
+        V.banNew()
+        log("[Yoru] what he had erased can come back now")
     end
 end

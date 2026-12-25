@@ -32,8 +32,10 @@ check("the pictures were really borrowed", CASE in ("near", "face") or {"beam"} 
 # all his other moves afterwards: nothing of his light may still be black
 dark, seen = {}, {}
 if CASE in ("white", "black", "back", "done", "flash", "twice", "last"):
+    # (since version 24 a melon cannot come back once he has erased one: it is wiped out in black. His moves are tried on another sort, after that black has been on the screen)
+    if St()["ban"] is not None and St()["ban"]["on"]: Living(St()["A"]["x"] + 3.0, own=1, name="Living melon"); secs(1.6); check("a new melon has been wiped out in black", St()["ban"]["wiped"] >= 1)
     for b in ("b1", "b2", "b9", "b10"):
-        Living(St()["A"]["x"] + 2.6, own=1, name="Living melon"); secs(.4); go(b)
+        Living(St()["A"]["x"] + 2.6, own=1, name="Living pumpkin"); secs(.4); go(b)
         for k in range(200 if b != "b10" else 330):
             frame()
             for q in snap():

@@ -57,6 +57,7 @@ local function slowSteps()
     run("colliders", K.hbStep)
     run("blades", K.bladesStep)
     run("sound", updateSound)
+    run("ban", K.banStep)
 end
 local function tick()
     local real = newPicture()

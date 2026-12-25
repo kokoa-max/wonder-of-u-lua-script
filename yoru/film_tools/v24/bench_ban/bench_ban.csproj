@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>disable</Nullable><ImplicitUsings>enable</ImplicitUsings><LangVersion>latest</LangVersion><InvariantGlobalization>true</InvariantGlobalization><DefineConstants>V058</DefineConstants><TieredPGO>false</TieredPGO></PropertyGroup>
+<ItemGroup><PackageReference Include="LuaCSharp" Version="0.5.8" /></ItemGroup></Project>
