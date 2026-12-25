@@ -774,6 +774,7 @@ end
 -- one drawn picture: every cloth moves on by the time since the last one
 function K.clothStep()
     if S.hidden then S.freshCloth = true; return end
+    if S.fell and S.fell.still then return end                          -- (he lies on the ground: nothing of him moves any more)
     B.face = (S.fs < 0) and -1 or 1
     B.vx, B.vy, B.wx = S.vx or 0, S.air and (S.vy or 0) or 0, 0
     if S.rush then B.vx, B.wx = 0, -S.rush.dir * S.rush.wind end                                -- (in a dash it is carried along, and the wind blows it back)
@@ -788,11 +789,12 @@ function K.clothStep()
         local d, most = (S.vx or 0) - (B.last or S.vx or 0), CONFIG.RUN_PULL * S.dt
         pull, B.last = d - clamp(d, -most, most), S.vx or 0
     else B.last = nil end
+    if S.fell then B.wx = B.wx - B.face * S.fell.v; pull = pull + B.face * (S.fell.jolt or 0); S.fell.jolt = nil end
     -- (as he walks a slow wind goes through his clothes: they stream a little behind him)
     if not S.rush and not S.air then B.vx = B.vx + B.face * CONFIG.WALK_WIND * S.walk.w * (1 - (S.walk.q or 0)) end
     B.speed = sqrt(B.vx * B.vx + B.vy * B.vy) + abs(B.wx)
     B.wind = sqrt(B.vx * B.vx + min(abs(B.vy), CONFIG.FALL) ^ 2) + abs(B.wx)                     -- (what his cloths feel of it: of a fall only FALL)
-    B.felt = S.rush and S.rush.dir * S.rush.wind or B.vx                                         -- (what his sleeves feel of his way)
+    B.felt = S.rush and S.rush.dir * S.rush.wind or B.vx + (S.fell and B.face * S.fell.v * 0.6 or 0)       -- (what his sleeves feel of his way)
     B.wx, B.along = B.wx + along, abs(along)
     B.floor = S.air and S.A.y - 1.2 or S.A.y
     setLimb(LEG[1], J.hx, J.hy, J.kx1, J.ky1, J.ax1, J.ay1)
@@ -817,6 +819,15 @@ function K.clothStep()
         else
             if pull ~= 0 then for q = 1, C.N * C.W do C.U[q] = C.U[q] + pull end end
             for _ = 1, parts do clothTick(C, S.dt / parts) end
+        end
+        -- (as he falls and lies there: no cloth sinks into the ground. All this is reckoned as if he still stood, see K.fallen: the ground comes at him from the front)
+        if S.fell and not C.mode then
+            local F, X, Y, m, x0, y0 = S.fell, C.X, C.Y, B.face / PXM, S.A.x, S.A.y
+            local least = CONFIG.CLOTH_LIES
+            for q = 1, C.N * C.W do
+                local low = least + ((X[q] - x0) * m - F.px) * F.s - (Y[q] - y0) / PXM * F.c - F.dy
+                if low > 0 then X[q], Y[q] = X[q] - low * F.s / m, Y[q] + low * F.c * PXM end
+            end
         end
     end
     S.freshCloth = false
@@ -909,7 +920,12 @@ function K.drawCloth()
                         wide, a = wide * squash / long, deg(atan2(dx * squash, -dy))
                     else a = deg(atan2(dx, -dy)) end
                     if torn and C.kind ~= "skirt" then local d = torn((y1 + y2) * 0.5); x1, x2 = x1 + d, x2 + d end
-                    sendLink(c, ax + ((x1 + x2) * 0.5 - ax) * squash, (y1 + y2) * 0.5, a - RA[q + 1] * f,
+                    local cx, cy = ax + ((x1 + x2) * 0.5 - ax) * squash, (y1 + y2) * 0.5
+                    if S.fell and not C.mode then
+                        cx, cy = K.fallen((cx - ax) * f / PXM, (cy - S.A.y) / PXM)
+                        cx, cy, a = ax + cx * f * PXM, S.A.y + cy * PXM, a - S.fell.a * f
+                    end
+                    sendLink(c, cx, cy, a - RA[q + 1] * f,
                              SC * wide * f, SC * long * (len + lap) / (LEN[q + 1] + lap))
                 end
             end

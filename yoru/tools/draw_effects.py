@@ -46,6 +46,10 @@ for k in ('run', 'hurt'):
     q = os.path.join(TEX, k + '.json')
     if not os.path.exists(q): Image.new('RGBA', (40, 40)).save(os.path.join(TEX, k + '.png')); json.dump(dict(w=40, h=40, at=[20, 38], px=.4167, eye=[40, 110], neck=[30, 100, 0], stain=[[0, 60, 0, 1, 1]] * 4, veil=[[40, 110, 0, 1, 1]] * 3), open(q, 'w'))
     F = json.load(open(q)); out.append('    %s = { %d, %d, at = { %g, %g }, px = %g, eye = { %g, %g }, neck = { %g, %g, %g }, stain = { %s }, veil = { %s } },' % ((k, F['w'], F['h']) + tuple(F['at']) + (F['px'],) + tuple(F['eye']) + tuple(F['neck']) + tuple(', '.join('{ %g, %g, %g, %g, %g }' % tuple(v) for v in F[w]) for w in ('stain', 'veil'))))
+# the blood all over him as he lies on the ground (at = the point on the floor where he stood; px: as above): draw_fallen.py
+q = os.path.join(TEX, 'gored.json')
+if not os.path.exists(q): os.system('"%s" -I "%s" "%s"' % (sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'draw_fallen.py'), TEX))
+F = json.load(open(q)); out.append('    gored = { %d, %d, at = { %g, %g }, px = %g },' % ((F['w'], F['h']) + tuple(F['at']) + (F['px'],)))
 for k in COPIES: out.append('    %s = { %d, %d, at = { %g, %g }, px = %g },' % ((k,) + tuple(C[k])))
 open(LUA, 'w').write('\n'.join(out) + '\n}\n')
 print('\n'.join(out[1:]))

@@ -344,11 +344,23 @@ function K.solve()
     f = J.far.f * D2R
     J.lx2, J.ly2 = J.ex2 + sin(f) * FORE, J.ey2 - cos(f) * FORE
 end
+-- where the guard of the sword in his hand is (picture pixels)
+function K.guardAt()
+    local a = (P.b + HILT_OFF) * D2R
+    return J.hx1 - sin(a) * CONFIG.GRIP, J.hy1 + cos(a) * CONFIG.GRIP, P.b
+end
 -- the tip of the sword in his hand, in the world
 function K.tip()
     local a = P.b * D2R
     local n = BLADE_LEN * (1 + (S.long or 0)) + CONFIG.GRIP
     return K.W((J.hx1 or 0) + sin(a) * n, (J.hy1 or 0) - cos(a) * n)
+end
+-- HE FALLS (section 29): everything of him, just as he stands there, is turned about the tips of his toes. S.fell = { a = how far (degrees: 0 = upright,
+-- 90 = flat on his face), c, s = its cosine and sine, px = where his toes are, dx = how far they have slipped, dy = how much higher he lies }
+function K.fallen(x, y)
+    local F = S.fell
+    x = x - F.px
+    return F.px + F.dx + x * F.c + y * F.s, F.dy - x * F.s + y * F.c
 end
 -- a point of his body in the world
 function K.W(x, y) return S.A.x + (S.fs < 0 and -1 or 1) * x * PXM, S.A.y + y * PXM end
@@ -454,6 +466,7 @@ local function put(name, x, y, b, rot, m, big)
     if not c then return end
     m = m or 1
     rot = rot or (b - Q.a0 * m)
+    if S.fell and not Q.free then x, y = K.fallen(x, y); rot = rot - S.fell.a end
     local a = rot * D2R
     local co, si = cos(a), sin(a)
     local fs, f = S.fs, (S.fs < 0) and -1 or 1
@@ -520,7 +533,10 @@ function K.drawBody()
     put("scabbard", J.gx, J.gy, J.sheathA)
     -- the sword: in his hand (held GRIP pixels behind the guard), or mirrored in the scabbard; S.slide = 0 (its tip is at the mouth) .. 1 (all the way in)
     local Q = S.stuck
-    if Q then
+    local L = S.lost
+    PIECE.sword.free = L and true or false
+    if L then put("sword", L.x, L.y, L.b)                           -- (it slipped out of his hand and lies on the ground)
+    elseif Q then
         -- (its tip is in the ground, it stands there by itself: Q = where the hand was that held it)
         local a = (Q.b + HILT_OFF) * D2R
         put("sword", Q.x - sin(a) * CONFIG.GRIP, Q.y + cos(a) * CONFIG.GRIP, Q.b)
@@ -532,6 +548,11 @@ function K.drawBody()
         local out, a = BLADE_LEN * (1 - (S.slide or 1)), J.sheathA * D2R
         put("sword", J.gx - sin(a) * out, J.gy + cos(a) * out, J.sheathA, nil, -1)
     end
+end
+-- as he lies there his head is drawn in front of his near arm
+function K.headUp(on)
+    local c = PIECE.head2.c
+    if c and (c.up or false) ~= (on or false) then c.up = on or false; call(c.e, "setSortingLayer", "Default", on and CONFIG.HEAD_FRONT or c.ord) end
 end
 -- the sword is taken in his hand, or it is back in the scabbard (there, and while it slides in, it is drawn behind it)
 function K.swordOut(on)

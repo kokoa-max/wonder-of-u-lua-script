@@ -336,7 +336,7 @@ do
         local burst, want = S.t < q.till, 0
         if q.x and x and (S.rush or abs(x - q.x) > 0.9 or abs(y - q.y) > 0.9) then q.free = true end
         if q.free and q.now < 0.03 then q.free = false; q.x = nil end
-        if x and J.nx and CONFIG.BLUE > 0 and not (S.hidden or S.rush or q.free or (S.act and S.act.kind == "white")) then
+        if x and J.nx and CONFIG.BLUE > 0 and not (S.hidden or S.rush or S.down or q.free or (S.act and S.act.kind == "white")) then
             q.x, q.y = x, y
             want = burst and 1 or min(1, S.goldNow or 0) * lerp(CONFIG.BLUE_STAND, CONFIG.BLUE_WALK, clamp(v / 1.5, 0, 1))
             want = want * clamp(S.body or 1, 0, 1) * (S.air and 0.35 or 1)              -- (it lies on the ground: when he jumps it nearly goes)

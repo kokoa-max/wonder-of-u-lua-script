@@ -1928,69 +1928,183 @@ do
 end
 
 ---------------------------------------------------------------------
--- 29. AT 0 HEALTH (in his second phase, see 33) he sinks to one knee, leans on his sword, and breaks up into afterimages. Any button brings him back
+-- 29. AT 0 HEALTH (in his second phase, see 33) HE FALLS FLAT ON HIS FACE. He still stands for a moment and coughs up blood, his head sinks, then he tips over his toes like a
+--     felled tree (all of him is turned as he stands there, see K.fallen: so his clothes stay on him). He hits the ground, blood bursts out of him everywhere, the sword slips out of
+--     his hand. There is blood all over him, he spits some more, then nothing moves any more. He stays lying there until any button brings him back
 ---------------------------------------------------------------------
-function K.die()
-    if S.down then return end
-    if S.act then K.endAct() end
-    K.letAllGo(); K.drawOff()
-    S.down, S.downT, S.backT, S.gone1 = true, S.t, nil, false
-    S.wantVx = 0
-    if not S.sword then K.swordOut(true) end
-    K.fire(0)                                               -- (the fire goes out)
-    if CONFIG.BAN_ENDS then K.banEnd() end
-    S.n.deaths = S.n.deaths + 1
-    playCues(CONFIG.CUE_DOWN)
-    log("[Yoru] his health is at 0: he sinks to one knee. Press any button to bring him back")
-end
-function K.revive(why)
-    if not S.down or S.backT or S.t - S.downT < CONFIG.DOWN_TIME + CONFIG.REVIVE_AFTER then return end
-    S.backT = S.t
-    K.setPhase(1)                                           -- (as he was at the start, with the cloth before his face)
-    -- his afterimages come together again
-    local x, y, f = S.A.x, S.A.y, S.face
-    K.copyAt("c_cutB", x - 1.0, y, 1, 0.5, 0.6, 0, 7, 0)
-    K.copyAt("c_cutA", x + 1.0, y, -1, 0.5, 0.6, 0, -7, 0)
-    K.copyAt("c_stand", x, y, f, 0.6, 0.9)
-    playCues(CONFIG.CUE_BACK)
-    log("[Yoru] he is back (" .. why .. ")")
-end
--- the pose, and what can be seen of him (S.body = 0..1); called each picture while he is down
-function K.downStep()
-    local q = S.t - S.downT
-    if S.backT then
-        local k = (S.t - S.backT) / 0.45
-        if k >= 0.35 then S.hidden = false; S.body = clamp((k - 0.35) / 0.5, 0.05, 1); K.glitch(1.0) end
-        if k >= 1 then
-            S.down, S.backT, S.hidden, S.body = false, nil, false, 1
-            S.hp, S.hurtT, S.safeT = CONFIG.HEALTH, -99, S.t + 1.0
-            S.n.revives = S.n.revives + 1
-            S.usedT = S.t
+do
+    local D = { a = 0, c = 1, s = 0, px = 14, dx = 0, dy = 0, v = 0 }     -- how far he has fallen; v = how quickly the air passes him
+    local Q = { q = 0, hit = nil, cough = 0, tw = 0, n = 0 }              -- the clock of the fall, when he hit the ground, his coughs, how much he twitches
+    local FLAT = 90.6                                                     -- (the front of him is a straight line: like this his face touches the ground first)
+    local FRONT = { { 14, 0 }, { 14, 60 }, { 14, 118 }, { 13, 150 } }     -- the points of his front that can touch the ground (his face and his hand come to it)
+    local function mouth()
+        local h = J.headA * D2R
+        local x, y = J.nx + 13 * cos(h) + 3 * sin(h), J.ny - 13 * sin(h) + 3 * cos(h)
+        if S.fell then x, y = K.fallen(x, y) end
+        return K.W(x, max(y, 2))
+    end
+    -- THE BLOOD ALL OVER HIM (tools/draw_fallen.py drew it on him just as he lies there) and the pool under him: one picture, in front of him and of the edge of the ground
+    local soak
+    local function soaked(al)
+        if al < 0.02 or CONFIG.DIE_SOAK <= 0 then
+            if soak then ecall(soak.e, "setSortingLayer", "Default", soak.ord); give(soak); soak = nil end
+            return
         end
-        return
+        if not soak then
+            soak = take("gored")
+            if not soak then return end
+            BUD.n = BUD.n + 1
+            ecall(soak.e, "setSortingLayer", "FrontGroundItem", soak.ord)
+        end
+        local E, f = EFFECT.gored, S.face
+        local m = E.px * PXM
+        K.fine(soak, S.A.x + f * (E[1] / 2 - E.at[1]) * m, S.A.y + (E.at[2] - E[2] / 2) * m, 0, f * m / TEXEL, m / TEXEL, 1, 1, 1, al)
     end
-    -- one knee on the ground, his head low, the sword's tip in the ground before him
-    local k = easeIO(q / 0.45)
-    T.quick = 1.3
-    K.stance(30, -26, lerp(10, 47, k), lerp(8, 17, k), 1)
-    T.f2p = -52 * k; T.f2x = lerp(-34, -40, k)
-    T.head = 26 * k
-    T.a1, T.r1, T.b, T.gk = lerp(20, 58, k), lerp(66, 58, k), lerp(50, 16, k), 1
-    T.a2, T.r2 = lerp(8, 30, k), 60
-    if q > CONFIG.DOWN_TIME and not S.gone1 then
-        S.gone1 = true
+    -- a point of his body, wherever it is now
+    local function at(x, y)
+        if S.fell then x, y = K.fallen(x, y) end
+        return K.W(x, max(y, 2))
+    end
+    local function fan(x, y, size, up, late)                              -- (up: degrees from straight ahead; it is mirrored with him)
+        if CONFIG.DIE_BLOOD > 0 then K.gore(x, y, size * CONFIG.DIE_BLOOD, (S.face > 0) and up or 180 - up, late) end
+    end
+    function K.die()
+        if S.down then return end
+        if S.act then K.endAct() end
+        K.letAllGo(); K.drawOff(); K.night(0)                   -- (whatever he was doing: it is over, and the light comes back)
+        S.down, S.downT, S.backT, S.fell, S.lost = true, S.t, nil, false, nil
+        Q.q, Q.hit, Q.cough, Q.tw, Q.n = 0, nil, 0, 0, 0
+        D.a, D.c, D.s, D.dx, D.dy, D.v, D.still, D.jolt = 0, 1, 0, 0, 0, 0, false, nil
+        S.wantVx = 0
+        K.fire(0)                                               -- (the fire goes out)
+        if CONFIG.BAN_ENDS then K.banEnd() end
+        S.n.deaths = S.n.deaths + 1
+        if J.nx then local x, y = mouth(); fan(x, y, 1.05, 14); K.bleed(x, y, 1, S.face, 0.6, 0.07) end
+        K.hitStop(0.09); K.shake(0.10, 0.25); K.glitch(1.0)
+        playCues(CONFIG.CUE_DOWN)
+        log("[Yoru] his health is at 0: he falls flat on his face. Press any button to bring him back")
+    end
+    function K.revive(why)
+        if not S.down or S.backT or not Q.hit or Q.q < Q.hit + CONFIG.REVIVE_AFTER then return end
+        S.backT = S.t
+        -- his afterimages come together again
         local x, y, f = S.A.x, S.A.y, S.face
-        K.copyAt("c_cutB", x, y, f, 0.9, 0.55, 0, -3.2, 0.5)
-        K.copyAt("c_cutA", x, y, f, 0.9, 0.55, 0, 3.2, 0.5)
-        K.copyAt("c_stand", x, y, f, 1.1, 0.6, 0, 0, 1.6)
-        playCues(CONFIG.CUE_FADE)
+        K.copyAt("c_cutB", x - 1.0, y, 1, 0.5, 0.6, 0, 7, 0)
+        K.copyAt("c_cutA", x + 1.0, y, -1, 0.5, 0.6, 0, -7, 0)
+        K.copyAt("c_stand", x, y, f, 0.6, 0.9)
+        playCues(CONFIG.CUE_BACK)
+        log("[Yoru] he is back (" .. why .. ")")
     end
-    if q > CONFIG.DOWN_TIME then
-        if not S.hidden then K.glitch(1.3) end              -- (he breaks up)
-        S.body = 1 - (q - CONFIG.DOWN_TIME) / 0.5
-        if S.body <= 0.02 then S.body = 1; S.hidden = true end
+    -- the pose, and how far he has fallen; called each picture while he is down
+    function K.downStep()
+        if S.backT then
+            local k = (S.t - S.backT) / 0.45
+            K.glitch(1.0)
+            soaked(1 - k / 0.35)
+            if k < 0.35 then S.body = clamp(1 - k / 0.35, 0.05, 1); T.quick = 0; return end        -- what lies there breaks up...
+            if S.bare or S.fell then                                                                 -- ...and he stands there, as he was at the start, with the cloth before his face
+                S.fell, S.lost, S.freshCloth = nil, nil, true
+                K.headUp(false)
+                K.setPhase(1); K.swordOut(false)
+            end
+            T.quick = 9
+            S.body = clamp((k - 0.35) / 0.5, 0.05, 1)
+            if k >= 1 then
+                S.down, S.backT, S.hidden, S.body = false, nil, false, 1
+                S.hp, S.hurtT, S.safeT = CONFIG.HEALTH, -99, S.t + 1.0
+                S.n.revives = S.n.revives + 1
+                S.usedT = S.t
+            end
+            return
+        end
+        local dt, f = S.dt, S.face
+        local F1, F2 = CONFIG.DIE_FALL[1], max(0.05, CONFIG.DIE_FALL[2])
+        local q = Q.q + dt
+        if S.air and q > F1 + 0.6 * F2 and not Q.hit then q = F1 + 0.6 * F2 end                     -- (in the air he only turns over halfway: the rest when he has the ground under him)
+        Q.q = q
+        local sink = easeIO(q / F1)                                                                  -- his head and his arms sink
+        local u = clamp((q - F1) / F2, 0, 1)                                                         -- how far he is in his fall
+        local a = FLAT * (0.10 * u + 0.90 * u ^ 2.5)                                                 -- (slowly over the edge, then quicker and quicker)
+        local z = Q.hit and q - Q.hit or -1                                                          -- since he hit the ground
+        if z >= 0 then a = FLAT - ((z < 0.17) and 3.6 * sin(pi * z / 0.17) or (z < 0.29) and 1.1 * sin(pi * (z - 0.17) / 0.12) or 0) end
+        -- THE POSE, as if he still stood: first he sways with his head low, then he is stretched out, his near arm flung ahead of him
+        local e = easeIO(u * 1.05)
+        Q.tw = Q.tw * max(0, 1 - 7 * dt)
+        K.stance(lerp(22, 5, e), lerp(-26, -7, e), lerp(lerp(2, 9, sink), 0, e), lerp(lerp(2, 13, sink), 0, e) - 5 * Q.tw, 1)
+        T.f1p, T.f2p = -46 * e, -58 * e
+        T.head = lerp(26 * sink, -2, e) - 9 * Q.tw
+        T.a1, T.r1 = lerp(lerp(14, 26, sink), 166, e), lerp(66, 65, e)
+        local g = clamp(z / 0.10, 0, 1)                                                              -- (his far arm hangs down as he falls; the ground throws it ahead of him too)
+        T.a2, T.r2 = lerp(lerp(lerp(4, 16, sink), 118, e), 172, g), lerp(lerp(60, 50, e), 58, g)
+        T.b, T.gk = lerp(lerp(50, 30, sink), 89, e) + a, S.lost and 0 or 1
+        T.sc = 38 * e
+        T.quick = (g > 0 and z < 0.3) and 9 or (u > 0) and 3.4 or 1.5
+        if u > 0 or z >= 0 then
+            if not S.fell then K.headUp(S.bare) end                                                  -- (his head lies on his sleeve, not under it)
+            S.fell = D
+            D.a, D.c, D.s = a, cos(a * D2R), sin(a * D2R)
+            D.dx = -CONFIG.DIE_SLIDE / PXM * easeIO(u)
+            D.v = (z < 0) and 5.5 * u * u or lerp(-3.0 * min(1, z / 0.08), -1.15, clamp((z - 0.12) / 0.25, 0, 1))     -- (then his clothes come down on him by their own weight)
+            -- he lies on whatever of him is the lowest
+            local low = 99
+            for i = 1, 4 do low = min(low, -(FRONT[i][1] - D.px) * D.s + FRONT[i][2] * D.c) end
+            if J.nx then
+                local h = J.headA * D2R
+                low = min(low, -(J.nx + 14 * cos(h) + 12 * sin(h) - D.px) * D.s + (J.ny - 14 * sin(h) + 12 * cos(h)) * D.c)
+            end
+            D.dy = D.dy + (max(0, -low) - D.dy) * perTick(0.5, dt)
+        end
+        -- BLOOD: he coughs it up, it runs out of him as he falls
+        if Q.n == 0 and q > 0.26 then Q.n = 1; local x, y = mouth(); fan(x, y, 0.75, -24); K.bleed(x, y, 1, f, -0.4, 0.07); playCues(CONFIG.CUE_SPIT) end
+        if Q.n == 1 and u > 0.30 then Q.n = 2; local x, y = at(-6, 150); fan(x, y, 0.8, 128) end
+        if Q.n == 2 and u > 0.66 then Q.n = 3; local x, y = at(4, 100); fan(x, y, 0.7, 96) end
+        if u >= 1 and not Q.hit then
+            -- HE HITS THE GROUND
+            Q.hit = q
+            D.jolt, D.v = 0.9, 0
+            local x, y = S.A.x, S.A.y
+            K.hitStop(0.07); K.shake(0.17, 0.40); K.kick(0, -0.12)
+            for i = -1, 1 do K.dustAt(x + f * (0.55 + 0.75 * i), y, 1, 1.1) end
+            local mx, my = mouth()
+            fan(mx, my, 1.15, 38); K.bleed(mx, my, 1, f, 1.4, 0.09)
+            local bx, by = at(8, 142); fan(bx, by, 1.0, 76, 0.05)
+            bx, by = at(8, 84); fan(bx, by, 0.9, 112, 0.11)
+            playCues(CONFIG.CUE_FALL)
+            -- the sword slips out of his hand
+            if S.sword and not S.slide then
+                local gx, gy, b = K.guardAt()
+                gx, gy = K.fallen(gx, gy)
+                S.lost = { x = gx, y = gy, b = b - D.a, vx = 330, vy = 90, vb = -160 }
+            end
+        end
+        local L = S.lost
+        if L and not L.rests then
+            -- (it jumps once, slides a little and lies flat: its guard keeps it a bit off the ground)
+            L.vy = L.vy - 1170 * dt
+            L.x, L.y, L.b = L.x + L.vx * dt, L.y + L.vy * dt, L.b + L.vb * dt
+            local tip = L.y - 111 * cos(L.b * D2R)
+            if L.y < 6 then
+                L.y = 6
+                if L.vy < -90 then L.vy = -0.38 * L.vy; playCues(CONFIG.CUE_CLACK) else L.vy = 0 end
+            end
+            if tip < 2 then L.b = L.b + min(4, (2 - tip) * 0.5); L.vb = max(L.vb, 30) elseif tip > 4 and L.y <= 6.5 then L.vb = L.vb - 900 * dt end
+            L.vx, L.vb = L.vx * max(0, 1 - 5.5 * dt), L.vb * max(0, 1 - 5 * dt)
+            if z > 1.3 then L.rests = true end
+        end
+        -- he spits some more, and his body jerks each time
+        local C = CONFIG.DIE_COUGHS
+        local w = C[Q.cough + 1]
+        if z >= 0 and w and z >= w then
+            Q.cough = Q.cough + 1
+            Q.tw = 1 / Q.cough
+            local x, y = mouth()
+            fan(x + f * 0.05, y + 0.04, 1.02 - 0.14 * Q.cough, 52); fan(x + f * 0.05, y + 0.02, 0.70 - 0.10 * Q.cough, 24, 0.05); K.bleed(x, y, 1, f, 1.3, 0.09)
+            playCues(CONFIG.CUE_SPIT)
+        end
+        if z > 0.45 then local k = clamp((z - 0.45) / max(0.01, CONFIG.DIE_SOAK), 0, 1); soaked(k * k * (3 - 2 * k)) end     -- (as soon as his coat has come down on him)
+        if not w and z > 1.2 and Q.tw < 0.02 then D.still = true end                              -- (from now on nothing of him moves)
+        if CONFIG.REVIVE_TIME > 0 and z > CONFIG.REVIVE_TIME then K.revive("by himself") end
     end
-    if CONFIG.REVIVE_TIME > 0 and q > CONFIG.REVIVE_TIME then K.revive("by himself") end
 end
 
 ---------------------------------------------------------------------

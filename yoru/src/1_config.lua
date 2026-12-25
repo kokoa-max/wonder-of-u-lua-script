@@ -473,8 +473,13 @@ local CONFIG = {
     -- his jointed body on the way out of it (degrees and pixels of the picture; + = leaning forward, bowed; a1, r1 = near hand: angle and distance from the shoulder, e = 1: its elbow stands
     -- out behind him; f1, f2 = near and far foot: how far from his hips, how high, + = toes up)
     HURT_POSE       = { lean = -5, drop = 3, hx = 0, head = 16, a1 = 44, r1 = 50, e = -1, f1 = { 15, 0, 0 }, f2 = { -7, 0, 0 } },
-    DOWN_TIME       = 1.25,             -- at 0 health: he sinks to one knee, then he breaks up into afterimages
-    REVIVE_AFTER    = 1.0,              -- any button this long after that brings him back
+    -- AT 0 HEALTH in his second form he falls flat on his face, spits blood, there is blood all over him, and he stays lying there
+    DIE_FALL        = { 0.46, 0.52 },   -- so long he still stands and coughs up blood, then so long he falls (seconds)
+    DIE_SLIDE       = 0.30,             -- his feet slip back this far as he falls (metres)
+    DIE_COUGHS      = { 0.75, 1.55, 2.75 },     -- lying there he spits blood once more after so many seconds each ({} = never)
+    DIE_BLOOD       = 1.0,              -- how much blood bursts out of him (0 = none, 2 = twice as big)
+    DIE_SOAK        = 1.7,              -- so long it takes until there is blood all over him and a pool under him (seconds; 0 = without it)
+    REVIVE_AFTER    = 1.6,              -- any button this long after he has hit the ground brings him back
     REVIVE_TIME     = 0,                -- (more than 0: he comes back by himself after so many seconds)
 
     -- WHAT CARRIES HIM: hidden blocks and devices of the save
@@ -644,7 +649,9 @@ local CONFIG = {
     CUE_BAN      = { "shred", "snip1", "rip" },
     CUE_LASTCUT  = { "shred3", "steel1", "shred4", "tear", "swish2" }, CUE_LASTEND = { "long1", "shred3", "weight2", "hack", "white" },
     CUE_WHITE    = { "long1", "shred3", "weight", "white2", "white" }, CUE_GONE = { "gone", "gone2", "ring" },
-    CUE_DOWN     = { "weight2", "hack", "thud", "tail" }, CUE_FADE = { "fade" }, CUE_BACK = { "back", "shing" },
+    CUE_DOWN     = { "weight", "rip", "crack", "spray", "heart2" },                      -- at 0 health: the last hit; he spits blood; he hits the ground; the sword falls out of his hand
+    CUE_SPIT     = { "spray", "rip" }, CUE_FALL = { "weight2", "weight", "hack", "thud", "rip", "tail" }, CUE_CLACK = { "steel3", "click2" },
+    CUE_BACK     = { "back", "shing" },
 
     -- PICTURES: each drawn piece is one hidden object in the save, found by its sorting order (a higher order is drawn on top).
     -- { piece, picture, order }
@@ -655,6 +662,8 @@ local CONFIG = {
         { "sword", "sword", 8815 }, { "foreF", "fore", 8820 }, { "uarmF", "uarm", 8890 }, { "handF", "hand", 8900 }, { "handC", "handC", 8905 },
     },
     SWORD_BEHIND    = 8245,             -- in the scabbard the sword is drawn behind it
+    CLOTH_LIES      = 5,                -- as he lies on the ground the middle of each piece of his clothes is at least so high above it (pixels of your pictures)
+    HEAD_FRONT      = 8907,             -- lying on the ground his head is drawn in front of his near arm
     FIST_FRONT      = 8722,             -- while his far hand holds the scabbard, its fingers lie round it in front of his belly
     -- { which cloth, on which limb (0 = his body, 1 = near arm, 2 = far arm), order of its first picture (+10 for each next one) }
     WORN = {
@@ -675,6 +684,7 @@ local CONFIG = {
         { "whirlB1", "whirlB1", 7955, 1 }, { "whirlB2", "whirlB2", 7956, 1 }, { "whirlF1", "whirlF1", 8920, 1 }, { "whirlF2", "whirlF2", 8921, 1 },      -- (the blue whirl: what runs past behind him, what runs past in front of him)
         { "blood", "blood", 8930, 1 }, { "gore1", "gore1", 8946, 1 }, { "gore2", "gore2", 8948, 1 }, { "gore3", "gore3", 8950, 1 }, { "gore4", "gore4", 8952, 1 }, { "ring", "ring", 8980, 2 },
         { "arc",   "arc",   9000, 3 }, { "line", "line", 9035, 3 }, { "spark", "spark", 9065, 1 }, { "shards", "shards", 9080, 1 }, { "bars", "bars", 9100, 1 },
+        { "gored", "gored", 9105, 1 },                                  -- (the blood all over him as he lies on the ground, and the pool under him)
         { "wcut", "wcut", 9120, 1 }, { "ball2", "ball2", 9125, 1 },
     },
 

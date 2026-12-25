@@ -32,7 +32,7 @@ body = len(pics)
 for k, t, o, n in re.findall(r'\{ "(\w+)",\s*"(\w+)",\s*(\d+), (\d+) \}', section("FX")): pics += [(int(o) + i * 10, t) for i in range(int(n))]
 assert len({o for o, t in pics}) == len(pics), "two holders share a drawing order"
 from lupa.lua52 import LuaRuntime as _L; _e = _L().eval('function(s) local f, e = load(s); return e or "" end')(code); assert _e == "", "the script does not compile: " + _e
-assert len(pics) * TPS <= 7690, ("more than the real game takes", len(pics), TPS)      # (125 x 61 = 7625 ran on the user's phone, 183 x 60 = 10980 was too much; 126 x 61 is one picture more: the white outline)
+assert len(pics) * TPS <= 7750, ("more than the real game takes", len(pics), TPS)      # (126 x 61 = 7686 ran on the user's phone, 183 x 60 = 10980 was too much; 127 x 61 is one picture more: the blood all over him, only seen at his end)
 for o, t in pics:
     w, h = Image.open(os.path.join(tex, t + ".png")).size; assert w <= 512 and h <= 512, (t, w, h)
 
