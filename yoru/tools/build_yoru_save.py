@@ -19,7 +19,8 @@ png = lambda n: open(os.path.join(tex, n), "rb").read()
 LIMIT, TPS = 1000000, int(one(r"\bTICKS\s*=\s*(\d+)"))
 NHB = len(re.findall(r'\{ k = "\w+", w = [\d.]+ \}', one(r"\n    HITBOX\s*= \{(.*?) \},\n"))); assert NHB == 2, NHB
 HB = tuple("hb%d" % (i + 1) for i in range(NHB))
-SYNTHS = tuple(re.findall(r'"(\w+)"', one(r"\bSYNTH_INPUTS\s*= \{([^}]*)\}"))); assert len(SYNTHS) == 8, SYNTHS
+SYNTHS = tuple(re.findall(r'"(\w+)"', one(r"\bSYNTH_INPUTS\s*= \{([^}]*)\}"))); assert 8 <= len(SYNTHS) <= 20, SYNTHS      # (20 of them make 38 pins on the chip: as many as the biggest save that is known to work has)
+SOUND_LIMIT = float(one(r"\bSOUND_LIMIT\s*= (\d+)"))
 def size_of(name): return tuple(float(v) for v in one(r"\b" + name + r"\s*= \{([^}]*)\}").split(",")[:2])
 TRIG_LIVING, TRIG_ALL = size_of("TRIG_LIVING"), size_of("TRIG_ALL")
 # his pictures: { drawing order, picture }, the same lists the script reads
@@ -65,7 +66,7 @@ s.connect(trig, "entity", chip, "living_trigger", name="living_trigger")
 trig_all = s.add_item(252, x=0.0, y=0.0)                   # a plain trigger: every thing near him (to cut, to run into)
 s.connect(trig_all, "entity array", chip, "inside", name="inside")
 s.connect(trig_all, "entity", chip, "all_trigger", name="all_trigger")
-synths = [s.add_item(262, x=0.8 + 0.6 * i, y=-1.0) for i in range(len(SYNTHS))]
+synths = [s.add_item(262, x=0.8 + 0.6 * (i % 10), y=-1.0 - 0.6 * (i // 10)) for i in range(len(SYNTHS))]
 for dev, inp in zip(synths, SYNTHS): s.connect(dev, "entity", chip, inp, name=inp)
 # the panel: a joystick and the buttons (names from the script), read by the chip through one wire
 names = dict(re.findall(r'(\w+) = "([A-Z ]+)"', one(r"BUTTON_NAMES\s*= \{([^}]*)\}")))
@@ -96,11 +97,11 @@ os.remove(tmp2); tmp2 += ".v2"
 
 zin = zipfile.ZipFile(tmp2); files = {k: zin.read(k) for k in zin.namelist()}; zin.close()
 data = json.loads(files["Data"])
-def gate_inputs(so, values):
+def gate_inputs(so, values, most={}):
     md = json.loads(so["mechanicData"]) if isinstance(so.get("mechanicData"), str) else so.get("mechanicData")
     m = md[0]; gates = json.loads(m["mechanicSerializedInputs"])
     for g in gates:
-        if g["Key"] in values: gd = json.loads(g["GateData"]); gd["Value"] = float(values[g["Key"]]); g["GateData"] = json.dumps(gd)
+        if g["Key"] in values: gd = json.loads(g["GateData"]); gd["Value"] = float(values[g["Key"]]); gd["Max"] = max(gd.get("Max", 0), most.get(g["Key"], 0)); g["GateData"] = json.dumps(gd)
     m["mechanicSerializedInputs"] = json.dumps(gates); fp = []
     for g in gates:
         v = values.get(g["Key"], json.loads(g["GateData"]).get("Value", 0.0))
@@ -155,7 +156,7 @@ for c in data["saveObjectContainers"]:
     if oid == 178:                            # the lamp: hidden (stored the way working saves store theirs, and like the Headless Horsemen's)
         so.update(HIDDEN); so.update({"layer": 0, "collisionState": "Disabled", "sortingLayer": "Default", "orderLayer": 0}); lamp_light(so, GLOW_RGB); nl += 1
     if oid == 262:                            # the synthesizers: stored silent
-        so.update(HIDDEN); gate_inputs(so, {"wave type": 0, "volume": 100, "pitch": 1})
+        so.update(HIDDEN); gate_inputs(so, {"wave type": 0, "volume": 100, "pitch": 1}, {"volume": SOUND_LIMIT})
         so_md = so["mechanicData"]; md = json.loads(so_md) if isinstance(so_md, str) else so_md
         md[0]["activationInput"] = 0.0; so["mechanicData"] = json.dumps(md) if isinstance(so_md, str) else md; ns += 1
 assert nt == 2 and sorted(modes) == ["All", "Living"] and ns == len(SYNTHS) and nb == 1 + NHB and nq == NHB and nm == nc == np_ == nl == 1, (nt, modes, ns, nb, nq, nm, nc, np_, nl)

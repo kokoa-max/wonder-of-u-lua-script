@@ -435,8 +435,8 @@ local function refreshClaims()
 end
 
 ---------------------------------------------------------------------
--- 4. SOUND: hidden synthesizers. Each one plays one sound at a time: its recipe (CUE in the settings) is worked out again and again, and the pitch and the
---    volume are only sent when they have changed enough to be heard. A hit is several of them at once
+-- 4. SOUND: a pool of hidden synthesizers. A recipe (CUE in the settings) takes one of them for each of its notes (or as many as it wants for hiss); each one works
+--    out its volume again and again, and only sends what has changed enough to be heard. A cut is nearly all of them at once
 ---------------------------------------------------------------------
 local function devId(name)
     if type(inputs) ~= "table" or type(inputs.entity) ~= "table" then return nil end
@@ -453,50 +453,65 @@ local playCues, updateSound
 do
     local INPUTS = CONFIG.SYNTH_INPUTS
     local N = seqLen(INPUTS)
-    local VOICES = {}
+    local VOICES = {}                                       -- (one for each synthesizer: its recipe, its note, how far it is; and what the game was told last)
     for v = 1, N do VOICES[v] = { k = 0, on = false } end
-    -- LOUDER THAN 100 %: the generators are quiet beside the game's own sounds, so for the hard sounds the chip asks for SOUND_BOOST times as much and reads
-    -- what the game has made of it: if it does not take it, everything stays at 100 % at most
+    -- LOUDER THAN 100 %: the synthesizers are quiet beside the game's own sounds. In the save their highest volume is stored as SOUND_LIMIT; once at the start the chip
+    -- asks a silent one for more than 100 and reads what the game has made of it: only if that is more than 100 the hard sounds are played louder than that
     local Bo = { k = 1, step = 0, t = 0 }
-    local function boostStep(id)
-        if Bo.step == 2 or not id then return end
+    local function boostStep(V)
+        if Bo.step == 2 or not (V and V.id) then return end
         if CONFIG.SOUND_BOOST <= 1 or not (mechanic and mechanic.setValue and mechanic.getValue) then Bo.step = 2; return end
-        if Bo.step == 0 then Bo.step, Bo.t = 1, S.real; mset(id, "volume", 100 * CONFIG.SOUND_BOOST); return end
+        if Bo.step == 0 then Bo.step, Bo.t = 1, S.real; mset(V.id, "volume", 100 * CONFIG.SOUND_BOOST); return end
         if S.real - Bo.t < 0.4 then return end
-        local ok, v = pcall(mechanic.getValue, id, "volume")
+        local ok, v = pcall(mechanic.getValue, V.id, "volume")
         BUD.n = BUD.n + 1
         if ok and fin(v) and v > 101 then Bo.k = min(CONFIG.SOUND_BOOST, v / 100) end
-        Bo.step = 2
-        mset(id, "volume", 0)
+        Bo.step, V.vol = 2, 0
+        mset(V.id, "volume", 0)
         log(string.format("[Yoru] sound: volume asked for %d, the game says %s", 100 * CONFIG.SOUND_BOOST, tostring(ok and v)))
     end
-    local function shape(k, a, hold, rel)                   -- (fades in, stays, fades out: 0..1)
+    local function shape(k, a, hold, rel)                   -- (fades in, stays, dies away like struck metal, quickly at first: 0..1)
         if k < a then return (a > 0) and k / a or 1 end
         if k < a + hold then return 1 end
-        return clamp(1 - (k - a - hold) / max(rel, 1e-4), 0, 1)
+        local f = clamp(1 - (k - a - hold) / max(rel, 1e-4), 0, 1)
+        return f * f
     end
-    -- the synthesizer for a new sound: the next free one, taking turns round all of them; if they are all busy, the one whose sound is nearest its end
-    local function voice()
-        local best, bk = 1, -1
-        for i = 1, N do
-            local v = ((S.cueRot or 0) + i - 1) % N + 1
+    -- the synthesizer for a new note: the next free one, taking turns round all of them, if possible one that already has this kind of wave; if they are all busy, the
+    -- one whose sound is nearest its end (the last one is left alone while it is asked about its volume)
+    local function voice(w)
+        local best, bk = 1, -9
+        local free
+        local n = (Bo.step < 2 and N > 1) and N - 1 or N
+        for i = 1, n do
+            local v = ((S.cueRot or 0) + i - 1) % n + 1
             local V = VOICES[v]
-            if not V.cue then S.cueRot = v; return V end
-            local k = V.k / V.cue[1]
-            if k > bk then best, bk = v, k end
+            local c = V.cue
+            if not c then
+                if V.wave == w then S.cueRot = v; return V end
+                free = free or v
+            elseif not free then
+                local k = V.k / (c[4] + c[5] + c[6])
+                if k > bk then best, bk = v, k end
+            end
         end
+        best = free or best
         S.cueRot = best
         return VOICES[best]
     end
     -- plays a list of sounds together. loud: so much of their volume
     playCues = function(list, loud)
-        if not (CONFIG.SOUND_ON and type(list) == "table") or S.real < (S.hushT or -9) then return end
-        for i = 1, min(seqLen(list), N) do
+        if not (CONFIG.SOUND_ON and type(list) == "table") or S.real < (S.hushT or -9) or N < 1 then return end
+        local mul = 1 - math.random() * CONFIG.CUE_JITTER   -- (the same for the whole list: synthesizers with the same note must stay in step, only then they are so much louder)
+        local left = N                                      -- (never more than there are: a sound must not take the synthesizers of the one it comes with)
+        for i = 1, min(seqLen(list), 12) do
             local c = CONFIG.CUE[list[i]]
             if c then
-                local V = voice()
-                V.cue, V.k, V.loud = c, -(c[13] or 0), loud or 1
-                V.mul = 1 + (math.random() * 2 - 1) * CONFIG.CUE_JITTER
+                local notes, w = type(c[2]) == "table" and c[2] or nil, CONFIG.WAVE[c[1]] or 0
+                for j = 1, min(left, notes and seqLen(notes) or floor(tonumber(c[2]) or 1)) do
+                    local V = voice(w)
+                    V.cue, V.k, V.loud, V.note = c, -(c[7] or 0), loud or 1, notes and notes[j] * mul or nil
+                    left = left - 1
+                end
             end
         end
     end
@@ -505,49 +520,76 @@ do
         for v = 1, N do VOICES[v].cue = nil end
         S.hushT = S.real + time - 0.02
     end
-    local function play(V, id, dt)
+    local function play(V, dt)
         local c = V.cue
-        local vol, pitch = 0, V.pitch or 0.5
+        local vol = 0
         if c then
             V.k = V.k + dt
             local k = V.k
-            if k >= c[1] then V.cue = nil
+            if k >= c[4] + c[5] + c[6] then V.cue = nil
             elseif k >= 0 then
-                pitch = clamp(clamp(c[3] + c[4] * k + c[7] * sin(k * c[8]), c[5], c[6]) * V.mul, 0.05, 3)
-                vol = min(c[9] * V.loud, 100) * CONFIG.SOUND_VOLUME * shape(k, c[10], c[11], c[12])
-                vol = (c[9] >= 90) and min(vol * Bo.k, 100 * Bo.k) or min(vol, 100)
+                vol = c[3] * V.loud * shape(k, c[4], c[5], c[6])
+                if (c[8] or 0) > 0 then vol = vol * (1 - c[8] * (0.5 + 0.5 * sin(k * (c[9] or 60)))) end
+                vol = min(vol, 100) * CONFIG.SOUND_VOLUME * ((c[3] >= 50) and Bo.k or sqrt(Bo.k))
             end
         end
+        local id = V.id
         if not id then return end
         if vol > 1 then
-            local w = CONFIG.WAVE[c[2]] or 0
+            local w = CONFIG.WAVE[c[1]] or 0
             if V.wave ~= w then V.wave = w; mset(id, "wave type", w) end
-            if not V.pitch or abs(pitch - V.pitch) > 0.02 then V.pitch = pitch; mset(id, "pitch", pitch) end
-            if not V.vol or abs(vol - V.vol) > 4 then V.vol = vol; mset(id, "volume", vol) end
+            if V.note then
+                local pitch = V.note
+                -- (torn metal: a new note each time, but the same one for all that play it together)
+                if (c[10] or 0) > 0 then
+                    local r = abs(sin(S.pic * 12.9898 + V.note * 78.233)) * 4375.85
+                    pitch = pitch * (1 - c[10] * (r - floor(r)))
+                end
+                pitch = clamp(pitch, 0.05, 3)
+                if not V.pitch or abs(pitch - V.pitch) > 0.02 then V.pitch = pitch; mset(id, "pitch", pitch) end
+            end
+            if not V.vol or abs(vol - V.vol) > 6 * Bo.k then V.vol = vol; mset(id, "volume", vol) end
             if not V.on then V.on = true; mact(id, true) end
         elseif V.on then V.on = false; mact(id, false) end
     end
-    function K.soundOff() for v = 1, N do VOICES[v].cue, VOICES[v].on = nil, false; mact(devId(INPUTS[v]), false) end end
+    function K.soundOff()
+        for v = 1, N do VOICES[v].cue, VOICES[v].on = nil, false; mact(devId(INPUTS[v]), false) end
+    end
     updateSound = function()
-        -- the synthesizers ride with the camera, so they are always heard (they are only moved when the camera has gone more than a metre)
-        local Wc = S.walker
-        local cx, cy = Wc and Wc.camX, Wc and Wc.camY
-        if not (fin(cx) and fin(cy)) then cx, cy = S.A.x, S.A.y end
-        if fin(cx) and fin(cy) and S.real >= (S.sndMoveT or 0) and (S.sndX == nil or abs(cx - S.sndX) + abs(cy - S.sndY) > 1 or not S.sndCount) then
-            S.sndMoveT = S.real + 0.5
-            S.sndX, S.sndY = cx, cy
+        local calls = BUD.n
+        -- (which object hangs on which pin: looked up once a second)
+        if S.real >= (S.sndIdT or 0) then
+            S.sndIdT = S.real + 1
             local n = 0
             for v = 1, N do
-                local id = devId(INPUTS[v])
-                if id then n = n + 1; call(ent(id), "setPosition", cx, cy - 0.3 * v) end
+                local V, id = VOICES[v], devId(INPUTS[v])
+                if id then n = n + 1 end
+                if V.id ~= id then V.id, V.wave, V.pitch, V.vol, V.on = id, nil, nil, nil, false; S.sndX = nil end
             end
             if S.sndCount ~= n then S.sndCount = n; log("[Yoru] sound: " .. n .. "/" .. N .. " synthesizers wired") end
         end
-        if Bo.step < 2 then boostStep(devId(INPUTS[N])) end
+        -- the synthesizers ride with the camera, so they are always heard: they are only moved when the camera has gone more than a metre, four of them each time
+        local Wc = S.walker
+        local cx, cy = Wc and Wc.camX, Wc and Wc.camY
+        if not (fin(cx) and fin(cy)) then cx, cy = S.A.x, S.A.y end
+        if not S.sndRow and fin(cx) and fin(cy) and S.real >= (S.sndMoveT or 0) and (S.sndX == nil or abs(cx - S.sndX) + abs(cy - S.sndY) > 1) then
+            S.sndMoveT, S.sndRow = S.real + 0.5, 1
+            S.sndX, S.sndY = cx, cy
+        end
+        if S.sndRow then
+            for v = S.sndRow, min(N, S.sndRow + 3) do
+                local id = VOICES[v].id
+                if id then call(ent(id), "setPosition", (S.sndX or cx) + 0.3 * ((v - 1) % 2), (S.sndY or cy) - 0.3 * floor((v + 1) / 2)) end
+            end
+            S.sndRow = S.sndRow + 4
+            if S.sndRow > N then S.sndRow = nil end
+        end
+        if Bo.step < 2 then boostStep(VOICES[N]) end
         local dt = S.dt or 0.033
         for v = 1, N do
             local V = VOICES[v]
-            if V.cue or V.on then play(V, devId(INPUTS[v]), dt) end
+            if V.cue or V.on then play(V, dt) end
         end
+        BUD.n = calls + min(BUD.n - calls, 10)              -- (a loud cut must not take anything away from the drawing: see CALL_BUDGET)
     end
 end

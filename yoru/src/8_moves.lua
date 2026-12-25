@@ -1689,7 +1689,7 @@ do
             K.cutLiving(R, x, y, side, CONFIG.STORM_DAMAGE, th, nil, false, true)
             playCues(CONFIG.CUE_BITE)
         end
-        playCues((A.i % 2 == 0) and CONFIG.CUE_CUT1 or CONFIG.CUE_CUT2, 0.95)
+        playCues((A.i % 3 == 0) and CONFIG.CUE_QUICK3 or (A.i % 3 == 1) and CONFIG.CUE_QUICK1 or CONFIG.CUE_QUICK2)
         if A.i % 3 == 1 then K.kick(ux * 0.10, uy * 0.10) end
         K.shake(0.025 + 0.055 * A.i / CONFIG.STORM_CUTS, 0.10)
     end

@@ -40,7 +40,7 @@ for oid in sorted({o['objectId'] for o in A}):
     print('object', oid, 'x', len(a), '| stored differently from the working save:', diff if diff else 'nothing')
 W = [(c['mechCon']['inputID'], c['mechCon'].get('outputID')) for o in A for c in (o.get('constraints') or []) if isinstance(c, dict) and 'mechCon' in c]
 to = [q for q in W if q[0] not in ('entity', 'Element shown')]; sw = sorted(q[1] for q in W if q[0] == 'Element shown'); print('wires that switch the buttons:', sw); bad += sw != ['form1'] * 2 + ['form2'] * 3
-want = ["synth", "synth2", "synth3", "synth4", "synth5", "synth6", "synth7", "synth8", "walker", "spare", "pad", "self_chip", "hb1", "hb2", "dmg1", "dmg2", "hits1", "hits2", "cnt1", "cnt2", "living", "living_trigger", "inside", "all_trigger"]
+want = re.findall(r'"(\w+)"', re.search(r"\bSYNTH_INPUTS\s*= \{([^}]*)\}", CODE).group(1)) + ["walker", "spare", "pad", "self_chip", "hb1", "hb2", "dmg1", "dmg2", "hits1", "hits2", "cnt1", "cnt2", "living", "living_trigger", "inside", "all_trigger"] + (["lamp"] if "LAMP_INPUT" in open(sys.argv[2], encoding="utf-8").read() else [])          # (the lamp of his aura: from version 11 on)
 print('wires to the chip complete:', sorted(set(q[0] for q in to)) == sorted(want), '| sensor wires', sum(q[0] == 'entity' for q in W)); bad += sorted(set(q[0] for q in to)) != sorted(want)
 used = set(re.findall(r'(?:inEnt|readEnt|entIn|inputs\.\w+)\(?\[?"(\w+)"', CODE)); print('inputs named in the script but not wired:', sorted(u for u in used if u not in want))
 exec(open('hh/savepics.py').read().replace('def load(', 'def pics(')); G = pics(P)

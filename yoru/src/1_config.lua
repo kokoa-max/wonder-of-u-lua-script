@@ -505,112 +505,127 @@ local CONFIG = {
     SHAKE           = 0.75,             -- how much the camera trembles when he hits (0 = not at all)
     KICK            = 0.70,             -- how far a big hit pushes the camera along the cut (0 = not at all)
 
-    -- SOUND: hidden synthesizers (and, for every hit, the game's own sound of the real blade above). A recipe:
-    -- { seconds, wave, start pitch, pitch change per second, lowest, highest, wobble, wobble speed, volume, fade-in, hold, fade-out, comes so much later }
-    -- (pitch 1 = 880 Hz, 3 at most; a phone's speaker cannot play less than about 0.35)
+    -- SOUND: hidden synthesizers (and, for every hit, the game's own sound of the real blade above). ONE OF THEM ALONE IS VERY QUIET IN THE GAME, so there are 20, and a
+    -- cut uses nearly all of them at once: a hard burst of hiss (torn air) and STEEL, high notes that do not fit together, like a blade that is struck or torn.
+    -- NOTHING SLIDES UP OR DOWN IN PITCH: that is what sounds like rubber. A recipe:
+    -- { kind, its notes (or, for hiss, how many synthesizers), volume, fade-in, hold, fade-out (seconds), comes so much later, trembles so much (0..1), so fast, shreds }
+    -- (the same note twice or three times = several synthesizers play it together, that is much louder. Note 1 = 880 Hz, 2.99 is the highest; a phone's speaker cannot play less than about 0.4. A volume below 50 = a small sound that is never made much louder.
+    --  shreds: its notes jump about sixty times a second, by up to this share: metal that is torn, not metal that sings)
     SOUND_ON        = true,
-    SOUND_VOLUME    = 1.0,
-    SOUND_BOOST     = 4,                -- for the hard sounds the chip asks for so many times the full volume (if the game does not take it, it stays at the full volume)
-    SYNTH_INPUTS    = { "synth", "synth2", "synth3", "synth4", "synth5", "synth6", "synth7", "synth8" },
+    SOUND_VOLUME    = 1.0,              -- everything louder or quieter (0.5 = half)
+    SOUND_LIMIT     = 400,              -- the synthesizers' highest volume as it is stored in the save (the game's own is 100). If the game takes it, the hard sounds are
+    SOUND_BOOST     = 4,                -- played so many times louder; the chip asks the game once at the start. If the game does not take it, everything stays at 100 %
+    SYNTH_INPUTS    = { "synth", "synth2", "synth3", "synth4", "synth5", "synth6", "synth7", "synth8", "synth9", "synth10",
+                        "synth11", "synth12", "synth13", "synth14", "synth15", "synth16", "synth17", "synth18", "synth19", "synth20" },
     WAVE = { sine = 0, square = 1, triangle = 2, noise = 3 },
     CUE = {
-        -- his steps: the sole on the ground, and its hard edge
-        step     = { 0.045, "noise",    0.60, -4.0,  0.25, 0.65, 0,    0,   46, 0.001, 0.010, 0.034 },
-        tok      = { 0.034, "square",   0.60, -6.0,  0.40, 0.65, 0,    0,   30, 0.001, 0.008, 0.025 },
-        step2    = { 0.055, "noise",    0.90, -7.0,  0.30, 0.95, 0,    0,   84, 0.001, 0.014, 0.040 },
-        tok2     = { 0.040, "square",   0.55, -4.0,  0.38, 0.60, 0,    0,   50, 0.001, 0.010, 0.029 },
-        -- the air his blade tears: it swells up and falls again
-        swish    = { 0.15, "noise",     0.70, 0,     0.60, 3.00, 2.30, 21, 100, 0.008, 0.07, 0.07 },
-        swish2   = { 0.20, "noise",     0.50, 0,     0.45, 3.00, 2.50, 16, 100, 0.010, 0.11, 0.08 },
-        gust     = { 0.17, "triangle",  0.42, 0,     0.38, 1.30, 0.85, 18, 100, 0.010, 0.08, 0.08 },
-        edge     = { 0.13, "square",    3.00, -4.0,  2.40, 3.00, 0.14, 95,  60, 0.001, 0.03, 0.10 },
-        -- the sword comes out of the scabbard; metal that rings on
-        shing    = { 0.24, "square",    1.60, 6.0,   1.50, 3.00, 0.07, 120, 88, 0.002, 0.11, 0.128 },
-        shing2   = { 0.20, "noise",     1.40, 8.0,   1.30, 3.00, 0,    0,  100, 0.002, 0.09, 0.108 },
-        ring     = { 0.75, "triangle",  2.97, 0,     2.90, 3.00, 0.03, 48, 100, 0.001, 0.12, 0.63 },
-        ring2    = { 0.60, "square",    2.24, 0,     2.15, 2.32, 0.02, 60,  46, 0.001, 0.07, 0.53 },
-        -- it bites: the edge, the blow, the flesh
-        cut      = { 0.12, "noise",     3.00, -24,   0.70, 3.00, 0,    0,  100, 0.001, 0.035, 0.084 },
-        punch    = { 0.17, "square",    2.70, -40,   0.36, 2.70, 0,    0,  100, 0.001, 0.055, 0.114 },
-        flesh    = { 0.22, "noise",     0.90, -3.0,  0.25, 0.95, 0.20, 46, 100, 0.002, 0.070, 0.148 },
-        -- the heavy ones: everything drops from the very top to the bottom at once and shakes on
-        slam     = { 0.38, "square",    3.00, -46,   0.35, 3.00, 0,    0,  100, 0.001, 0.110, 0.269 },
-        slam2    = { 0.46, "triangle",  1.70, -20,   0.37, 1.70, 0.03, 34, 100, 0.001, 0.150, 0.309 },
-        crack    = { 0.08, "noise",     3.00, -9,    2.00, 3.00, 0,    0,  100, 0.001, 0.025, 0.054 },
-        rumble   = { 0.70, "noise",     0.45, -0.4,  0.15, 0.50, 0.07, 36, 100, 0.002, 0.180, 0.518 },
-        huge     = { 0.95, "square",    3.00, -10,   0.35, 3.00, 0.02, 41, 100, 0.002, 0.330, 0.618 },
-        huge2    = { 1.05, "triangle",  0.90, -1.7,  0.37, 0.90, 0.03, 23, 100, 0.004, 0.380, 0.666 },
-        tear     = { 0.36, "noise",     3.00, -8,    0.50, 3.00, 0.12, 62, 100, 0.001, 0.130, 0.229 },
-        tail     = { 1.00, "noise",     0.55, -0.4,  0.15, 0.60, 0.06, 19,  92, 0.010, 0.220, 0.770, 0.10 },
-        -- he is gone, he is there
-        blink    = { 0.10, "noise",     0.50, 26,    0.45, 3.00, 0,    0,  100, 0.002, 0.04, 0.058 },
-        blink2   = { 0.11, "square",    0.50, 20,    0.45, 2.60, 0,    0,   90, 0.002, 0.04, 0.068 },
-        -- before a big cut: the air is drawn in, a tone that trembles
-        coil     = { 0.13, "noise",     0.35, 9,     0.30, 1.60, 0,    0,  100, 0.060, 0.05, 0.02 },
-        air      = { 0.62, "noise",     0.30, 1.0,   0.25, 1.10, 0.06, 13,  92, 0.300, 0.24, 0.08 },
-        hum      = { 0.62, "square",    0.36, 0.12,  0.34, 0.60, 0.02, 60,  44, 0.250, 0.30, 0.07 },
-        heart    = { 0.10, "triangle",  0.55, -2.2,  0.35, 0.55, 0,    0,  100, 0.003, 0.03, 0.067, 0.06 },
-        heart2   = { 0.12, "triangle",  0.50, -2.0,  0.35, 0.50, 0,    0,  100, 0.003, 0.04, 0.077, 0.24 },
-        gather   = { 0.36, "noise",     0.28, 6.4,   0.25, 2.60, 0.08, 50, 100, 0.220, 0.11, 0.03 },
-        gather2  = { 0.36, "square",    0.36, 3.4,   0.35, 1.60, 0.06, 75,  92, 0.240, 0.09, 0.03 },
+        -- his steps: a dry tap of the sole
+        step     = { "noise",    2,                    49, 0.001, 0.012, 0.040 },
+        step2    = { "noise",    4,                    49, 0.001, 0.018, 0.050 },
+        -- TORN AIR: the crack of the tip; the swing that swells up and falls; a long tear; what is left in the air
+        whip     = { "noise",    5,                   100, 0.001, 0.032, 0.080 },
+        swish    = { "noise",    3,                   100, 0.030, 0.030, 0.150 },
+        swish2   = { "noise",    3,                   100, 0.035, 0.070, 0.220 },
+        tear     = { "noise",    4,                   100, 0.001, 0.130, 0.240, 0, 0.75, 110 },
+        hack     = { "noise",    4,                   100, 0.001, 0.090, 0.320 },
+        tail     = { "noise",    2,                    80, 0.010, 0.300, 1.100, 0.10, 0.25, 19 },
+        -- TORN STEEL: the bite of a cut. The same note from three synthesizers, together they are up to three times as loud
+        shred    = { "square",   { 2.99, 2.99, 2.99 }, 100, 0.001, 0.045, 0.080, 0, 0, 0, 0.25 },
+        shred2   = { "square",   { 2.72, 2.72, 2.72 }, 100, 0.001, 0.050, 0.090, 0, 0, 0, 0.32 },
+        shred3   = { "square",   { 2.99, 2.99, 2.99 }, 100, 0.001, 0.140, 0.280, 0, 0.35, 95, 0.36 },
+        shred4   = { "square",   { 2.30, 2.30 },       100, 0.001, 0.110, 0.240, 0, 0.35, 120, 0.34 },
+        -- STRUCK STEEL (every note twice): short and hard, long for the biggest cuts, and a thin one that rings on
+        steel1   = { "square",   { 2.99, 2.99, 2.57, 2.57, 2.25, 2.25 }, 100, 0.001, 0.034, 0.110 },
+        steel2   = { "square",   { 2.83, 2.83, 2.45, 2.45, 2.08, 2.08 }, 100, 0.001, 0.034, 0.100 },
+        steel3   = { "square",   { 2.69, 2.69, 2.16, 2.16 }, 100, 0.001, 0.028, 0.090 },
+        long1    = { "square",   { 2.99, 2.99, 2.57, 2.57, 2.16, 2.16 }, 100, 0.001, 0.080, 0.520, 0, 0, 0, 0.05 },
+        ring     = { "square",   { 2.99, 2.45 },       60, 0.001, 0.070, 0.750, 0, 0, 0, 0.04 },
+        ring2    = { "square",   { 2.69, 2.00, 1.59 }, 55, 0.001, 0.040, 0.480 },
+        -- ...and very short, for cuts that follow each other faster than one can count
+        snip1    = { "square",   { 2.99, 2.45 },       100, 0.001, 0.016, 0.046 },
+        snip2    = { "square",   { 2.69, 2.25 },       100, 0.001, 0.016, 0.046 },
+        snip3    = { "square",   { 2.83, 2.08 },       100, 0.001, 0.016, 0.046 },
+        flit     = { "noise",    5,                   100, 0.001, 0.016, 0.050 },
+        -- THE WEIGHT of a heavy blow, and the flesh
+        weight   = { "square",   { 1.06, 1.06, 1.06 }, 100, 0.001, 0.040, 0.110, 0, 0, 0, 0.22 },
+        weight2  = { "square",   { 0.68, 0.68, 0.68 }, 100, 0.001, 0.060, 0.200, 0, 0, 0, 0.16 },
+        rip      = { "noise",    4,                   100, 0.001, 0.060, 0.120, 0, 0.80, 150 },
+        crack    = { "noise",    2,                   100, 0.001, 0.020, 0.050 },
+        -- the sword comes out of the scabbard: it scrapes, two steps of steel, it rings
+        scrape   = { "noise",    5,                   100, 0.012, 0.070, 0.100, 0, 0.55, 150 },
+        shing    = { "square",   { 2.45, 2.45, 2.00, 2.00 }, 90, 0.030, 0.020, 0.090 },
+        shing2   = { "square",   { 2.99, 2.99, 2.57, 2.57, 2.25, 2.25 }, 95, 0.020, 0.050, 0.380, 0.045 },
+        -- he is gone (the air closes), he is there
+        gulp     = { "noise",    6,                   100, 0.055, 0.010, 0.012 },
+        snap     = { "noise",    6,                   100, 0.001, 0.016, 0.050, 0.060 },
+        snap2    = { "square",   { 2.83, 2.16, 1.50 }, 80, 0.001, 0.010, 0.040, 0.060 },
+        -- before a big cut: the air is drawn in, a thin glassy tone, his heart (a dry knock)
+        coil     = { "noise",    8,                   100, 0.090, 0.020, 0.015 },
+        air      = { "noise",    4,                    80, 0.300, 0.240, 0.080, 0, 0.30, 13 },
+        hum      = { "triangle", { 2.99, 2.83, 2.69 }, 26, 0.250, 0.300, 0.070 },
+        gather   = { "noise",    8,                   100, 0.260, 0.070, 0.030 },
+        gather2  = { "noise",    5,                   100, 0.300, 0.030, 0.030, 0, 0.80, 75 },
+        heart    = { "square",   { 0.56, 0.52, 0.48 }, 80, 0.001, 0.024, 0.050, 0.06 },
+        heart2   = { "square",   { 0.52, 0.48, 0.45 }, 80, 0.001, 0.030, 0.060, 0.24 },
+        beat     = { "square",   { 0.56, 0.52, 0.48 }, 100, 0.001, 0.036, 0.070 },
+        beat2    = { "square",   { 0.52, 0.48, 0.45 }, 90, 0.001, 0.036, 0.080, 0.17 },
         -- the sword goes back: it slides, it clicks
-        slide    = { 0.66, "noise",     1.20, 1.5,   1.00, 2.40, 0.14, 48,  60, 0.050, 0.50, 0.11 },
-        click    = { 0.045, "square",   2.40, -26,   1.00, 2.50, 0,    0,  100, 0.001, 0.014, 0.030 },
-        click2   = { 0.08, "noise",     2.80, -16,   0.90, 3.00, 0,    0,  100, 0.001, 0.02, 0.059 },
+        slide    = { "noise",    4,                    55, 0.050, 0.500, 0.110, 0, 0.50, 48 },
+        click    = { "square",   { 2.69, 2.69, 1.93, 1.93 }, 90, 0.001, 0.010, 0.040 },
+        click2   = { "noise",    5,                   100, 0.001, 0.012, 0.050 },
         -- the rest
-        flick    = { 0.15, "noise",     1.00, 0,     0.80, 3.00, 1.80, 21,  84, 0.010, 0.06, 0.08, 0.05 },
-        spray    = { 0.12, "noise",     0.70, 3.0,   0.50, 1.20, 0.30, 90,  80, 0.004, 0.04, 0.076, 0.12 },
-        thud     = { 0.16, "square",    0.90, -9,    0.35, 0.95, 0,    0,  100, 0.001, 0.05, 0.109 },
-        hurt     = { 0.22, "square",    0.95, -3.4,  0.38, 1.00, 0.06, 55,  92, 0.004, 0.07, 0.146 },
-        fade     = { 0.90, "triangle",  1.90, -1.5,  0.45, 2.00, 0.08, 17,  90, 0.050, 0.30, 0.55 },
-        back     = { 0.60, "triangle",  0.60, 2.6,   0.55, 2.20, 0.08, 19,  90, 0.050, 0.25, 0.30 },
-        glitch   = { 0.075, "square",   1.30, -3.0,  0.40, 2.40, 0.90, 83,  60, 0.001, 0.05, 0.024 },
-        -- the second phase: his heart; the cloth tears; the fire bursts out of the ground; a cut that flies over the ground
-        beat     = { 0.16, "triangle",  0.60, -1.9,  0.35, 0.60, 0,    0,  100, 0.003, 0.05, 0.107 },
-        beat2    = { 0.18, "square",    0.46, -1.0,  0.35, 0.46, 0,    0,   84, 0.003, 0.05, 0.127, 0.17 },
-        rip      = { 0.30, "noise",     1.90, 1.6,   0.90, 3.00, 1.00, 66, 100, 0.002, 0.17, 0.128 },
-        rip2     = { 0.22, "square",    1.30, 5.0,   1.10, 3.00, 0.80, 92,  70, 0.002, 0.10, 0.118 },
-        roar     = { 1.50, "noise",     0.32, 0.9,   0.28, 1.30, 0.16, 11, 100, 0.030, 0.52, 0.95 },
-        roar2    = { 1.30, "triangle",  0.40, 0.25,  0.36, 0.80, 0.09, 17, 100, 0.020, 0.46, 0.82 },
-        wave     = { 0.26, "noise",     2.80, -8.0,  0.60, 3.00, 0.22, 40, 100, 0.003, 0.09, 0.167 },
-        wave2    = { 0.22, "square",    2.40, -9.0,  0.50, 2.60, 0.05, 70,  72, 0.002, 0.06, 0.158 },
+        flick    = { "noise",    5,                    90, 0.015, 0.030, 0.080, 0.05 },
+        spray    = { "noise",    4,                    80, 0.004, 0.040, 0.076, 0.12, 0.70, 90 },
+        thud     = { "square",   { 0.56, 0.56, 0.48 }, 90, 0.001, 0.030, 0.070 },
+        glitch   = { "square",   { 2.57, 1.93, 1.36 }, 49, 0.001, 0.045, 0.024, 0, 0.90, 190, 0.40 },
+        fade     = { "triangle", { 2.57, 2.08, 1.64 }, 80, 0.050, 0.300, 0.550, 0, 0.60, 17 },
+        back     = { "triangle", { 2.45, 1.87, 1.50 }, 90, 0.420, 0.060, 0.120, 0, 0.40, 60 },
+        -- the second phase: the cloth tears; the fire bursts out of the ground; a cut that flies over the ground
+        cloth    = { "noise",    8,                   100, 0.002, 0.170, 0.130, 0, 0.80, 100 },
+        cloth2   = { "noise",    5,                    90, 0.002, 0.100, 0.120, 0.05, 0.90, 62 },
+        roar     = { "noise",    4,                   100, 0.030, 0.520, 0.950, 0, 0.30, 11 },
+        roar2    = { "noise",    3,                    95, 0.020, 0.460, 0.820, 0, 0.55, 23 },
+        wave     = { "noise",    6,                   100, 0.020, 0.090, 0.230 },
         -- the white cut; something is gone
-        white    = { 1.10, "sine",      3.00, -0.25, 2.40, 3.00, 0.02, 30, 100, 0.001, 0.40, 0.699 },
-        white2   = { 0.60, "noise",     3.00, -4.5,  0.60, 3.00, 0,    0,  100, 0.001, 0.20, 0.399 },
-        gone     = { 1.10, "triangle",  1.20, 1.5,   1.10, 3.00, 0.10, 23, 100, 0.020, 0.30, 0.78 },
-        gone2    = { 0.90, "noise",     1.60, 1.4,   1.40, 3.00, 0.30, 31,  90, 0.050, 0.25, 0.60 },
+        white    = { "triangle", { 2.99, 2.45, 2.00 }, 90, 0.001, 0.400, 0.700 },
+        white2   = { "noise",    3,                   100, 0.001, 0.200, 0.400 },
+        gone     = { "triangle", { 2.69, 2.16, 1.75 }, 90, 0.030, 0.280, 0.780, 0, 0.50, 31 },
+        gone2    = { "noise",    5,                    90, 0.050, 0.250, 0.600, 0, 0.40, 31 },
     },
-    CUE_JITTER   = 0.06,                -- every time a little higher or lower
-    CUE_STEP     = { "step", "tok" }, CUE_RUN = { "step2", "tok2" },
-    CUE_DRAWN    = { "shing", "shing2", "ring" },                                       -- out of the scabbard
-    CUE_CUT1     = { "swish", "swish", "gust" }, CUE_CUT2 = { "swish2", "swish", "gust" }, CUE_CUT3 = { "swish2", "swish2", "gust", "edge" },
-    CUE_BITE     = { "cut", "cut", "punch", "flesh" },
-    CUE_SLAM     = { "slam", "slam", "slam2", "crack", "rumble" },                      -- a heavy hit, on top of it
+    CUE_JITTER   = 0.05,                -- every time a little lower, by up to this much
+    CUE_STEP     = { "step" }, CUE_RUN = { "step2" },
+    CUE_DRAWN    = { "scrape", "shing", "shing2", "ring" },                             -- out of the scabbard
+    CUE_CUT1     = { "shred", "steel1", "shred2", "whip", "swish" },                    -- his cuts: the first, the second, the last and hardest
+    CUE_CUT2     = { "shred2", "steel2", "shred", "whip", "swish2" },
+    CUE_CUT3     = { "shred", "shred2", "steel1", "hack", "ring", "crack" },
+    CUE_QUICK1   = { "shred", "snip1", "flit" }, CUE_QUICK2 = { "shred2", "snip2", "flit" }, CUE_QUICK3 = { "shred", "snip3", "flit" },     -- (cuts that rain down: AIR CUTS, STORM, the last attack)
+    CUE_BITE     = { "shred", "weight", "rip" },                                        -- it bites into something
+    CUE_SLAM     = { "long1", "weight", "weight2", "hack" },                  -- a heavy hit, on top of it
     CUE_ECHO     = { "swish" },
-    CUE_BLINK    = { "blink", "blink2" },
-    CUE_COIL     = { "coil", "coil" },
-    CUE_DASH     = { "tear", "swish2", "blink2", "edge" },
+    CUE_BLINK    = { "gulp", "snap", "snap2" },
+    CUE_COIL     = { "coil" },
+    CUE_DASH     = { "shred3", "steel1", "shred4", "tear", "swish2" },
     CUE_STANCE   = { "air", "heart", "heart2" }, CUE_STILL = { "hum" }, CUE_THUMB = { "click", "ring2" },
-    CUE_DRAWCUT  = { "shing", "shing2", "tear" }, CUE_HUGE = { "huge", "huge", "huge2", "tear", "ring" },
+    CUE_DRAWCUT  = { "scrape", "shing2", "shred", "tear", "crack" }, CUE_HUGE = { "long1", "shred3", "shred4", "weight", "hack", "tail" },
     CUE_SLIDE    = { "slide" },
-    CUE_CLICK    = { "click", "click", "click2", "ring2" },
-    CUE_CUTS     = { "cut", "cut", "slam", "slam2", "flesh", "rumble" },                -- everybody at once
-    CUE_STORM    = { "gather", "gather", "gather2", "heart" },
-    CUE_LAST     = { "huge", "huge", "huge2", "tear", "tear", "shing", "ring", "tail" },
+    CUE_CLICK    = { "click", "click2", "steel3", "ring2" },
+    CUE_CUTS     = { "steel1", "shred3", "shred4", "weight", "rip" },           -- everybody at once
+    CUE_STORM    = { "gather", "gather2", "heart" },
+    CUE_LAST     = { "long1", "shred3", "shred4", "weight", "hack", "tail" },
     CUE_FLICK    = { "flick", "spray" },
     CUE_SHEATHE  = { "click", "click2", "ring2" },
     CUE_GLITCH   = { "glitch" },
-    CUE_JUMP     = { "swish" }, CUE_LAND = { "thud", "step2" },
-    CUE_HURT     = { "hurt", "punch", "flesh" }, CUE_DRAIN = { "flesh", "beat", "beat2" },
-    CUE_WAKE     = { "slam", "slam2", "hurt", "thud", "rumble" }, CUE_BEAT = { "beat", "beat2" }, CUE_RIP = { "rip", "rip", "rip2", "swish2" },
-    CUE_FIRE     = { "huge", "huge2", "roar", "roar", "roar2", "slam", "tear" },
-    CUE_SIT      = { "air", "hum", "heart", "heart2" }, CUE_SITLAST = { "huge", "huge", "huge2", "tear", "roar", "shing", "ring", "tail" },
-    CUE_FLY      = { "wave", "wave2", "tear", "edge" },                                 -- a cut flies off
-    CUE_RISE     = { "gather", "gather2", "hum", "heart" }, CUE_PASS = { "tear", "swish2", "blink", "edge" }, CUE_RAMPAGE = { "huge", "huge", "huge2", "tear", "tear", "shing", "ring", "tail" },
-    CUE_WHITENEAR = { "shing2", "air", "hum" }, CUE_WHITEFACE = { "beat", "beat2", "hum" }, CUE_WHITEEYE = { "ring", "shing2", "ring2" }, CUE_WHITEBACK = { "back", "tail" },
-    CUE_LASTCUT  = { "tear", "swish2", "white2", "edge" }, CUE_LASTEND = { "slam", "huge", "huge", "huge2", "white", "white2", "roar", "tail" },
-    CUE_WHITE    = { "slam", "slam2", "white", "white", "white2", "shing", "tear" }, CUE_GONE = { "gone", "gone2", "ring" },
-    CUE_DOWN     = { "hurt", "slam2", "thud" }, CUE_FADE = { "fade" }, CUE_BACK = { "back", "shing" },
+    CUE_JUMP     = { "swish", "swish" }, CUE_LAND = { "thud", "step2" },
+    CUE_HURT     = { "weight", "rip", "crack" }, CUE_DRAIN = { "rip", "beat", "beat2" },
+    CUE_WAKE     = { "weight", "weight2", "hack", "thud", "tail" }, CUE_BEAT = { "beat", "beat2" }, CUE_RIP = { "cloth", "cloth2", "swish2" },
+    CUE_FIRE     = { "long1", "weight2", "hack", "roar", "roar2" },
+    CUE_SIT      = { "air", "hum", "heart", "heart2" }, CUE_SITLAST = { "long1", "shred3", "shred4", "weight", "hack", "tail" },
+    CUE_FLY      = { "shred", "steel2", "shred2", "wave", "crack" },                     -- a cut flies off
+    CUE_RISE     = { "gather", "gather2", "hum", "heart" }, CUE_PASS = { "shred", "steel2", "shred4", "tear", "swish2" }, CUE_RAMPAGE = { "long1", "shred3", "shred4", "weight", "hack", "tail" },
+    CUE_WHITENEAR = { "scrape", "air", "hum" }, CUE_WHITEFACE = { "beat", "beat2", "hum" }, CUE_WHITEEYE = { "shing", "shing2", "ring" }, CUE_WHITEBACK = { "back", "tail" },
+    CUE_LASTCUT  = { "shred3", "steel1", "shred4", "tear", "swish2" }, CUE_LASTEND = { "long1", "shred3", "weight2", "hack", "white" },
+    CUE_WHITE    = { "long1", "shred3", "weight", "white2", "white" }, CUE_GONE = { "gone", "gone2", "ring" },
+    CUE_DOWN     = { "weight2", "hack", "thud", "tail" }, CUE_FADE = { "fade" }, CUE_BACK = { "back", "shing" },
 
     -- PICTURES: each drawn piece is one hidden object in the save, found by its sorting order (a higher order is drawn on top).
     -- { piece, picture, order }

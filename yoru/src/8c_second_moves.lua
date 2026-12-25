@@ -376,8 +376,7 @@ do
         -- (more cuts than ears can tell apart: a sound every 0.05 seconds)
         if S.t > (A.sndT or 0) then
             A.sndT, A.snd = S.t + 0.05, (A.snd or 0) + 1
-            playCues((A.snd % 2 == 0) and C.CUE_CUT1 or C.CUE_CUT2, 0.85)
-            if A.snd % 3 == 0 then playCues(C.CUE_ECHO, 0.8) end
+            playCues((A.snd % 5 == 0) and C.CUE_CUT2 or (A.snd % 3 == 0) and C.CUE_QUICK3 or (A.snd % 3 == 1) and C.CUE_QUICK1 or C.CUE_QUICK2)
         end
         K.kick(f * 0.05, sin(ang * D2R) * 0.05); K.shake(0.02 + 0.05 * much, 0.09)
     end
@@ -1102,7 +1101,7 @@ do
             end
         end
         K.glitch(1.1); K.kick(rand(-0.14, 0.14), rand(-0.12, 0.12)); K.shake(0.07 + 0.05 * r / CONFIG.LAST_SIZE, 0.12)
-        playCues((n % 3 == 0) and CONFIG.CUE_LASTCUT or (n % 3 == 1) and CONFIG.CUE_CUT2 or CONFIG.CUE_CUT1)
+        playCues((n % 4 == 0) and CONFIG.CUE_LASTCUT or (n % 4 == 1) and CONFIG.CUE_QUICK1 or (n % 4 == 2) and CONFIG.CUE_QUICK3 or CONFIG.CUE_QUICK2)
         if n % 6 == 0 then playCues(CONFIG.CUE_SLAM, 0.8) end
     end
     function K.lastStep(A)
