@@ -20,6 +20,7 @@ __pycache__/
 /verity/verity.lua
 /wendigo/wendigo.lua
 /yoru/yoru.lua
+/gorgon/gorgon.lua
 
 # old copies (from now on the history of this repository keeps them) and drafts that no script uses
 previous/
@@ -33,6 +34,7 @@ textures_hard/
 /melon_tools/LEARNED_FROM_SAVES.md
 /yoru/your_pictures/ex_*
 /yoru/NOTES.md
+/gorgon/NOTES.md
 /yoru/film_tools/v16/hops.py
 /yoru/film_tools/v16/actsaves.py
 /yoru/film_tools/v16/mapsize.py

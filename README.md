@@ -6,7 +6,8 @@ Lua chip scripts for the game **Melon Sandbox**, with the pictures and the tools
 
 | Folder | What it is |
 | --- | --- |
-| `yoru` | **Yoru**, a very quick samurai who leaves afterimages, with a second form and a golden aura (being worked on) |
+| `yoru` | **Yoru**, a very quick samurai who leaves afterimages, with a second form and a golden aura |
+| `gorgon` | **Gorgon Melon**, a melon with living snakes: whoever looks at his eyes turns to stone, and a button puts a bandage over them |
 | `horseman` | **Headless Horsemen**, rider and horse with fire, chain and a skeleton army |
 | `horse` | **Horse**, a horse that livings can ride |
 | `verity`, `wendigo`, `symbiote`, `roach_emperor` | the creatures **Verity**, **Wendigo**, **Nightgraft** and **Ungeziefer Kaiser** |
