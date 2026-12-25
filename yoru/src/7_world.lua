@@ -48,7 +48,24 @@ do
         end
         return false
     end
-    -- hidden pictures that another chip (Verity, the Headless Horsemen ...) has claimed are never touched
+    -- BEFORE THE WHITE CUT, which deletes whatever is in its way: everything he is wired to is marked as his own, together with the thing it is a part of. Is there a device the game does not name
+    -- at the moment, back comes how such a device is called: then nothing with that name is touched, it could be his
+    local CALLED = { [CONFIG.CHIP_INPUT] = { "chip", "lua" }, [CONFIG.PAD_INPUT] = { "controller", "panel", "joystick", "button" }, [CONFIG.LAMP_INPUT] = { "lamp" }, living_trigger = { "trigger" }, all_trigger = { "trigger" } }
+    function K.ownDevices()
+        isDeviceId(0)
+        local unsure, n = {}, 0
+        for i = 1, seqLen(DEVPINS) do
+            local pin = DEVPINS[i]
+            local id = devId(pin)
+            if id and id ~= 0 then S.own[id] = true; S.own[rootIdOf(id)] = true
+            else
+                local W = CALLED[pin] or string.find(pin, "synth", 1, true) and { "synth" } or string.find(pin, "cnt", 1, true) and { "sensor" }
+                for k = 1, seqLen(W or nil) do n = n + 1; unsure[n] = W[k] end
+            end
+        end
+        return unsure
+    end
+    -- hidden pictures that another chip (Verity, the Headless Horsemen ...) has claimed are never touched (only the white cut takes such a creature, and then all of it)
     local function claimed(id)
         for k, v in pairs(shared) do
             if type(v) == "table" and type(k) == "string" and k ~= "yoru_claims" and string.find(k, "_claims", 1, true) then
@@ -83,7 +100,7 @@ do
     function K.classify(rid, fromLiving, all)
         local e = ent(rid)
         if not e then return S.t + 5 end
-        if isDeviceId(rid) or K.otherChips(rid) then return "never" end
+        if isDeviceId(rid) or not all and K.otherChips(rid) then return "never" end
         local nm = lowName(e)
         local _, parts = collectParts(e, CONFIG.MAX_PARTS)
         for i = 1, seqLen(parts) do

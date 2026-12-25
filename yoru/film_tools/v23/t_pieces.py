@@ -3,7 +3,7 @@
 #   dead    the same, and the body they came from is gone
 #   named   the game still tells the old body when it is asked for the root of such a limb
 #   flat    thin limbs that lie half in the ground      late    limbs that come off only while the world is white
-#   small   a knife that lies flat on the floor; a floor board and a buried box stay
+#   small   a knife that lies flat on the floor; a floor board stays, a small loose box lower than his feet goes
 # LAST=1: with his last attack
 import os
 CASE = os.environ.get("CASE", "many"); LAST = os.environ.get("LAST")
@@ -68,7 +68,7 @@ gone = lambda c: not valid(c)
 left = [e for e in LOOSE if not gone(e)]
 if CASE != "small": check("nothing of the loose pieces is left", LOOSE and not left, "%d of %d are left %s" % (len(left), len(LOOSE), sorted({e.name for e in left})[:5]))
 check("all livings are gone", all(gone(e) for m in men for e in m.p.values())); check("all crates are gone", all(gone(b) for b in boxes))
-if CASE == "small": check("the knife is gone", gone(knife)); check("the floor board and what is buried stay", not gone(board) and not gone(deep))
+if CASE == "small": check("the knife is gone", gone(knife)); check("the floor board stays; a small loose thing lower than his feet goes, too", not gone(board) and gone(deep), (gone(board), gone(deep)))
 check("his own things are all there", all(not gone(q) for q in [chip, lampE] + hbs)); check("the move is over, and in time", t1 is not None and t1 < (8.6 if LAST else 3.5), t1)
 print("       ", [l for l in logs() if "white cut" in l or "last attack" in l][-1:], "| most calls in one picture", hi, "| pieces", len(LOOSE))
 finish("PIECES (%s%s)" % (CASE, " LAST" if LAST else ""))

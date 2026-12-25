@@ -37,7 +37,7 @@
               streaks that falls to the ground (BLOOD_FAN).
   BEING HURT: a hit that really costs him health shows in one still frame: he leans back on one leg with a hand pressed on his face
               (HURT_FRAME, HURT_TIME). His body stops on the spot meanwhile (HURT_STOP); DASH and attacks work all the time.
-  HIS SECOND PHASE: at 0 he sinks to one knee, tears the cloth off his bloody face and gets up again: 1000 new health (HEALTH2), golden fire burns all around him
+  HIS SECOND PHASE: at 0 he sinks to one knee, tears the cloth off his bloody face and gets up again: 3000 new health (HEALTH2), golden fire burns all around him
               (flames, white and yellow inside, soft orange at their edges, empty space between them: FIRE), a flat whirl of pale
               blue ribbons that runs round his feet like water (BLUE), a red light behind his eye, he flickers all the time, and everything he does is quicker, stronger and
               reaches further (P2 below).
@@ -48,8 +48,9 @@
                          around him, quicker and quicker, each one by an afterimage of its own; at the end a whole row of them cuts to both sides at once
                 WHITE CUT your camera goes right up to his face, all colours are gone, a light runs through his eye. Then it shoots far out: the whole world is
                          white, everybody and everything in it is black, he too, and one huge white cut like the stroke of a brush comes down across the
-                         whole picture. The cut gets thin, and every living, every thing and every loose piece in its way is gone for good
-                         (WHITE_DELETE = false: it is only hurt). After every third one comes his LAST ATTACK by itself: he stands in one place inside a
+                         whole picture. The cut gets thin, and ANYTHING in its way is gone for good: livings, loose pieces, houses, weapons, machines, and
+                         other creatures made from saves with everything that belongs to them. Only he himself and the ground stay
+                         (WHITE_DELETE = false: they are only hurt). After every third one comes his LAST ATTACK by itself: he stands in one place inside a
                          huge ball of white cuts (LAST_SIZE).
                          WHAT HE HAS ERASED CANNOT COME BACK: whatever of the same kind you spawn afterwards is cut away the moment it appears, for as long
                          as he is on the map (BAN = false: it can come back)
@@ -272,10 +273,10 @@ local CONFIG = {
     -- HIS SECOND PHASE. The first time his health is at 0 he does not fall: he tears the cloth off his face and gets up again
     PHASE2          = true,             -- false: there is no second phase, he falls the first time
     START_PHASE2    = false,            -- he is in it from the start
-    HEALTH2         = 1000,             -- his health in it
+    HEALTH2         = 3000,             -- his health in it
     P2 = {
         DRAIN       = 20,               -- HE BLEEDS OUT in it: by himself he loses so much health...
-        DRAIN_EVERY = 3,                -- ...once in so many seconds (0 = never). With 20 every 3 seconds his 1000 last for two and a half minutes
+        DRAIN_EVERY = 3,                -- ...once in so many seconds (0 = never). With 20 every 3 seconds his 3000 last for seven and a half minutes
         SWIFT       = 1.4,              -- all his moves are so many times as quick
         DAMAGE      = 1.6,              -- ...hurt so many times as much
         REACH       = 1.2,              -- ...and reach so much further
@@ -359,8 +360,11 @@ local CONFIG = {
     WHITE_FAR       = 18,               -- everything that is so near is in its way (metres, on both sides)...
     WHITE_HIGH      = { -1.9, 2.1 },    -- ...when it is not lower or higher than this below or above the cut. Of a thing any part of it counts: a whole house is gone, too
     WHITE_HUGE      = 32,               -- (what is bigger than this many metres is a part of the map and stays; so does a floor under his feet)
-    WHITE_SPARE     = { "camera", "panel", "button", "joystick", "sensor", "screen", "lever", "switch", "spawn" },      -- machines with such names stay...
-    WHITE_NEVER     = { "ground", "terrain", "map", "chip", "lua", "trigger", "synth", "controller" },                  -- ...and these
+    -- the ground and whatever else belongs to the map: things with such names stay (none of the game's own items is called like that)...
+    WHITE_NEVER     = { "ground", "terrain", "map", "floor", "border", "boundary", "barrier", "collider", "platform", "landscape", "environment", "background" },
+    WHITE_SPARE     = {},               -- ...and these. Nothing at first, he deletes anything. If something is to stay, write a part of its name here, for example { "camera", "lamp" }
+    WHITE_GEAR      = { "trigger", "synth", "controller", "sensor" },           -- (what the chip of another creature works with: it goes together with that chip...
+    WHITE_GEAR_AT   = 9,                -- ...if it lies so near to it, in metres)
     WHITE_AT        = 1.12,             -- (what is in its way is counted from this height over the ground)
     WHITE_LINE      = { 36, 1.30, 0.25 },       -- the cut itself: how long, how thick in its first moment, how thick at the end (metres)
     WHITE_SLANT     = 19,               -- it comes down slanting by so many degrees, from high above him to the ground behind those in front of him (0 = level)
@@ -378,8 +382,8 @@ local CONFIG = {
     WHITE_LOOK_AT   = 2.9,              -- ...and it looks at this height over the ground
     WHITE_CAMERA    = true,             -- false: your camera stays where it is
     WHITE_DELETE    = true,             -- everything in its way is gone for good (false: it is only hurt by WHITE_LAST and thrown)
-    WHITE_THINGS    = true,             -- things too (houses, boxes, weapons, vehicles), not only livings
-    WHITE_MOST      = 60,               -- so many livings and things at most...
+    WHITE_THINGS    = true,             -- things too (houses, boxes, weapons, vehicles, machines, other creatures made from saves), not only livings
+    WHITE_MOST      = 300,              -- so many livings and things at most...
     WHITE_PIECES    = 150,              -- ...and so many loose pieces of bodies that lie about
     WHITE_LAST      = 400, WHITE_PUSH = { 8, 8 },
     -- WHAT HE HAS ERASED CANNOT COME BACK: he remembers the kind of everything his white cut and his last attack have deleted. Spawn something of that kind again, anywhere on the map, and it

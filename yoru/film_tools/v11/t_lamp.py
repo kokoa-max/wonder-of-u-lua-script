@@ -38,6 +38,7 @@ for i in range(int(8 * FPS)):
 check('WHITE CUT: the lamp is off all the time', seen > 60 and ONN <= 1, 'pictures %d, off %d, on %d' % (seen, OFF, ONN)); secs(1.5)
 check('  and on again afterwards', on() and abs(where()[0]) < .5, where())
 check('he never took it for a thing: not deleted, not frozen, not pushed, not made solid', not G["__DEL"][ID] and G["__VEL"][ID] is V0 and G["__HP"][ID] is None and G["__SOL"][ID] is None, (G["__DEL"][ID], G["__VEL"][ID], G["__FRZ"][ID], G["__SOL"][ID]))
+St()['hp'] = min(St()['hp'], 600)          # (he has much more by now: 3000 since version 26)
 for i in range(8): shot(90, i % 2); secs(.5)
 secs(3); check('he fell: off and far away', not on() and far(), (on(), where()))
 press('b1'); secs(3.0); check('first form again: off', not on() and far(), (on(), where()))

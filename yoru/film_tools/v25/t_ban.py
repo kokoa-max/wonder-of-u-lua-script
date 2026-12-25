@@ -136,7 +136,7 @@ if CASE in ("off", "hurt", "clean"):
         old = dict(news); old.update(others); press("b8", 4); frames(int(4.6 * FPS)); B = St()["ban"]; check("the second white cut has erased them", B["on"] and allgone(news["melon"]) and gone(news["crate"]))
         check("whoever was there before it, far away, stays", whole(news["farmelon"]) and not gone(news["farcrate"]) and all(whole(b) for b in near)); g, bl, hi = watch(1.5, {"new": mel(3)}); check("a new melon is gone at once", "new" in g, g)
 else:
-    check("melons and crates near him are erased", all(allgone(b) for b in near) and all(gone(b) != (CASE == "hidden") for b in boxes)); check("he remembers them", B["on"] and B["n"] >= 2 - (CASE == "hidden"), [l for l in logs() if "erased for good" in l])
+    check("melons and crates near him are erased", all(allgone(b) for b in near) and all(gone(b) for b in boxes)); check("he remembers them", B["on"] and B["n"] >= 2 - (CASE == "hidden"), [l for l in logs() if "erased for good" in l])
     if CASE == "hidden": check("only melons are forbidden", B["n"] == 1); spawn_new(); news.pop("crate"); news.pop("farcrate")
     elif CASE != "during": spawn_new()
     if CASE == "odd_names": k = 40; [(setattr(b.root, "name", "Human %d" % (k + i)), LOC.__setitem__(b.root.entity_id, "")) for i, b in enumerate([news["melon"], news["farmelon"], others["pumpkin"]])]

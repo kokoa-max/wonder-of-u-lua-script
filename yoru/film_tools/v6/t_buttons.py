@@ -28,7 +28,7 @@ while St()["phase"] != 2 and k < 30:
 check("the buttons change in the moment the fire bursts out", sw is not None and sw[1] == 2 and sw[2] == (0, 1), sw); secs(3)
 all_buttons({"b1": "slash", "b2": "dash", "b3": "rampage", "b4": "sit", "b8": "white", "b9": "rampage", "b10": "sit"})
 k = 0
-while not St()["down"] and k < 60: shot(60, k % 2); secs(0.3); k += 1
+while not St()["down"] and k < 200: shot(60, k % 2); secs(0.3); k += 1          # (3000 health since version 26, and he dodges some of them)
 check("he falls in his second form", St()["down"] == True, k); secs(3.0); go("b1"); secs(2.0)
 check("back in his first form: DRAW and STORM again", St()["phase"] == 1 and out() == (1, 0), out()); check("no errors", errors() == [], errors()[:2])
 print("BUTTONS: %d checks, failed %s" % (len(RES), [n for n, ok in RES if not ok]))

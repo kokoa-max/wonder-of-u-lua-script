@@ -9,7 +9,7 @@ D = -1 if CASE == "left" else 1
 L = [Living(D * x, own=1 if i % 2 == 0 else -1, size=[1, 1.15, .85, 1.3, 1][i], name="Living melon") for i, x in enumerate((2.8, 4.4, -3.4, -9.0, 24.0))]
 start(SRC + "\n__yoru_k = K\n"); secs(2.0)
 box = crate_at(D * 5.6); far = crate_at(27.0); cam = crate_at(D * 1.9, 1.5, "Camera"); tile = w.spawn_entity("crate", D * 3.2, -0.26, dynamic=False, scale_x=0.5, scale_y=0.5); tile.name = "Block"; hid = crate_at(D * 6.6, 0.9, "Metal Plate"); lua = crate_at(-2.0, 0.3, "Lua Chip")
-G["__VIS"][hid.entity_id] = 0; [G["__SCL"].__setitem__(c.entity_id, r._lua.table(1, 1)) for c in CRATES]
+G["__FRZ"][tile.entity_id] = 1; G["__VIS"][hid.entity_id] = 0; [G["__SCL"].__setitem__(c.entity_id, r._lua.table(1, 1)) for c in CRATES]
 box_c = (0.7, 0.5, 0.2, 1.0); G["__COL"][box.entity_id] = r._lua.table(*box_c)
 if CASE == "noapi": r._lua.execute("camera = nil")
 secs(1.5)
@@ -45,8 +45,10 @@ if CASE == "hurt": check("nobody is deleted", all(a == 14 for a in alive()), ali
 elif FALL or CASE == "stops": check("whoever is still there looks as before", not black() and not moved(), (black()[:4], moved()[:4], alive()))
 else: check("everybody in its way is gone, the far one is not", [a == 0 for a in alive()] == [True] * 4 + [False], alive()); check("the box in its way is gone", not valid(box))
 if CASE != "stops":
-    check("the far box, the camera, the piece of the floor, the chip: still there", all(valid(c) for c in (far, cam, tile, lua)), [valid(c) for c in (far, cam, tile, lua)])
-    check("something hidden is not deleted" + ("" if FALL else ", only hurt"), valid(hid) and (FALL or (100 if G["__HP"][hid.entity_id] is None else G["__HP"][hid.entity_id]) < 100), G["__HP"][hid.entity_id])
+    # (since version 26 he deletes anything; falls4: he falls when only the first of them is gone)
+    KEPT = CASE in ("hurt", "falls", "falls2", "falls3"); SOME = KEPT or CASE == "falls4"; now_ = [bool(valid(c)) for c in (far, tile, cam, lua, hid)]
+    check("the far box and the floor stay" + ("" if SOME else "; the camera, a chip and something hidden are gone"), now_ == [True, True, KEPT, SOME, SOME], now_)
+    if CASE == "hurt": check("something hidden is hurt", (100 if G["__HP"][hid.entity_id] is None else G["__HP"][hid.entity_id]) < 100, G["__HP"][hid.entity_id])
 check("nobody is left black, or in another layer", not black() and not moved(), (black()[:3], moved()[:3])); check("nobody is left frozen", sum(b.frozen() for b in L) == 0, sum(b.frozen() for b in L))
 if valid(box): k = G["__COL"][box.entity_id]; check("the box has its own colour again", all(abs(k[i + 1] - box_c[i]) < .01 for i in range(3)), [k[i] for i in (1, 2, 3)])
 if CASE != "noapi": c1 = (G["__CAM"][1], G["__CAM"][2], G["__ZOOM"]); check("the camera is where it was", max(abs(a - b) for a, b in zip(c0, c1)) < .002, tuple(round(v, 3) for v in c1))

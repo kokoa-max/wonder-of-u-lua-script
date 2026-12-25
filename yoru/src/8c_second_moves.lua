@@ -513,16 +513,42 @@ end
 ---------------------------------------------------------------------
 do
     local WHITE, BLACK = { 1, 1, 1 }, { 0, 0, 0 }
+    local V = { n = 0, x = 0, y = 0, feet = 0, till = 0, pieces = 0, seen = {}, have = {} }           -- (what is in its way, see below. Most of the functions of these three parts are kept in it, too)
     local LEFT = { n = 0, all = 0 }                         -- (what was deleted just now: is it really gone? See sweep. all: how many things he has deleted since the start)
-    -- SOMEBODY OR SOMETHING IS GONE FOR GOOD: every part is deleted, one by one, then what is left of it
-    local function deleteAll(rid, parts)
-        LEFT.n = LEFT.n + 1; LEFT[LEFT.n] = rid
+    -- SOMEBODY OR SOMETHING IS GONE FOR GOOD: every part is deleted, one by one, then what is left of it. Nothing that is his own ever is. (claims: these are the pictures of another creature,
+    -- each of them is a thing of its own, and that is the table in which they are marked. Marks of something that is gone may still be in it, and its number may belong to something new by now)
+    function V.del(e)
+        local id = e and e._id
+        if not id or S.own[id] then return end
+        BUD.n, LEFT.all = BUD.n + 1, LEFT.all + 1
+        S.gone[id] = true
+        ecall(e, "delete")
+    end
+    function V.picture(e)                                   -- (is it still a picture? It has no body, and it is called like his own ones, or at least it hangs still)
+        if seqLen(call(e, "getChildren")) >= 3 then return false end
+        if V.paint and lowName(e) == V.paint then return true end
+        local still = call(e, "isFrozen")
+        return still ~= 0 and still ~= false
+    end
+    local function deleteAll(rid, parts, claims)
+        if claims then
+            local l, n = {}, 0
+            for i = 1, seqLen(parts) do
+                local p = parts[i]
+                if V.picture(p) then n = n + 1; l[n] = p; claims[p._id] = nil end
+            end
+            if n == 0 then return end
+            rid, parts = l[1]._id, l
+        end
+        LEFT.n = LEFT.n + 1; LEFT[LEFT.n] = { id = rid, parts = parts, t = S.t + 0.12, tries = 0 }
         for i = seqLen(parts), 1, -1 do
             local p = parts[i]
-            if p and p._id then BUD.n, LEFT.all = BUD.n + 1, LEFT.all + 1; S.gone[p._id] = true; ecall(p, "delete") end
+            local r = claims and p and rootIdOf(p._id) or nil
+            V.del(p)
+            if r and r ~= p._id and not S.gone[r] then V.del(ent(r)) end
         end
         local e = ent(rid)
-        if e and isValid(e) then BUD.n, LEFT.all = BUD.n + 1, LEFT.all + 1; ecall(e, "delete") end
+        if e and isValid(e) then V.del(e) end
         S.life.cls[rid] = "never"
         S.n.erased = (S.n.erased or 0) + 1
     end
@@ -533,38 +559,62 @@ do
         deleteAll(R.rid, R.parts)
         return true
     end
-    -- a moment later: whatever is still there although it was deleted is taken away in another way
+    -- a moment later: whatever is still there although it was deleted is deleted once more, and again as soon as nobody is left who may hold it (the game may keep what somebody has in the hand).
+    -- And if even that does not help, it is hidden, can touch nothing any more, is taken far away, and is deleted a last time up there
+    function V.putAway(e, y)
+        BUD.n = BUD.n + 5
+        ecall(e, "setVisible", 0); ecall(e, "setCollisionEnabled", 0); ecall(e, "setGravityScale", 0); ecall(e, "freeze", 1)
+        local x = getPos(e)
+        ecall(e, "setPosition", x or 0, y)
+    end
     local function sweep()
-        for _ = 1, 3 do
-            local n = LEFT.n
-            if n < 1 then return end
-            local id = LEFT[n]
-            LEFT[n], LEFT.n = nil, n - 1
-            local e = ent(id)
-            if e and isValid(e) then
-                BUD.n = BUD.n + 4
-                if spawn and type(spawn.destroy) == "function" then pcall(spawn.destroy, id) end
-                ecall(e, "setCollisionEnabled", 0); ecall(e, "setVisible", 0); ecall(e, "setHealth", 0)
+        local n0, A = BUD.n, S.act
+        local wait = A and (A.kind == "white" or A.kind == "last") and A.phase ~= "back" and ((A.kind == "last") and A.e or A.kind == "white" and A.j or 0) < V.n
+        for i = LEFT.n, 1, -1 do
+            if BUD.n - n0 > 24 or over() then return end
+            local q = LEFT[i]
+            if S.t >= q.t and not (wait and q.tries > 0) then
+                local still, whole = false, ent(q.id)
+                if q.tries == 2 then q.y = (S.A.y or 0) + CONFIG.PARK_Y + 30 end
+                for k = 1, seqLen(q.parts) + 1 do
+                    local p = q.parts[k] or whole
+                    if p and not S.own[p._id] and (k == 1 or p ~= q.parts[1]) and isValid(p) then
+                        still = true
+                        local _, y = nil, nil
+                        if q.tries == 3 then _, y = getPos(p) end
+                        if q.tries == 2 then V.putAway(p, q.y)
+                        elseif q.tries < 2 or y and abs(y - q.y) < 2 then BUD.n = BUD.n + 1; ecall(p, "delete") end         -- (is it really the one that was taken up there?)
+                    end
+                end
+                if still and q.tries < 3 then
+                    if q.tries == 0 and spawn and type(spawn.destroy) == "function" and not S.own[q.id] then BUD.n = BUD.n + 1; pcall(spawn.destroy, q.id) end
+                    q.tries = q.tries + 1
+                    q.t = S.t + ((q.tries == 3) and 1.5 or 0.15)
+                else
+                    LEFT[i] = LEFT[LEFT.n]; LEFT[LEFT.n] = nil; LEFT.n = LEFT.n - 1
+                end
             end
         end
     end
-    -- WHAT IS IN ITS WAY: V[1] .. V[V.n], from him outwards. Each one: its parts, whether it is a living (R), a thing, or something hidden (the block of another creature: that is only
-    -- hurt), and how all its parts looked before they were made black. V.ball: not along the cut, but everything so near all round him (his last attack, 39).
+    -- WHAT IS IN ITS WAY: V[1] .. V[V.n], from him outwards, WHATEVER IT IS: livings, weapons, houses, machines, chips, other creatures made from saves. Only he himself with everything that
+    -- is his, the ground, and the floor he stands on stay. Each one: its parts, whether it is a living (R) or a thing, whether nobody could see it (hidden), whether it belongs to another
+    -- creature (crew), whether it goes without flames of its own (quiet), and how all its parts looked before they were made black. V.ball: not along the cut, but everything so near all
+    -- round him (his last attack, 39).
     -- V.seen: the bodies that were looked at, V.have: each single part of them
-    local V = { n = 0, x = 0, y = 0, feet = 0, till = 0, pieces = 0, seen = {}, have = {} }
-    local MAP = { i = 0 }                                   -- (the list of everything on the map; a few of them are looked at in each picture)
+    local MAP = { i = 0, round = 1 }                        -- (the list of everything on the map; a few of them are looked at in each picture)
     local function inWay(x, y)
         if V.ball then return (x - V.x) ^ 2 + (y - V.y) ^ 2 < (V.ball + 0.5) ^ 2 end
         local H = CONFIG.WHITE_HIGH
         return abs(x - V.x) < CONFIG.WHITE_FAR and y - V.y > H[1] and y - V.y < H[2]
     end
     -- A THING COUNTS WITH ALL ITS SIZE: a house is in the way although its middle is high above the cut. (The game tells the middle and the size of the box round it; should it tell
-    -- two corners, that is understood as well.) Never taken: the floor he stands on, what lies deeper than his feet, and what is as big as the map
-    -- (piece: a loose piece of a body. It may lie as deep as a living can stand)
+    -- two corners, that is understood as well. A part that has no size at all is only the bag the others are in, and that may have stayed behind where the thing was spawned: it does not count)
     function V.extent(parts, spread)                  -- (it asks six of the parts: the first ones, or, spread, some from everywhere)
         local x0, x1, y0, y1 = 1e9, -1e9, 1e9, -1e9
         local all = seqLen(parts)
         local n = min(all, 6)
+        local bx, by
+        local known = false                                 -- (has the game told any size?)
         for j = 1, n do
             local i = (spread and n > 1) and 1 + floor((j - 1) * (all - 1) / (n - 1) + 0.5) or j
             local x, y = getPos(parts[i])
@@ -572,27 +622,41 @@ do
                 local a, b, c, d = call(parts[i], "getBounds")
                 local hw, hh = 0.25, 0.25
                 if fin(a) and fin(b) and fin(c) and fin(d) then
+                    known = true
                     if abs(x - a) + abs(y - b) <= abs(x - (a + c) / 2) + abs(y - (b + d) / 2) then x, y, hw, hh = a, b, abs(c) / 2, abs(d) / 2
                     else x, y, hw, hh = (a + c) / 2, (b + d) / 2, abs(c - a) / 2, abs(d - b) / 2 end
                 else
                     a, b = call(parts[i], "getSize")
                     if fin(a) and fin(b) then
+                        known = true
                         local t = call(parts[i], "getAngle")
                         t = fin(t) and t * D2R or 0
                         hw, hh = (abs(a * cos(t)) + abs(b * sin(t))) / 2, (abs(a * sin(t)) + abs(b * cos(t))) / 2
                     end
                 end
-                x0, x1, y0, y1 = min(x0, x - hw), max(x1, x + hw), min(y0, y - hh), max(y1, y + hh)
+                if hw < 0.004 and hh < 0.004 then bx, by = bx or x, by or y
+                else x0, x1, y0, y1 = min(x0, x - hw), max(x1, x + hw), min(y0, y - hh), max(y1, y + hh) end
             end
         end
-        return x0, x1, y0, y1
+        if x1 < x0 and bx then return bx - 0.25, bx + 0.25, by - 0.25, by + 0.25, known end
+        return x0, x1, y0, y1, known
     end
+    -- Never taken: the floor he stands on, what lies deeper than his feet, what is as big as the map, and what has no size at all and cannot be dragged: that is a part of the map. (But a loose piece of a body, and any loose thing that is not a floor and not right
+    -- under him, may lie as deep as a living can stand: he may be standing on a box, and the weapons lie on the ground)
     local function thingInWay(parts, piece)
-        local x0, x1, y0, y1 = V.extent(parts)
-        local wide = x1 - x0
-        if wide < 0 or max(wide, y1 - y0) > CONFIG.WHITE_HUGE or y1 < V.feet + (piece and V.y - V.feet + CONFIG.WHITE_HIGH[1] or wide > 4 and 0.35 or wide > 2.5 and 0.08 or 0.02) then return false end
+        local x0, x1, y0, y1, known = V.extent(parts)
+        local wide, C = x1 - x0, CONFIG
+        if wide < 0 or max(wide, y1 - y0) > C.WHITE_HUGE then return false end
+        if not known then
+            local dr = call(parts[1], "isDraggable")
+            if dr == 0 or dr == false then return false end
+        end
+        if y1 < V.feet + (wide > 4 and 0.35 or wide > 2.5 and 0.08 or 0.02) then
+            if y1 < V.y + C.WHITE_HIGH[1] then return false end
+            if not piece and (wide > 2.5 or x0 < V.x + 0.4 and x1 > V.x - 0.4 or truthy(call(parts[1], "isFrozen"))) then return false end
+        end
         if V.ball then return (V.x - clamp(V.x, x0, x1)) ^ 2 + (V.y - clamp(V.y, y0, y1)) ^ 2 < V.ball ^ 2 end
-        return x1 > V.x - CONFIG.WHITE_FAR and x0 < V.x + CONFIG.WHITE_FAR and y0 < V.y + CONFIG.WHITE_HIGH[2]
+        return x1 > V.x - C.WHITE_FAR and x0 < V.x + C.WHITE_FAR and y0 < V.y + C.WHITE_HIGH[2]
     end
     local function addOne(rid, R, parts, x, y, hidden, piece)
         if piece then
@@ -600,9 +664,11 @@ do
             V.pieces = V.pieces + 1
         elseif V.n - V.pieces >= CONFIG.WHITE_MOST then return end
         V.n = V.n + 1
-        V[V.n] = { rid = rid, R = R, parts = parts, x = x, y = y, d = V.ball and sqrt((x - V.x) ^ 2 + (y - V.y) ^ 2) or abs(x - V.x), hidden = hidden, piece = piece, look = {}, k = 0 }
+        local q = { rid = rid, R = R, parts = parts, x = x, y = y, d = V.ball and sqrt((x - V.x) ^ 2 + (y - V.y) ^ 2) or abs(x - V.x), hidden = hidden, quiet = hidden, piece = piece, look = {}, k = 0 }
+        V[V.n] = q
         for i = 1, seqLen(parts) do V.have[parts[i]._id] = true end
         if R then K.hold(R, V.till - S.t) end               -- (nobody gets away)
+        return q
     end
     -- from him outwards, all of them (safeSort takes no more than 64)
     function V.sort()
@@ -614,6 +680,7 @@ do
                 if q.d < p.d then V[i], V[i + gap] = q, p; again = true end
             end
         end
+        V.dk = 1
     end
     -- a piece of a body by itself: that part and whatever hangs on it
     function V.limb(id)
@@ -628,67 +695,306 @@ do
         end
         return parts
     end
+    -- NOBODY CAN SEE IT: a block through which another creature is hurt, a sensor. (What was never painted is transparent and black in the game's files, 0, 0, 0, 0, although it can be seen as
+    -- well as anything, a gun for example. So only a real colour that was made transparent counts)
+    function V.unseen(parts)
+        for i = 1, min(seqLen(parts), 4) do
+            local see = call(parts[i], "isVisible")
+            if see ~= 0 and see ~= false then
+                local r, g, b, a = call(parts[i], "getColor")
+                if not (fin(a) and a < 0.05 and fin(r) and fin(g) and fin(b) and r + g + b > 0.05) then return false end
+            end
+        end
+        return parts[1] ~= nil
+    end
+    -- OTHER CREATURES MADE FROM SAVES (Verity, the Headless Horsemen, a second Yoru ...) GO AS A WHOLE: as soon as anything of them that can be seen is in the way, all their pictures go, wherever
+    -- they are waiting, and then the chip that moves them, with the sounds, sensors and buttons that lie round it.
+    -- Mine write down which pictures are theirs (shared.<name>_claims, with a key for each creature). Which table is it, which key, and how does the name begin?
+    function V.owner(id)
+        for k, t in pairs(shared) do
+            if type(t) == "table" and type(k) == "string" then
+                local p = string.find(k, "_claims", 1, true)
+                local c = nil
+                if p then c = t[id] end
+                if c ~= nil then
+                    if type(c) == "table" then c = c.key end
+                    return t, c or 0, string.sub(k, 1, min(p - 1, 5))
+                end
+            end
+        end
+        return nil
+    end
+    function V.crewOf(id)
+        if type(shared) ~= "table" then return nil end
+        local ok, t, key, word = pcall(V.owner, id)
+        if ok then return t, key, word end
+        return nil
+    end
+    -- V.crews: such creatures, and where they are; V.crewN: for so many of them the chip has been looked for; V.out: those that are not in the way; V.odd: pictures in the way that are nobody's I
+    -- know (somebody else's creature); V.outN: how many of those are not in the way; V.gear: machines and hidden things in the way (or round a chip); V.gearOf: their numbers; V.chips: all chips
+    -- that are not his; V.off: chips he has switched off
+    function V.fresh()
+        V.crews, V.crewN, V.out, V.outN, V.odd, V.gear, V.gearOf, V.chips, V.off, V.dk = {}, 0, {}, 0, { n = 0, x = 0, y = 0 }, {}, {}, {}, {}, 1
+        -- (what the things are called that his own pictures are painted on: so are those of others)
+        V.paint = S.allCar[1] and lowName(S.allCar[1].e) or nil
+        -- (his own devices are known by their wires. One of them may not be named by the game just now: then nothing is touched that is called like it)
+        V.unsure = K.ownDevices()
+    end
+    function V.takeCrew(t, key, word, x, y)
+        local parts, n, all = nil, 0, 0
+        local function add()
+            local q = parts and addOne(parts[1]._id, nil, parts, x, y, false, false)
+            if q then q.crew, q.claims, q.quiet = true, t, n % 2 == 1; n = n + 1 end
+            parts = nil
+        end
+        for id, c in pairs(t) do
+            if type(c) == "table" then c = c.key end
+            if (c or 0) == key and not S.own[id] and not V.have[id] and all < 600 then
+                all = all + 1
+                parts = parts or {}
+                parts[seqLen(parts) + 1] = ent(id)
+                V.have[id] = true
+                if seqLen(parts) >= 20 then add() end
+            end
+        end
+        add()
+        V.out[key] = nil
+        if all >= 8 then V.crews[seqLen(V.crews) + 1] = { x = x, y = y, word = word } end
+    end
+    -- A MACHINE: a chip ("chip"), or something a chip works with ("gear"): a trigger, a sound, a sensor, a panel with buttons
+    function V.machine(id, nm)
+        BUD.n = BUD.n + 2
+        if type(chip) == "table" and type(chip.has) == "function" then
+            local ok, v = pcall(chip.has, id)
+            if ok and truthy(v) then return "chip" end
+        end
+        nm = nm or lowName(ent(id))
+        if string.find(nm, "chip", 1, true) or string.find(nm, "lua", 1, true) then return "chip" end
+        if containsAny(nm, CONFIG.WHITE_GEAR) then return "gear" end
+        if uicontrol and uicontrol.getElements then
+            local ok, v = pcall(uicontrol.getElements, id)
+            if ok and type(v) == "table" and v[1] ~= nil then return "gear" end
+        end
+        return nil
+    end
+    function V.aside(id, parts, x, y, hidden)               -- (it is in the way, but does it belong to a creature that is not? See decide)
+        if V.gearOf[id] then return end
+        local g = { id = id, parts = parts, x = x, y = y, hidden = hidden, way = parts ~= nil }
+        V.gear[seqLen(V.gear) + 1] = g; V.gearOf[id] = g
+    end
+    -- the third time through the list: which chips are there, and what lies round them?
+    function V.gearLook(id, e)
+        if S.gone[id] or V.crewOf(id) then return 0 end
+        if rootIdOf(id) ~= id then return 1 end
+        local x, y = getPos(e)
+        if not x then return 1 end
+        local kind = V.machine(id, nil)
+        if kind == "chip" then
+            local title = ""
+            if type(chip) == "table" and type(chip.getName) == "function" then
+                BUD.n = BUD.n + 1
+                local ok, v = pcall(chip.getName, id)
+                if ok and type(v) == "string" then title = string.lower(v) end
+            end
+            V.chips[seqLen(V.chips) + 1] = { id = id, x = x, y = y, title = title }
+        elseif not V.gearOf[id] then
+            V.one = V.one or {}
+            V.one[1] = e
+            if kind or V.unseen(V.one) then V.aside(id, nil, x, y, not kind) end
+        end
+        return 4
+    end
+    function V.goes(g, c, isChip)
+        if g.done then return end
+        g.done = true
+        local parts = g.parts
+        if not parts then local _, p = collectParts(ent(g.id), CONFIG.MAX_PARTS); parts = p end
+        for i = 1, seqLen(parts) do if S.own[parts[i]._id] then return end end
+        local q = addOne(g.id, nil, parts, c and c.x or g.x, c and c.y or g.y, g.hidden, false)
+        if not q then return end
+        q.crew, q.quiet = true, c ~= nil or g.hidden
+        if isChip then
+            q.d = q.d - 0.01                                -- (the chip goes first: then nothing asks for the pictures any more. And from now on it does nothing)
+            if CONFIG.WHITE_DELETE and type(chip) == "table" and type(chip.setActivation) == "function" then
+                V.off[seqLen(V.off) + 1] = g.id
+                BUD.n = BUD.n + 1; pcall(chip.setActivation, g.id, 0)
+            end
+        end
+    end
+    -- WHOSE CHIP IS WHOSE? The game does not tell. It is the one that has the creature's name, or else the nearest one. Its machines go with it. The other machines in the way go, too, unless they
+    -- may belong to a creature that is somewhere else: that one would only freeze where it is
+    function V.decide()
+        local far, H, G = CONFIG.WHITE_GEAR_AT, V.chips, V.gear
+        for i = V.crewN + 1, seqLen(V.crews) do
+            local c, best, bd = V.crews[i], nil, 1e9
+            for k = 1, seqLen(H) do
+                local h = H[k]
+                if not h.of then
+                    local d = abs(h.x - c.x) + abs(h.y - c.y)
+                    if c.word and c.word ~= "" and string.find(h.title, c.word, 1, true) then d = d - 1e6 end
+                    if d < bd then best, bd = h, d end
+                end
+            end
+            if best then best.of = c end
+        end
+        V.crewN = seqLen(V.crews)
+        local others = V.outN >= 4 and V.odd.n < 4
+        for _ in pairs(V.out) do others = true end
+        for k = 1, seqLen(H) do
+            local h = H[k]
+            local g = V.gearOf[h.id]
+            if g then g.isChip = true end
+            if not h.of and g and g.way and not others then h.of = g end
+            if h.of then
+                g = g or h
+                V.goes(g, h.of ~= g and h.of or nil, true)
+            end
+        end
+        for i = 1, seqLen(G) do
+            local g, best, bd = G[i], nil, far
+            if not g.isChip and not g.done then
+                for k = 1, seqLen(H) do
+                    local h = H[k]
+                    local d = sqrt((h.x - g.x) ^ 2 + (h.y - g.y) ^ 2)
+                    if d < bd then best, bd = h, d end
+                end
+                local with = best and best.of or nil
+                for k = 1, seqLen(V.crews) do local c = V.crews[k]; if abs(c.x - g.x) < 3 and abs(c.y - g.y) < 3 then with = with or c end end
+                if with then V.goes(g, with ~= g and with or nil) elseif g.way and not best then V.goes(g) end
+            end
+        end
+    end
     -- the whole map is to be looked through (once more). What was cut off since then is something of its own now
-    function V.lookAnew() K.rootsAnew(); MAP.list, MAP.i = K.mapList(), 0 end
+    function V.lookAnew()
+        for i = 1, seqLen(V.gear) do local g = V.gear[i]; if not g.done then V.seen[g.id] = nil; for k = 1, seqLen(g.parts) do V.have[g.parts[k]._id] = nil end end end
+        V.gear, V.gearOf, V.chips, V.out, V.outN = {}, {}, {}, {}, 0
+        K.rootsAnew()
+        MAP.list, MAP.i, MAP.round, MAP.all = K.mapList(), 0, 1, nil
+    end
+    -- THE LIST IS THROUGH. Second round: what his trigger has noticed, should the list have left something out. Third round: the list again, for the chips, if there is a creature or a machine in the way
+    function V.nextRound()
+        if MAP.round == 1 then
+            MAP.round, MAP.all = 2, MAP.list
+            local t, n = {}, 0
+            for id, O in pairs(S.life.objs) do if not O.gone and not V.seen[id] and not V.have[id] then n = n + 1; t[n] = id end end
+            if n > 0 then MAP.list, MAP.i = t, 0; return true end
+        end
+        if MAP.round == 2 then
+            MAP.round = 3
+            local o = V.odd
+            if o.n >= 4 and not o.told then o.told = true; V.crews[seqLen(V.crews) + 1] = { x = o.x / o.n, y = o.y / o.n } end
+            if seqLen(V.crews) > V.crewN or seqLen(V.gear) > 0 then MAP.list, MAP.i = MAP.all, 0; return true end
+            return false
+        end
+        V.decide()
+        return false
+    end
+    -- one thing of the list. It gives back how much work that was
+    function V.look1(id, e)
+        local C, x, y = CONFIG, getPos(e)
+        if not x then return 1 end
+        local t, key, word = V.crewOf(id)
+        if t and key ~= S.key and inWay(x, y) and not V.picture(e) then t = nil end          -- (an old mark: that is something new)
+        if t then
+            -- (his own, whatever happened to it. Just after his chip was started again they still have the old key)
+            if key == S.key or word == "yoru" and (S.nCar or 0) < TOTAL_CAR then return 0 end
+            local see = C.WHITE_THINGS and inWay(x, y) and call(e, "isVisible")
+            if see and see ~= 0 or see == nil then V.takeCrew(t, key, word, x, y) else V.out[key] = true end
+            return 2
+        end
+        local far, high = (V.ball or C.WHITE_FAR) + C.WHITE_HUGE / 2, C.WHITE_HUGE / 2 + 3
+        local near = abs(x - V.x) < far and abs(y - V.y) < high
+        if not near then                                    -- (is it only the empty bag that has stayed so far away?)
+            local l = call(e, "getChildren")
+            local k = type(l) == "table" and l[1] ~= nil and idOf(l[1])
+            local cx, cy
+            if k then cx, cy = getPos(ent(k)) end
+            near = cx and abs(cx - V.x) < far and abs(cy - V.y) < high
+            if not near then
+                if V.paint and lowName(e) == V.paint and truthy(call(e, "isFrozen")) then V.outN = V.outN + 1 end
+                return 2
+            end
+        end
+        local rid = rootIdOf(id)
+        if not rid or S.own[rid] then return 1 end
+        local work = 1
+        if not V.seen[rid] and (rid == id or getPos(ent(rid))) then
+            work = 5                                        -- (a look at a whole body is a dozen calls)
+            local what, parts, _, nm = K.classify(rid, false, true)
+            for i = 1, seqLen(parts) do V.have[parts[i]._id] = true end
+            if what == "living" then
+                local cx, cy = getPos(parts[2] or parts[1])
+                if cx then x, y = cx, cy end
+                -- (one that is not in the way may still come into it: newcomers in 39)
+                if inWay(x, y) then V.seen[rid] = what; addOne(rid, { rid = rid, parts = parts, core = parts[2] or parts[1], x = x, y = y }, parts, x, y) end
+            else
+                V.seen[rid] = what
+                if what == "obj" and C.WHITE_THINGS and parts[1] and not containsAny(nm, C.WHITE_SPARE) and not containsAny(nm, V.unsure) then
+                    local piece = containsAny(nm, C.BODY_WORDS)
+                    local odd = nm == V.paint and seqLen(parts) <= 3 and truthy(call(parts[1], "isFrozen"))
+                    if thingInWay(parts, piece) then
+                        local hidden = V.unseen(parts)
+                        if hidden or V.machine(rid, nm) then V.aside(rid, parts, x, y, hidden)
+                        else
+                            addOne(rid, nil, parts, x, y, false, piece)
+                            if odd then local o = V.odd; o.n, o.x, o.y = o.n + 1, o.x + x, o.y + y end
+                        end
+                    elseif odd then V.outN = V.outN + 1 end
+                end
+            end
+        end
+        -- (a part that has come off, but still tells the name of the body it belonged to, or one of the many parts of something very big: it is taken by itself)
+        if rid ~= id and not V.have[id] and V.seen[rid] ~= "never" and C.WHITE_THINGS then
+            local piece = K.nameHas(id, C.BODY_WORDS)
+            if piece or V.seen[rid] then
+                V.have[id] = true
+                local parts = V.limb(id)
+                if thingInWay(parts, piece) then addOne(id, nil, parts, x, y, false, piece) end
+                work = work + 2
+            end
+        end
+        return work
+    end
     local function lookAtMap()
         local l = MAP.list
         if not l then return end
         local asked, C = 0, CONFIG
-        local far, high = (V.ball or C.WHITE_FAR) + C.WHITE_HUGE / 2, C.WHITE_HUGE / 2 + 3
         for _ = 1, 60 do                                    -- (most of the list are his own pictures: they cost nothing)
             if asked >= C.WHITE_LOOK or over() then return end
             local v = l[MAP.i + 1]
-            if v == nil then MAP.list = nil; return end
+            if v == nil then
+                if not V.nextRound() then MAP.list, MAP.all = nil, nil end
+                return
+            end
             MAP.i = MAP.i + 1
             local id = idOf(v)
             if id and id ~= 0 and not S.own[id] then
-                asked = asked + 1
-                local x, y = getPos(toEntity(v))
-                local rid = x and not V.have[id] and abs(x - V.x) < far and abs(y - V.y) < high and rootIdOf(id)
-                if rid and not S.own[rid] then
-                    if not V.seen[rid] and (rid == id or getPos(ent(rid))) then
-                        asked = asked + 4                   -- (a look at a whole body is a dozen calls)
-                        local what, parts, _, nm = K.classify(rid, false, true)
-                        for i = 1, seqLen(parts) do V.have[parts[i]._id] = true end
-                        local near = what ~= "living" or inWay(x, y)
-                        if near then V.seen[rid] = what end                     -- (a living that is not in the way may still come into it: newcomers in 39)
-                        if what == "living" then
-                            if near then addOne(rid, { rid = rid, parts = parts, core = parts[2] or parts[1], x = x, y = y }, parts, x, y) end
-                        elseif what == "obj" and C.WHITE_THINGS and parts[1] and not containsAny(nm, C.WHITE_SPARE) then
-                            local piece = containsAny(nm, C.BODY_WORDS)
-                            if thingInWay(parts, piece) then
-                                local seen = call(parts[1], "isVisible")
-                                local _, _, _, al = call(parts[1], "getColor")
-                                addOne(rid, nil, parts, x, y, seen == 0 or seen == false or (fin(al) and al < 0.05), piece)
-                            end
-                        end
-                    end
-                    -- (a piece that has come off, but still tells the name of the body it belonged to: it is taken by itself)
-                    if rid ~= id and not V.have[id] and V.seen[rid] ~= "never" and C.WHITE_THINGS and K.nameHas(id, C.BODY_WORDS) then
-                        V.have[id] = true
-                        local parts = V.limb(id)
-                        if thingInWay(parts, true) then addOne(id, nil, parts, x, y, false, true) end
-                    end
-                end
+                if MAP.round == 3 then asked = asked + V.gearLook(id, toEntity(v))
+                elseif not V.have[id] then asked = asked + V.look1(id, toEntity(v)) end
             end
         end
     end
     -- all of them are made black, a few parts in each picture (nobody sees it: his face fills the screen), and are taken to the front. When the world turns white they are what is seen
-    -- (in his last attack they keep their colours: they stand in the light of the cuts)
+    -- (in his last attack they keep their colours: they stand in the light of the cuts). V.dk: all before this one are done
     local FRONT = 7920
     local function darken()
         local n = 0
-        for i = 1, V.n do
+        for i = V.dk or 1, V.n do
             local q = V[i]
             while not q.hidden and not q.done and q.k < seqLen(q.parts) do
                 if n >= CONFIG.WHITE_LOOK or over() then return end
                 q.k, n = q.k + 1, n + 1
                 local p, j, w = q.parts[q.k], (q.k - 1) * 6, q.look
                 w[j + 1], w[j + 2] = call(p, "getSortingLayer")
-                if not V.ball then w[j + 3], w[j + 4], w[j + 5], w[j + 6] = call(p, "getColor") end
+                if not V.ball then
+                    local r, g, b, a = call(p, "getColor")
+                    if fin(r) and fin(g) and fin(b) and fin(a) and a < 0.05 and r + g + b < 0.05 then r, g, b, a = 1, 1, 1, 1 end          -- (never painted, see unseen)
+                    w[j + 3], w[j + 4], w[j + 5], w[j + 6] = r, g, b, a
+                end
                 if fin(w[j + 3]) then call(p, "setColor", 0, 0, 0, fin(w[j + 6]) and w[j + 6] or 1) end
                 if fin(w[j + 2]) then call(p, "setSortingLayer", "Default", FRONT + clamp(w[j + 2], -8, 8)) end
             end
+            if i == (V.dk or 1) then V.dk = i + 1 end
         end
     end
     -- they look as they did before (it was interrupted, or nobody is to be deleted)
@@ -701,6 +1007,21 @@ do
             end
         end
         q.k = 0
+    end
+    -- (it was interrupted: the chips he had switched off go on)
+    function V.wakeUp()
+        for i = 1, seqLen(V.off) do if not S.gone[V.off[i]] then BUD.n = BUD.n + 1; pcall(chip.setActivation, V.off[i], 1) end end
+        V.off = {}
+    end
+    -- THIS ONE GOES NOW: its kind is not to come back (40), and every part of it is deleted
+    function V.away(v)
+        V.forbid(v)
+        if v.R then K.erase(v.R)
+        else
+            local O = S.life.objs[v.rid]
+            if O then O.gone = true end
+            deleteAll(v.rid, v.parts, v.claims)
+        end
     end
     -- HIS FACE: the picture is where his head really is, and as big. When the camera cannot get there (the game does not let it so near, it follows something, or you have switched it
     -- off), the picture goes to the middle of the screen and grows until it fills it. g = 0..1
@@ -853,7 +1174,8 @@ do
             if q.R then K.letGo(q.R) end
             V[i] = nil
         end
-        V.n, V.pieces, V.seen, V.have, MAP.list = 0, 0, {}, {}, nil
+        V.wakeUp()
+        V.n, V.pieces, V.seen, V.have, V.gear, MAP.list, MAP.all = 0, 0, {}, {}, {}, nil, nil
         K.night(0, 0, nil, 0.3); K.camBack(0.35)
         for i = 1, seqLen(S.big) do local q = S.big[i]; if q.kind == "wcut" then q.life = min(q.life, S.t - q.t0 + 0.05) end end
         S.shade = 1
@@ -879,6 +1201,7 @@ do
         K.hushSound(0); playCues(C.CUE_WHITENEAR)
         -- everybody it knows cannot move any more; then the rest of the map is looked through
         V.x, V.y, V.feet, V.till, V.seen, V.have, V.n, V.pieces, V.ball = x, y + C.WHITE_AT, y, S.t + all + 0.4, {}, {}, 0, 0, nil
+        V.fresh()
         for _, R1 in pairs(S.life.roots) do
             if R1.x and not R1.gone and inWay(R1.x, R1.y) then V.seen[R1.rid] = true; addOne(R1.rid, R1, R1.parts, R1.x, R1.y, false, R1.piece) end
         end
@@ -993,8 +1316,13 @@ do
             -- is gone, too
             if A.cam then K.camTo(A.zx, A.zy, A.zz * (1 + 0.05 * (C.WHITE_BLACK + q))) end
             V.look(A, C.WHITE_BLACK + q)
-            if not A.again and q > C.WHITE_WHITE * 0.4 then A.again = true; V.lookAnew() end
+            if not A.again and q > C.WHITE_WHITE * 0.4 then A.again = true; V.lookAnew()
+            elseif A.again and not A.third and not MAP.list and A.j >= V.n and S.t > (A.goneT or 0) + 0.05 then
+                A.third = true                              -- (and a last time, when all of them are gone: what somebody held in the hand lies there only now)
+                if A.hit then V.lookAnew() end
+            end
             lookAtMap()
+            if LEFT.n > 0 then sweep() end
             local want, gone = floor(q / min(0.05, (C.WHITE_WHITE - 0.30) / max(1, V.n))) + 1, 0       -- (gone: how many parts in this picture)
             for i = 1, 12 do
                 if A.j < V.n and A.j < want and gone < 30 and (i == 1 or not over()) then
@@ -1003,11 +1331,10 @@ do
                     local v = V[A.j]
                     local R, vx, vy, d = v.R, v.x, v.y, (v.x >= x) and 1 or -1
                     if R then vx, vy = R.x or vx, R.y or vy end
-                    if v.hidden then local O = S.life.objs[v.rid]; if O and not O.gone then K.hurtObj(O, C.WHITE_LAST) end        -- (another creature: it is only hurt, but badly)
-                    elseif C.WHITE_DELETE then
-                        V.forbid(v)
-                        if R then K.erase(R) else local O = S.life.objs[v.rid]; if O then O.gone = true end; deleteAll(v.rid, v.parts) end
-                        V.burn(vx, vy, d, R and 1 or 0.6)
+                    if C.WHITE_DELETE then
+                        V.away(v); A.goneT = S.t
+                        if not v.quiet then V.burn(vx, vy, d, (R or v.crew) and 1 or 0.6) end
+                    elseif v.hidden then local O = S.life.objs[v.rid]; if O and not O.gone then K.hurtObj(O, C.WHITE_LAST) end        -- (another creature: it is only hurt, but badly)
                     else
                         undarken(v)
                         if R then K.cutLiving(R, vx, vy, d, C.WHITE_LAST, (d > 0) and 4 or 176, C.WHITE_PUSH, true, A.j <= 3)
@@ -1016,7 +1343,7 @@ do
                     v.done, A.hit = true, true
                 end
             end
-            if q < C.WHITE_WHITE or A.j < V.n or (MAP.list and q < C.WHITE_WHITE + 0.3) then return end
+            if q < C.WHITE_WHITE or A.j < V.n or (MAP.list or A.hit and not A.third) and q < C.WHITE_WHITE + 0.3 then return end
             log("[Yoru] the white cut: " .. ((V.n == 0) and "nothing was in its way" or V.n .. (C.WHITE_DELETE and " in its way are gone" or " in its way were hit"))
                 .. ((C.LAST_AFTER > 0) and " (" .. S.whites .. " of " .. C.LAST_AFTER .. ")" or ""))
             -- LIGHT AND COLOURS COME BACK, he stands there with the sword stretched out
@@ -1057,7 +1384,8 @@ do
             if q.R then K.letGo(q.R) end
             V[i] = nil
         end
-        V.n, V.pieces, V.seen, V.have, V.ball, MAP.list, S.allWhite, S.negative = 0, 0, {}, {}, nil, nil, nil, nil
+        V.wakeUp()
+        V.n, V.pieces, V.seen, V.have, V.gear, V.ball, MAP.list, MAP.all, S.allWhite, S.negative = 0, 0, {}, {}, {}, nil, nil, nil, nil, nil
         K.night(0, 0, nil, 0.4); K.camBack(0.45)
         K.fire((S.phase == 2 and not S.down) and 1 or 0)
     end
@@ -1077,7 +1405,8 @@ do
         K.glitch(1.6); K.fire(1.5, 1.0); K.blue(all, 1.15)
         K.hushSound(0); playCues(C.CUE_RISE); playCues(C.CUE_BEAT)
         -- whoever stood in the way of the white cut is still there, and still cannot move; now everything else in the ball is looked for, too
-        V.x, V.y, V.feet, V.till, V.seen, V.have, V.ball = x, y + 1.0, y, S.t + all + 0.6, {}, {}, C.LAST_SIZE
+        if not V.crews then V.fresh() end
+        V.x, V.y, V.feet, V.till, V.seen, V.have, V.ball, V.dk = x, y + 1.0, y, S.t + all + 0.6, {}, {}, C.LAST_SIZE, 1
         for i = 1, V.n do
             local q = V[i]
             V.seen[q.rid] = true
@@ -1110,15 +1439,14 @@ do
         if R then vx, vy = R.x or vx, R.y or vy end
         local d = (vx >= V.x) and 1 or -1
         local O = not R and S.life.objs[v.rid]
-        if v.hidden then if O and not O.gone then K.hurtObj(O, C.WHITE_LAST) end
-        elseif C.WHITE_DELETE then
-            V.forbid(v)
-            if R then K.erase(R) else if O then O.gone = true end; deleteAll(v.rid, v.parts) end
+        if C.WHITE_DELETE then V.away(v)
+        elseif v.hidden then if O and not O.gone then K.hurtObj(O, C.WHITE_LAST) end
         else
             undarken(v)
             if R then K.cutLiving(R, vx, vy, d, C.WHITE_LAST, (d > 0) and 30 or 150, C.WHITE_PUSH, true, true) elseif O then K.cutThing(O, d, C.WHITE_LAST, C.WHITE_PUSH) end
         end
         v.done = true
+        if v.quiet then return end
         K.cutLine(vx, vy + 0.2, rand(-80, 80), 6.0, 0.22, 0, 0.6, WHITE)
         if S.t > (V.goneT or -9) then V.goneT = S.t + 0.16; playCues(CONFIG.CUE_BITE); K.smoke(vx, vy, 2.0, 0.5, 0, WHITE, 0.6, 0.9, 0.8) end
     end
@@ -1236,9 +1564,11 @@ do
             local gone = 0                                  -- (how many parts in this picture)
             for i = 1, 12 do
                 local v = V[A.e + 1]
-                if v and q > 0.02 and gone < 30 and (i == 1 or not over()) then A.e = A.e + 1; if not v.done then gone = gone + seqLen(v.parts); V.goneIn(v) end end
+                if v and q > 0.02 and gone < 30 and (i == 1 or not over()) then A.e = A.e + 1; if not v.done then gone = gone + seqLen(v.parts); V.goneIn(v); A.goneT = S.t end end
             end
-            if q < 0.34 or A.e < V.n or (MAP.list and q < 0.6) then return end
+            -- (and once more, when all of them are gone: what somebody held in the hand lies there only now)
+            if not A.third and A.e >= V.n and not MAP.list and S.t > (A.goneT or 0) + 0.05 then A.third = true; V.lookAnew() end
+            if q < 0.34 or A.e < V.n or (MAP.list or not A.third) and q < 0.7 then return end
             log("[Yoru] his last attack: " .. V.n .. (C.WHITE_DELETE and " are gone" or " were hit"))
             A.phase, A.p0 = "back", S.t
             S.allWhite = nil
@@ -1344,10 +1674,11 @@ do
         -- (the hidden things his pictures are painted on: other creatures are made of the same ones, so those are never forbidden)
         B.mine = S.allCar[1] and V.name(S.allCar[1].e)
     end
-    -- THIS ONE IS BEING DELETED: its kind is not to come back. (Never forbidden: loose limbs, what weapons fire, and what nobody could see)
+    -- THIS ONE IS BEING DELETED: its kind is not to come back. (Never forbidden: loose limbs, what weapons fire, what nobody could see, and machines and whatever else other creatures are made
+    -- of: otherwise no save with a chip could be spawned any more)
     function V.forbid(q)
         local B, C = V.B, CONFIG
-        if not (C.BAN and B.ready) or q.hidden then return end
+        if not (C.BAN and B.ready) or q.hidden or q.crew then return end
         B.dead[q.rid] = S.t
         local kind, new = V.name(ent(q.rid)), false
         if kind == "|" or q.piece and not containsAny(kind, C.BAN_THINGS) then return end
@@ -1355,6 +1686,16 @@ do
             local s, n = V.sortOf(q.rid, q.parts, true), min(seqLen(q.parts), 15)
             if s then new = not B.sort[s]; B.sort[s] = max(B.sort[s] or 0, n); B.tell = true else new = not B.any[kind]; B.any[kind] = true end
             B.body[kind] = max(B.body[kind] or 0, n)
+            -- (what it held in its hand may have become a part of it: that has a mechanism of its own, which no limb has)
+            for i = 2, (mechanic and type(mechanic.has) == "function") and seqLen(q.parts) or 0 do
+                local nm = lowName(q.parts[i])
+                if nm ~= "" and not containsAny(nm, C.BODY_WORDS) then
+                    BUD.n = BUD.n + 1
+                    local ok, v = pcall(mechanic.has, q.parts[i]._id)
+                    local k2 = ok and truthy(v) and V.name(q.parts[i])
+                    if k2 and k2 ~= "|" and k2 ~= B.mine and not containsAny(k2, C.BAN_NOT) and not B.thing[k2] then B.thing[k2] = true; log("[Yoru] erased for good, it cannot come back: " .. k2) end
+                end
+            end
         elseif kind ~= B.mine and not containsAny(kind, C.BAN_NOT) then new = not B.thing[kind]; B.thing[kind] = true
         else return end
         B.on = true
@@ -1388,10 +1729,8 @@ do
             end
             return { rid = id, R = R, parts = R.parts, k = 0, t = S.t }
         elseif what == "obj" and thing and parts[1] then
-            -- (what cannot be seen belongs to another creature)
-            local seen = call(parts[1], "isVisible")
-            local _, _, _, al = call(parts[1], "getColor")
-            if seen == 0 or seen == false or fin(al) and al < 0.05 then return nil end
+            -- (what cannot be seen belongs to another creature, and so does what one of mine has marked as its own)
+            if K.otherChips(id) or V.unseen(parts) then return nil end
             -- (and what appears that high above him was asked for by a chip: his own next blade, most likely. If it ever comes down and is not his, it is seen then)
             local _, y = getPos(parts[1])
             if fin(y) and fin(S.A.y) and y > S.A.y + CONFIG.PARK_Y * 0.5 then return nil, true end
@@ -1595,9 +1934,10 @@ do
     -- ON WATCH, as long as anything is forbidden: whoever is in the list and was not there the last time is looked at
     function K.banStep()
         local B, C, act = V.B, CONFIG, S.act
-        if not B.on or act and (act.kind == "white" or act.kind == "last") then return end
+        if act and (act.kind == "white" or act.kind == "last") then return end
         local l, known, n0 = B.list, B.known, BUD.n
         if LEFT.n > 0 and S.t > B.goneT + 0.15 then sweep() end
+        if not B.on then return end
         if B.nq > 0 then V.wipe(n0) end
         while B.nd > 0 and S.t >= B.dueT[1] and BUD.n - n0 < 30 and not over() do
             local id = B.dueId[1]

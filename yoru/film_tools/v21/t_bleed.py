@@ -1,4 +1,5 @@
 # HE BLEEDS OUT IN HIS SECOND FORM: t_bleed.py  (CHIP=..., CASE=clock | walk | run | moves | white | die | first | wake | life | auto | off | dodge)
+import os as os_; HP2 = int(os_.environ.get("HP2", "3000"))
 import os
 CASE = os.environ.get("CASE", "clock")
 ADD = {"first": "", "wake": "DODGE_ON=false", "die": "START_PHASE2=true", "life": "START_PHASE2=true;DRAIN_EVERY=0.25", "white": "START_PHASE2=true;WHITE_COOLDOWN=0.1", "last": "START_PHASE2=true;WHITE_COOLDOWN=0.1;LAST_AFTER=1", "auto": "START_PHASE2=true;START_AUTO=true;DRAIN_EVERY=1",
@@ -21,7 +22,7 @@ def watch(sec, each=None):
 def even(L, every, most=.06): return all(abs(L[i][0] - L[i - 1][0] - every) < most for i in range(1, len(L)))
 kind = lambda: S()["act"] and S()["act"]["kind"]
 if CASE == "clock":
-    secs(.5); check("he has 1000 health", hp() == 1000, hp()); L = watch(21)
+    secs(.5); check("he has %d health" % HP2, hp() == HP2, hp()); L = watch(21)
     check("he loses 20 every 3 seconds", len(L) in (6, 7) and all(d == 20 for _, d in L) and even(L, 3), [(round(t, 2), d) for t, d in L]); check("no dodge is used up", S()["n"]["dodges"] == 0); check("he keeps standing in his own pose", not S()["oneFrame"])
 elif CASE in ("walk", "run"):
     secs(2.0)
@@ -57,11 +58,11 @@ elif CASE == "wake":
         shot(60, i % 2); frames(24)
     check("at 0 health he changes form", kind() == "wake", kind()); t = 0
     while kind() == "wake" and t < 8 * FPS: frame(); t += 1
-    a = now(); check("the second form begins with 1000 health", hp() == 1000 and S()["phase"] == 2, (hp(), S()["phase"])); L = watch(7.5); check("the first loss comes 3 seconds after he stands", len(L) == 2 and abs(L[0][0] - a - 3) < .1, [(round(t - a, 2), d) for t, d in L])
+    a = now(); check("the second form begins with %d health" % HP2, hp() == HP2 and S()["phase"] == 2, (hp(), S()["phase"])); L = watch(7.5); check("the first loss comes 3 seconds after he stands", len(L) == 2 and abs(L[0][0] - a - 3) < .1, [(round(t - a, 2), d) for t, d in L])
 elif CASE == "life":
     secs(.3); a = now(); n = 0
-    while not S()["down"] and n < 20 * FPS: frame(); n += 1
-    check("50 losses and he is down (here 12 times as quick: 0.25 s)", abs((now() - a) / .25 - 50) < 3, "%.2f s" % (now() - a)); T_ = [l for l in logs() if "bleeds out" in l]; check("the log tells it now and then", 8 <= len(T_) <= 11, T_[:2] + T_[-1:])
+    while not S()["down"] and n < (HP2 / 20 * .25 + 8) * FPS: frame(); n += 1
+    check("%d losses and he is down (here 12 times as quick: 0.25 s)" % (HP2 / 20), abs((now() - a) / .25 - HP2 / 20) < 3 + HP2 / 1000, "%.2f s" % (now() - a)); T_ = [l for l in logs() if "bleeds out" in l]; check("the log tells it now and then", HP2 / 125 <= len(T_) <= HP2 / 90, T_[:2] + T_[-1:])
 elif CASE == "auto":
     d = [0, 0, None]; WHAT = []
     def each(t):
@@ -73,7 +74,7 @@ elif CASE == "auto":
     H = [Living(-6.0 - 3 * i, own=1, name="Living melon") for i in range(int(os.environ.get("MORE", "0")))]
     watch(25, each); print("   AUTO: %.1f s in moves, %d moves, health %d, livings left %d | %s" % (d[0] / FPS, d[1], hp(), sum(1 for R in S()["life"]["roots"].values() if R["x"] and not R["gone"] and not R["dead"]), " ".join(WHAT))); check("AUTO played", d[1] >= 2)
 elif CASE == "off":
-    secs(1.0); L = watch(10); check("switched off (%s) he loses nothing" % ADD, not L and hp() == 1000, (hp(), L))
+    secs(1.0); L = watch(10); check("switched off (%s) he loses nothing" % ADD, not L and hp() == HP2, (hp(), L))
 elif CASE == "dodge":
     secs(4.0); h0 = hp(); S()["drainAt"] = now() + .2; L = watch(.5); c = S()["cd"]["dodge"]; check("a loss is no dodge", S()["n"]["dodges"] == 0 and len(L) == 1, (S()["n"]["dodges"], c)); shot(20, 0); secs(.3); check("a bullet is still dodged right after it", S()["n"]["dodges"] == 1 and hp() == h0 - 20, (S()["n"]["dodges"], h0, hp()))
 finish("BLEED (%s)" % CASE)

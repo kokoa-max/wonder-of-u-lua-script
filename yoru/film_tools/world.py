@@ -35,6 +35,13 @@ DPRE = DPRE.replace('return "Default", __ORD[self._id] or 5 end', 'return __SLN[
 DPRE = DPRE.replace("if c then return c[1], c[2], c[3] end return 1, 1, 1 end", "if c then return c[1], c[2], c[3], c[4] end return 1, 1, 1, 1 end", 1)
 DPRE = DPRE.replace('if el == "joy1" and gate == "Joystick Direction" then return __JX, __JY end', 'if el == "joy1" and gate == "Joystick Direction" then return __JX, __JY end\n    if el == "joy1" and gate == "Joystick Activation" then return __JA end', 1); assert "__JA end" in DPRE
 DPRE = "__JA = 0; __TC = 0; __TUI = 0; __PD = 0\n" + DPRE + "\nif type(input) ~= 'table' then input = {} end\ninput.touchCount = function() return __TC end; input.touchStartedOverUI = function(i) return __TUI end; input.pointerDown = function() return __PD end\n"
+# what else the game can tell: is it a chip (and what is it called), does it have a mechanism, is it frozen, and buttons only on a panel. __CHIPS[id] = its name, __MECH[id], __PADS[id]; __CHSW = what was switched
+DPRE = DPRE.replace("getElements = function(id) return {", "getElements = function(id) if id ~= 999 and not __PADS[id] then return {} end return {", 1); assert "not __PADS[id]" in DPRE
+DPRE = "__CHIPS = {}; __MECH = {}; __PADS = {}; __CHSW = {}\n" + DPRE.replace("    e.freeze = function(self, v) __FRZ[self._id] = v end", "    e.freeze = function(self, v) __FRZ[self._id] = v end\n    e.isFrozen = function(self) return __FRZ[self._id] == 1 and 1 or 0 end", 1) + """
+chip = %s
+if type(mechanic) == "table" then mechanic.has = function(id) return __MECH[id] and 1 or 0 end end
+""" % ("nil" if os.environ.get("CHIPLIB") == "none" else "{ has = function(id) return __CHIPS[id] and 1 or 0 end, getName = function(id) return __CHIPS[id] end, setActivation = function(id, v) __CHSW[id] = v end }")
+assert "e.isFrozen" in DPRE
 exec(open('hh_raw.py').read())
 LUA = os.environ.get("CHIP", "/home/user/yoru/yoru.lua")
 SRC = open(LUA, encoding="utf-8").read().replace("EXPOSE_STATE = false", "EXPOSE_STATE = true")

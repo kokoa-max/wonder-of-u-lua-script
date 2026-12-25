@@ -11,7 +11,7 @@ if CASE == "crowd": XS = [D * (1.6 + .62 * i) * (-1) ** i for i in range(12)] + 
 L = [Living(D * x, own=1 if i % 2 == 0 else -1, size=[1, 1.15, .85, 1.3, 1][i % 5], name="Living melon") for i, x in enumerate(XS)]
 start(SRC + "\n__yoru_k = K\n"); secs(2.0)
 B = [] if CASE == "alone" or SMALL else [crate_at(D * x) for x in ((5.6, 1.4, -2.0, -7.2, 3.6) if CASE != "crowd" else [(-1) ** i * (1.3 + .5 * i) for i in range(20)])]
-far = crate_at(40.0); cam = crate_at(D * 1.9, 1.5, "Camera"); tile = w.spawn_entity("crate", D * 3.2, -0.26, dynamic=False, scale_x=0.5, scale_y=0.5); tile.name = "Block"; lua = crate_at(D * 7.0, .3, "Lua Chip")
+far = crate_at(40.0); cam = crate_at(D * 1.9, 1.5, "Camera"); tile = w.spawn_entity("crate", D * 3.2, -0.26, dynamic=False, scale_x=0.5, scale_y=0.5); tile.name = "Block"; G["__FRZ"][tile.entity_id] = 1; lua = crate_at(D * 7.0, .3, "Lua Chip")
 [G["__SCL"].__setitem__(c.entity_id, r._lua.table(1, 1)) for c in CRATES]; box_c = (0.7, 0.5, 0.2, 1.0)
 if B: G["__COL"][B[0].entity_id] = r._lua.table(*box_c)
 if CASE == "noapi": r._lua.execute("camera = nil")
@@ -53,7 +53,7 @@ if CASE != "stops": check("the white cut goes over into it, and it goes through 
 if CASE == "stops": check("whoever is still there looks as before", not black() and not moved(), (black()[:3], moved()[:3], alive()))
 elif CASE == "hurt": check("nobody is deleted", all(a == 14 for a in alive()), alive()); check("...but everybody in the ball is hurt", all(b.hp() < 50 for b in L[:4]), [round(b.hp()) for b in L])
 elif CASE != "alone": check("everybody is gone, only the far one is not", [a == 0 for a in alive()] == [x != 24.0 for x in XS] + ([True] if new else []), alive()); check("all boxes are gone", not any(valid(b) for b in B), [valid(b) for b in B])
-check("far box, camera, the piece of the floor, the chip: still there", all(valid(c) for c in (far, cam, tile, lua)), [valid(c) for c in (far, cam, tile, lua)])
+now_ = [bool(valid(c)) for c in (far, tile, cam, lua)]; check("the far box and the floor stay" + ("" if CASE in ("hurt", "stops") else "; the camera and a chip are gone"), now_ == [True, True, True, True] if CASE == "hurt" else now_[:2] == [True, True] if CASE == "stops" else now_ == [True, True, False, False], now_)
 check("nobody is left black, or in another layer", not black() and not moved(), (black()[:3], moved()[:3])); check("nobody is left frozen", sum(b.frozen() for b in L) == 0, sum(b.frozen() for b in L))
 if B and valid(B[0]): k = G["__COL"][B[0].entity_id]; check("the box has its own colour again", all(abs(k[i + 1] - box_c[i]) < .01 for i in range(3)), [k[i] for i in (1, 2, 3)])
 if CASE != "noapi": c1 = (G["__CAM"][1], G["__CAM"][2], G["__ZOOM"]); check("the camera is where it was", max(abs(a - b) for a, b in zip(c0, c1)) < .002, tuple(round(v, 3) for v in c1))
