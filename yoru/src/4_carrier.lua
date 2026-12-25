@@ -90,7 +90,7 @@ function K.sunk(W, far)
     end
     Gr.backT = S.t
     local old, e = W.e, K.spareTake()
-    if e then BUD.n = BUD.n + 2; ecall(old, "setCollisionEnabled", 0); ecall(old, "delete") end
+    if e then BUD.n, S.n.mine = BUD.n + 2, (S.n.mine or 0) - 1; ecall(old, "setCollisionEnabled", 0); ecall(old, "delete") end
     K.walkerSet(e or old, x, y, 0, 0)
     S.sunk = (S.sunk or 0) + 1
     log("[Yoru] " .. (far and "he fell off the map" or "the ground did not hold him") .. ": he is back " .. where)

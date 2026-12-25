@@ -208,8 +208,13 @@ do
         local c = take(kind)
         if not c then return nil end
         local q = record(c)
-        q.kind, q.life, q.snap, q.n, q.shown = kind, life, nil, -1, false
+        q.kind, q.life, q.snap, q.n, q.shown, q.step = kind, life, nil, -1, false, nil
         list[seqLen(list) + 1] = q
+        return q
+    end
+    function K.big(kind, life, step)                        -- (step: this function draws it instead of its usual one)
+        local q = big(kind, life)
+        if q then q.step = step end
         return q
     end
     -- from xa to xb at the height y: it opens in a moment, burns for `hold` seconds, falls together to one thin blue line, and that stays `after` seconds
@@ -502,7 +507,7 @@ do
             if age >= q.life then K.dropFx(list, i, n); n = n - 1
             else
                 if age >= 0 then
-                    STEP[q.kind](q, age)
+                    (q.step or STEP[q.kind])(q, age)
                     if not q.shown then q.shown = true; sprShow(q.c) end
                 end
                 i = i + 1

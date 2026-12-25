@@ -1287,7 +1287,7 @@ function K.bladesStep()
     for i = seqLen(B.live), 1, -1 do
         local Lv = B.live[i]
         if S.t - Lv.t0 >= CONFIG.BLADE_LIFE then
-            BUD.n = BUD.n + 1; ecall(Lv.e, "delete")
+            BUD.n, S.n.mine = BUD.n + 1, (S.n.mine or 0) - 1; ecall(Lv.e, "delete")
             removeAt(B.live, i)
         end
     end
@@ -1326,11 +1326,11 @@ function K.arrived(requestId, first)
         return
     end
     removeAt(q, k)
-    S.n.mine, S.n.mineT = (S.n.mine or 0) + 1, S.t          -- (one more thing on the map that is his)
+    S.n.mine, S.n.mineT = (S.n.mine or 0) + 1, S.t          -- (one more thing on the map that is his; one less when he throws a blade away)
     if Rq.kind == "hb" or Rq.kind == "spare" then
         local have = S.spare
         if Rq.kind == "hb" then have = S.hb[Rq.slot] and S.hb[Rq.slot].e end
-        if have and isValid(have) then BUD.n = BUD.n + 1; ecall(first, "delete")       -- (there is one already)
+        if have and isValid(have) then BUD.n, S.n.mine = BUD.n + 1, S.n.mine - 1; ecall(first, "delete")       -- (there is one already)
         else
             S.made[first._id] = first
             if Rq.kind == "hb" then K.hbTake(Rq.slot, first) else K.spareSet(first) end

@@ -182,9 +182,9 @@ def snap():
     for b in LIVINGS:
         for n, e in b.p.items():
             k = G["__COL"][e.entity_id]; k = 1 if k is None else tuple(round(k[i], 3) for i in (1, 2, 3))
-            if valid(e): out.append(["melon:" + n, round(e.position_x, 4), round(e.position_y, 4), round(G["__ANG"][e.entity_id] or 0, 2), b.size * b.own, b.size, k, 1, G["__SL"][e.entity_id] or ORDER0[n]])
+            if valid(e) and G["__VIS"][e.entity_id] != 0: out.append(["melon:" + n, round(e.position_x, 4), round(e.position_y, 4), round(G["__ANG"][e.entity_id] or 0, 2), b.size * b.own, b.size, k, 1, G["__SL"][e.entity_id] or ORDER0[n]])
     for c in CRATES:
-        if valid(c): k = G["__COL"][c.entity_id]; out.append(["box", round(c.position_x, 4), round(c.position_y, 4), 0, 1, 1, 1 if k is None else tuple(round(k[i], 3) for i in (1, 2, 3)), 1, G["__SL"][c.entity_id] or 0])
+        if valid(c) and G["__VIS"][c.entity_id] != 0: k = G["__COL"][c.entity_id]; out.append(["box", round(c.position_x, 4), round(c.position_y, 4), round(G["__ANG"][c.entity_id] or 0, 2), round((c.scale_x or .5) / .5, 3), round((c.scale_y or .5) / .5, 3), 1 if k is None else tuple(round(k[i], 3) for i in (1, 2, 3)), 1, G["__SL"][c.entity_id] or 0])
     for cid, o in cars.items():
         if G["__VIS"][cid] != 1: continue
         e = w.entities[cid]; q = G["__SCL"][cid]; k = G["__COL"][cid]

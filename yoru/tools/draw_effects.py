@@ -20,6 +20,7 @@ for k in ('spark', 'web', 'shards', 'smoke', 'night', 'bars', 'flow1', 'flow2', 
 out.append('    line = { %d, %d, long = 496, star = -10.0 },' % size('line'))         # (long, high, wide: how much of it is the cut itself; star: its small star is so many pixels beside the middle)
 out.append('    beam = { %d, %d, long = 490, high = %g },' % (size('beam') + (84 * size('beam')[1] / 176,)))     # (draw_erase.py stores it higher: the same share of it)
 out.append('    wcut = { %d, %d, long = 504, high = 44 },' % size('wcut'))
+import draw_wipe; out.append(draw_wipe.main(TEX))                                                # (the white outline of a living: what is wiped out)
 # his face in the white cut: px as above; tall = so many of its pixels fill the screen from top to bottom; where his neck, his eye and the two ends of the light on the blade are
 q = os.path.join(TEX, 'face.json')
 if not os.path.exists(os.path.join(TEX, 'face.png')):                                # (not drawn yet: a small empty one, bake_face.py makes the real one)

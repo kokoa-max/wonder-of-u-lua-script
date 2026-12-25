@@ -383,14 +383,14 @@ local CONFIG = {
     WHITE_PIECES    = 150,              -- ...and so many loose pieces of bodies that lie about
     WHITE_LAST      = 400, WHITE_PUSH = { 8, 8 },
     -- WHAT HE HAS ERASED CANNOT COME BACK: he remembers the kind of everything his white cut and his last attack have deleted. Spawn something of that kind again, anywhere on the map, and it
-    -- turns black, a white cut goes through it, and it is gone. (Nothing can be taken out of the spawn menu by a script, so it is there for a moment.) Everything is allowed again as soon as you
+    -- turns white, the white cut goes through it, and it is gone. (Nothing can be taken out of the spawn menu by a script, so it is there for a moment.) Everything is allowed again as soon as you
     -- take him off the map; a new Yoru has erased nothing yet
     BAN             = true,             -- (false: it can be spawned again as before)
     BAN_ENDS        = false,            -- true: it ends when he falls at 0 health
-    BAN_WAIT        = 0.10,             -- it is black for so long, then it is gone (seconds)
+    BAN_WAIT        = 0.18,             -- it is white for so long, then the cut comes (seconds)
+    BAN_CUT         = { 36, 0.60, 0.34 },       -- that cut: how long, how thick at first (metres), and after how many seconds it has closed
     BAN_LOOK        = { 0.06, 1.2, 0.3 },       -- he counts what is on the map so often; he looks through all of it at least so often; and so often in a game that
                                         -- cannot count (seconds. The last two five times as long if the game's list is made of objects instead of numbers: that is a lot of garbage)
-    BAN_SHOW        = 3,                -- many at once (a whole house): so many of them get a cut of their own, the others are just gone
     BAN_NOT         = { "bullet", "pellet", "projectile", "casing", "shell", "arrow", "nail|", "laserbeam", "blood", "debris", "splinter" },     -- never forbidden: what weapons fire, blood, splinters
     BAN_THINGS      = { "armchair", "armor", "football", "resizable", "headphone" },    -- (things with a part of a body in their name: a loose limb is never forbidden, but these are)
     LIVING_SORTS    = { "living_melon", "living_pumpkin", "living_corn", "living_apple", "living_cactus", "living_tomato", "living_dragon_fruit", "living_robot", "living_coral" },
@@ -658,7 +658,7 @@ local CONFIG = {
     },
     -- { effect, picture, order of the first, how many }
     FX = {
-        { "night", "night", 7900, 1 }, { "web", "web", 7910, 1 }, { "beam", "beam", 7930, 2 },
+        { "night", "night", 7900, 1 }, { "wmelon", "wmelon", 7905, 1 }, { "web", "web", 7910, 1 }, { "beam", "beam", 7930, 2 },
         { "ball1", "ball1", 7936, 1 },                                  -- (a ball of cuts behind him; ball2: before him)
         { "flow1", "flow1", 7941, 1 }, { "flow2", "flow2", 7943, 1 }, { "flow3", "flow3", 7945, 1 }, { "flow4", "flow4", 7947, 1 },      -- (the golden fire: six moments of it)
         { "flow5", "flow5", 7949, 1 }, { "flow6", "flow6", 7951, 1 },

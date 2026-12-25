@@ -513,16 +513,16 @@ end
 ---------------------------------------------------------------------
 do
     local WHITE, BLACK = { 1, 1, 1 }, { 0, 0, 0 }
-    local LEFT = { n = 0 }                                  -- (what was deleted just now: is it really gone? See sweep)
+    local LEFT = { n = 0, all = 0 }                         -- (what was deleted just now: is it really gone? See sweep. all: how many things he has deleted since the start)
     -- SOMEBODY OR SOMETHING IS GONE FOR GOOD: every part is deleted, one by one, then what is left of it
     local function deleteAll(rid, parts)
         LEFT.n = LEFT.n + 1; LEFT[LEFT.n] = rid
         for i = seqLen(parts), 1, -1 do
             local p = parts[i]
-            if p and p._id then BUD.n = BUD.n + 1; S.gone[p._id] = true; ecall(p, "delete") end
+            if p and p._id then BUD.n, LEFT.all = BUD.n + 1, LEFT.all + 1; S.gone[p._id] = true; ecall(p, "delete") end
         end
         local e = ent(rid)
-        if e and isValid(e) then BUD.n = BUD.n + 1; ecall(e, "delete") end
+        if e and isValid(e) then BUD.n, LEFT.all = BUD.n + 1, LEFT.all + 1; ecall(e, "delete") end
         S.life.cls[rid] = "never"
         S.n.erased = (S.n.erased or 0) + 1
     end
@@ -561,9 +561,12 @@ do
     -- A THING COUNTS WITH ALL ITS SIZE: a house is in the way although its middle is high above the cut. (The game tells the middle and the size of the box round it; should it tell
     -- two corners, that is understood as well.) Never taken: the floor he stands on, what lies deeper than his feet, and what is as big as the map
     -- (piece: a loose piece of a body. It may lie as deep as a living can stand)
-    local function thingInWay(parts, piece)
+    function V.extent(parts, spread)                  -- (it asks six of the parts: the first ones, or, spread, some from everywhere)
         local x0, x1, y0, y1 = 1e9, -1e9, 1e9, -1e9
-        for i = 1, min(seqLen(parts), 6) do
+        local all = seqLen(parts)
+        local n = min(all, 6)
+        for j = 1, n do
+            local i = (spread and n > 1) and 1 + floor((j - 1) * (all - 1) / (n - 1) + 0.5) or j
             local x, y = getPos(parts[i])
             if x then
                 local a, b, c, d = call(parts[i], "getBounds")
@@ -582,6 +585,10 @@ do
                 x0, x1, y0, y1 = min(x0, x - hw), max(x1, x + hw), min(y0, y - hh), max(y1, y + hh)
             end
         end
+        return x0, x1, y0, y1
+    end
+    local function thingInWay(parts, piece)
+        local x0, x1, y0, y1 = V.extent(parts)
         local wide = x1 - x0
         if wide < 0 or max(wide, y1 - y0) > CONFIG.WHITE_HUGE or y1 < V.feet + (piece and V.y - V.feet + CONFIG.WHITE_HIGH[1] or wide > 4 and 0.35 or wide > 2.5 and 0.08 or 0.02) then return false end
         if V.ball then return (V.x - clamp(V.x, x0, x1)) ^ 2 + (V.y - clamp(V.y, y0, y1)) ^ 2 < V.ball ^ 2 end
@@ -739,7 +746,7 @@ do
         { "shards", 2.2, 5.0, 24, 4.6, 3.4, 0.4, -0.5, 0.12, 0.30, 1.22 },
     }
     -- a value along the time: { time, value, time, value, ... }, soft in between
-    V.WAY = { thick = { 0, 1, 0.10, 0.84, 0.26, 0.55, 0.44, 0.24, 0.60, 0.02, 0.70, 0 }, close = { 0, 1, 1.12, 1, 1.28, 0 } }
+    V.WAY = { thick = { 0, 1, 0.10, 0.84, 0.26, 0.55, 0.44, 0.24, 0.60, 0.02, 0.70, 0 }, close = { 0, 1, 1.12, 1, 1.28, 0 }, wipe = { 0, 1, 0.20, 0.72, 0.45, 0.26, 1, 0 } }
     function V.along(t, P)
         for i = 3, 99, 2 do
             local t1 = P[i]
@@ -862,6 +869,7 @@ do
         elseif R and R.x and abs(R.x - x) > 0.3 then dir = (R.x > x) and 1 or -1 end
         K.turnNow(dir)
         local all = C.WHITE_NEAR + C.WHITE_FACE + C.WHITE_FLASH + C.WHITE_BLACK + C.WHITE_WHITE
+        V.wipeOff()                                         -- (40: it needs those pictures itself)
         local A = { kind = "white", t0 = S.t, still = true, faces = true, dir = dir, phase = "near", x = x, y = y, j = 0 }
         S.act = A
         S.cd.white = S.t + C.WHITE_COOLDOWN + all + C.WHITE_BACK
@@ -1246,14 +1254,14 @@ do
 
 ---------------------------------------------------------------------
 -- 40. WHAT HE HAS ERASED CANNOT COME BACK (BAN). No script can take anything out of the game's spawn menu. So he remembers the kind of everything his white cut and his last attack have
---     deleted, and whenever something new of such a kind appears, anywhere on the map, it turns black, a white cut goes through it, and it is gone, too. Whatever was there before the first
+--     deleted, and whenever something new of such a kind appears, anywhere on the map, it turns white, the white cut goes through it, and it is gone, too. Whatever was there before the first
 --     white cut and was not in its way stays, even if it is of the same kind: only what comes later is not allowed to be. It lasts as long as he is on the map (BAN_ENDS: until he falls)
 ---------------------------------------------------------------------
     -- thing: things that are forbidden ("box|crate"); body: how a forbidden living is called, and how many parts it had; sort: forbidden sorts of livings, and how many parts, where the game can
     -- tell them apart (tell), any: where it cannot; known: everything he has seen on the map, and in which look through the list last (pass); dueId, dueT: what to look at a second time, and when;
-    -- dead: what he has deleted, and when; q: what has to go now; of: which living is of which sort
+    -- dead: what he has deleted, and when; q: what has to go now; w: the wipe that is going on; of: which living is of which sort
     function V.banNew()
-        V.B = { on = false, n = 0, known = {}, nk = 0, pass = 0, dueId = {}, dueT = {}, nd = 0, dead = {}, own = 0, lookT = -9, thing = {}, body = {}, sort = {}, any = {}, of = {}, ofT = -9, q = {}, nq = 0, nextT = 0, fullT = 0, goneT = -9, shown = 0 }
+        V.B = { on = false, n = 0, known = {}, nk = 0, pass = 0, dueId = {}, dueT = {}, nd = 0, dead = {}, own = 0, lookT = -9, thing = {}, body = {}, sort = {}, any = {}, of = {}, ofT = -9, q = {}, nq = 0, w = { nextT = -9 }, nextT = 0, fullT = 0, goneT = -9 }
         S.ban = V.B
     end
     V.banNew()
@@ -1378,7 +1386,7 @@ do
                 s = V.sortOf(id, parts)
                 if not (s and B.sort[s]) then return nil end
             end
-            return { rid = id, R = R, parts = R.parts, look = {}, k = 0, t = S.t }
+            return { rid = id, R = R, parts = R.parts, k = 0, t = S.t }
         elseif what == "obj" and thing and parts[1] then
             -- (what cannot be seen belongs to another creature)
             local seen = call(parts[1], "isVisible")
@@ -1387,46 +1395,152 @@ do
             -- (and what appears that high above him was asked for by a chip: his own next blade, most likely. If it ever comes down and is not his, it is seen then)
             local _, y = getPos(parts[1])
             if fin(y) and fin(S.A.y) and y > S.A.y + CONFIG.PARK_Y * 0.5 then return nil, true end
-            return { rid = id, parts = parts, look = {}, k = 0, t = S.t }
+            return { rid = id, parts = parts, k = 0, t = S.t }
         end
         return nil
     end
-    -- it turns black at once (undarken knows how it looked)
-    function V.blacken(q)
-        for k = 1, seqLen(q.parts) do
-            local p, j, w = q.parts[k], (k - 1) * 6, q.look
-            w[j + 3], w[j + 4], w[j + 5], w[j + 6] = call(p, "getColor")
-            if fin(w[j + 3]) then call(p, "setColor", 0, 0, 0, fin(w[j + 6]) and w[j + 6] or 1) end
-            q.k = k
-        end
+    -- IT TURNS WHITE. A script can only make things darker, never lighter. So the thing itself is hidden, and in its place stands a picture that is nothing but white: the outline of a
+    -- living (wmelon, tools/draw_wipe.py), just as big and turned just like it; for a thing the torn picture of the white cut (night), as big as the thing is, or as a whole house
+    function V.hide(q) for k = 1, seqLen(q.parts) do call(q.parts[k], "setVisible", 0); q.k = k end end
+    function V.unhide(q)
+        for k = 1, q.k do local p = q.parts[k]; if p and not S.gone[p._id] then call(p, "setVisible", 1) end end
+        q.k, q.t0 = 0, nil
     end
-    -- and it is gone: a white cut, a second one across it, black flakes and black smoke. Of many at once (a whole house) only the first few are shown
-    function V.refuse(x, y, m)
-        local B, C = V.B, CONFIG
-        if S.t > B.goneT + 0.3 then B.shown = 0 end
-        B.shown = B.shown + 1
-        if B.shown > C.BAN_SHOW or not x then return end
-        local a = rand(24, 66) * ((rand(0, 1) < 0.5) and -1 or 1)
-        K.cutLine(x, y, a, 5.6 * m, 0.24, 0, 0.55, WHITE); K.cutLine(x, y, -a * 0.7, 3.4 * m, 0.18, 0.05, 0.45, WHITE)
-        K.shardsAt(x, y, 2.6 * m, 0.60, 0, BLACK); K.smoke(x, y - 0.2 * m, 2.0 * m, 0.55, 0, BLACK, 0.8, 1, 0.7)
-        if B.shown == 1 then playCues(C.CUE_BAN); K.glitch(0.6) end
-    end
-    function V.wipe(n0)                                     -- (n0: how many calls there were in this picture before. A few of them in each picture, the others wait for the next one)
-        local B, i, waiting = V.B, 1, seqLen(S.req) > 0
-        while i <= B.nq and BUD.n - n0 < 30 do
-            local q, out = B.q[i], false
-            local age = S.t - q.t
-            if S.own[q.rid] then undarken(q); out = true            -- (one of his own blades: the chip itself had asked for it)
-            elseif waiting and not q.R and not q.t0 and age < 0.6 then     -- (he has just asked the game for a blade: perhaps this is it, so wait and see)
-            elseif not q.t0 then q.t0 = S.t; V.blacken(q)
-            elseif S.t - q.t0 >= CONFIG.BAN_WAIT then
-                local x, y = getPos(q.R and K.trunk(q.R) or q.parts[1])
-                if q.R then K.erase(q.R) else local O = S.life.objs[q.rid]; if O then O.gone = true end; deleteAll(q.rid, q.parts) end
-                V.refuse(x, y, q.R and 1 or 0.7)
-                B.goneT, B.dead[q.rid], B.wiped, out = S.t, S.t, (B.wiped or 0) + 1, true
+    function V.figure(r)
+        local E = EFFECT.wmelon
+        if not r.offT then
+            local x, y = getPos(r.low)
+            local hx, hy = getPos(r.head)
+            if x and hx then
+                r.x, r.y, r.a, r.s = x, y, deg(atan2(hy - y, hx - x)) - 90, clamp(sqrt((hx - x) ^ 2 + (hy - y) ^ 2) / E.long, 0.4, 3)
             end
-            if out then B.q[i] = B.q[B.nq]; B.q[B.nq] = nil; B.nq = B.nq - 1 else i = i + 1 end
         end
+        if not r.x then return end
+        local w, k = r.a * D2R, r.offT and clamp((S.t - r.offT) / 0.07, 0, 1) or 0
+        local lx, ly = E.low[1] * r.s, E.low[2] * r.s
+        K.fine(r.c, r.x - lx * cos(w) + ly * sin(w), r.y - lx * sin(w) - ly * cos(w), r.a, r.s / E.px * (1 - 0.5 * k), r.s / E.px, 1, 1, 1, 1 - k)
+    end
+    -- (that picture is solid 6.26 metres wide and 3.13 high, times its size; its torn edge comes on top)
+    function V.block(r)
+        local q = r.who
+        if q and not r.offT then
+            local x, y = getPos(q.parts[1])
+            if x then r.x, r.y = x + r.dx, y + r.dy end
+            if r.turned then local a = call(q.parts[1], "getAngle"); if fin(a) then r.a = a end end
+        end
+        local k = r.offT and clamp((S.t - r.offT) / 0.07, 0, 1) or 0
+        K.fine(r.c, r.x, r.y, r.a, (0.80 * r.w + 0.03) / 6.26, (0.75 * r.h + 0.03) / 3.13 * (1 - 0.7 * k), 1, 1, 1, 1 - k)
+    end
+    -- THE CUT IS THE WHITE CUT'S: the same picture, as long, as slanted, and it gets thin in the same way, only quicker (BAN_CUT)
+    function V.cut(r, age)
+        local E, L = EFFECT.wcut, CONFIG.BAN_CUT
+        local th = L[2] * V.along(age / r.life, V.WAY.wipe) * (1 + 0.05 * sin(S.t * 83))
+        K.fine(r.c, r.x, r.y, r.a, r.f * L[1] / (E.long * TEXEL), max(0.004, th / (E.high * TEXEL)), 1, 1, 1, 1)
+    end
+    function V.shown(step) for i = 1, seqLen(S.big) do local r = S.big[i]; if r.step == step then return r end end end
+    function V.whiten(q)
+        local R, r = q.R, nil
+        if R and seqLen(S.pool.wmelon) > 0 then
+            local low, head = K.partNamed(R, "lowerbody") or K.trunk(R), K.headOf(R)
+            if low and head and low ~= head then
+                r = K.big("wmelon", 3, V.figure)
+                if r then r.low, r.head, r.x, r.offT = low, head, nil, nil end
+            end
+        end
+        if not r then
+            local x0, x1, y0, y1 = V.extent(q.parts, true)
+            if x1 < x0 then return end
+            r = V.shown(V.block)
+            if r and r.offT then r = nil end
+            if r then                                       -- (one more of them: the white grows, if it is not too far away)
+                if x0 > r.x1 + 1.5 or x1 < r.x0 - 1.5 or y0 > r.y1 + 1.5 or y1 < r.y0 - 1.5 then return end
+                r.x0, r.x1, r.y0, r.y1, r.who, r.turned, r.a = min(r.x0, x0), max(r.x1, x1), min(r.y0, y0), max(r.y1, y1), nil, false, 0
+            elseif seqLen(S.pool.night) > 0 then            -- (as long as it is dark, that picture is not free)
+                r = K.big("night", 3, V.block)
+                if not r then return end
+                local p = q.parts[1]
+                local x, y = getPos(p)
+                r.x0, r.x1, r.y0, r.y1, r.who, r.turned, r.a, r.offT = x0, x1, y0, y1, x and q or nil, false, 0, nil
+                r.dx, r.dy = (x0 + x1) / 2 - (x or 0), (y0 + y1) / 2 - (y or 0)
+            else return end
+            r.x, r.y, r.w, r.h = (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, r.x1 - r.x0, r.y1 - r.y0
+            -- a single thing that lies askew: as big as it really is, and turned like it (only if that fits into the box round it: the game may count its size in another way)
+            if r.who and seqLen(q.parts) == 1 then
+                local w, h = call(q.parts[1], "getBaseSize")
+                local sx, sy = call(q.parts[1], "getScale")
+                local a = call(q.parts[1], "getAngle")
+                if fin(w) and fin(h) and fin(sx) and fin(a) then
+                    w, h = abs(w * sx), abs(h * (fin(sy) and sy or sx))
+                    local c, s = abs(cos(a * D2R)), abs(sin(a * D2R))
+                    if abs(w * c + h * s - r.w) < 0.25 * r.w + 0.04 and abs(w * s + h * c - r.h) < 0.25 * r.h + 0.04 then r.w, r.h, r.a, r.turned = w, h, a, true end
+                end
+            end
+        end
+        V.hide(q)
+    end
+    -- the cut comes down: through what is white; through both, if a living and a thing go together
+    function V.refuse(x, y)
+        local C, P, Q = CONFIG, V.shown(V.figure), V.shown(V.block)
+        if P and not P.x then P = nil end
+        P, Q = P or Q, P and Q or nil
+        if P then x, y = P.x, P.y end
+        if x then
+            local f = (x >= S.A.x) and 1 or -1
+            local a = -C.WHITE_SLANT * f
+            if Q and abs(Q.x - x) > 0.5 then
+                local b = deg(math.atan((Q.y - y) / (Q.x - x)))
+                if abs(b) <= 40 then a, x, y = b, (x + Q.x) / 2, (y + Q.y) / 2 end
+            end
+            local own = nil
+            for i = 1, seqLen(S.big) do local r = S.big[i]; if r.kind == "wcut" and r.step ~= V.cut then own = r end end
+            if own then K.cutLine(x, y, a, 12, C.BAN_CUT[3], 0, 0.8, WHITE)      -- (that picture is in use, one of his attacks draws its white line: that line is not taken away)
+            else
+                local r = K.big("wcut", C.BAN_CUT[3], V.cut)
+                if r then r.x, r.y, r.a, r.f = x, y, a, f end
+            end
+        end
+        playCues(C.CUE_BAN); K.glitch(0.6)
+    end
+    function V.whiteGone(at) for i = 1, seqLen(S.big) do local r = S.big[i]; if (r.step == V.figure or r.step == V.block) and not r.offT then r.offT, r.life = at, at - r.t0 + 0.07 end end end
+    -- EVERYTHING FORBIDDEN THAT IS THERE AT THE MOMENT GOES TOGETHER: it turns white, BAN_WAIT later the cut comes down, and it is gone. (The boards of a house are found one after the other: the
+    -- white grows with them, and the cut waits for the last one, but not for long.) What comes after the cut has to wait for the next one.
+    -- n0: how many calls there were in this picture before. Only a few of them are made in each picture, the others wait for the next one
+    function V.wipe(n0)
+        local B, W, waiting, left = V.B, V.B.w, seqLen(S.req) > 0, 0
+        for i = B.nq, 1, -1 do
+            local q, out = B.q[i], false
+            if S.own[q.rid] then V.unhide(q); out = true      -- (one of his own blades: the chip itself had asked for it)
+            elseif BUD.n - n0 >= 30 then if q.t0 then left = left + 1 end
+            elseif not q.t0 then
+                -- (he has just asked the game for a blade: perhaps this is it, so wait and see)
+                if not W.cutT and S.t >= W.nextT and not (waiting and not q.R and S.t - q.t < 0.6) then
+                    q.t0 = S.t; W.t0, W.last = W.t0 or S.t, S.t; left = left + 1
+                    V.whiten(q)
+                end
+            elseif W.cutT then
+                if q.R then K.erase(q.R) else local O = S.life.objs[q.rid]; if O then O.gone = true end; deleteAll(q.rid, q.parts) end
+                B.goneT, B.dead[q.rid], B.wiped, out = S.t, S.t, (B.wiped or 0) + 1, true
+            else left = left + 1 end
+            if out then B.q[i] = B.q[B.nq]; B.q[B.nq] = nil; B.nq = B.nq - 1 end
+        end
+        if left == 0 and W.t0 then V.whiteGone(S.t); W.nextT, W.t0, W.cutT = S.t + 0.10, nil, nil       -- (all of them are gone)
+        elseif W.t0 and not W.cutT and S.t >= min(W.last + CONFIG.BAN_WAIT, W.t0 + CONFIG.BAN_WAIT + 0.35) then
+            local x, y
+            for i = 1, B.nq do local q = B.q[i]; if q.t0 then x, y = getPos(q.R and K.trunk(q.R) or q.parts[1]); break end end
+            W.cutT = S.t; V.refuse(x, y)
+            local n = V.count()                             -- (counted right before they go: see settle)
+            if n then
+                V.settle(n)
+                if B.count and n > B.count + (S.n.mine or 0) - B.own then B.force = true end
+                B.was, B.wasOwn, B.wasAll = n, S.n.mine or 0, LEFT.all
+            end
+        end
+    end
+    function V.wipeOff()                                    -- (it is interrupted: whoever is still there can be seen again)
+        local B = V.B
+        for i = 1, B.nq do V.unhide(B.q[i]) end
+        for i = seqLen(S.big), 1, -1 do local r = S.big[i]; if r.step == V.figure or r.step == V.block or r.step == V.cut then K.dropFx(S.big, i) end end
+        B.w.t0, B.w.cutT, B.w.nextT = nil, nil, S.t
     end
     -- one look at something. If it may stay, it is looked at once more a little later: it may not have been complete yet
     function V.glance(id, new)
@@ -1447,15 +1561,26 @@ do
     end
     -- HAS ANYTHING NEW COME? The game says how many things there are (one number). More of them than at the last look, and not only his own blades: then the list has to be looked through.
     -- (The list itself is a lot of garbage for the game, so he does not ask for it without a reason: now and then all the same, and always in a game that cannot count)
+    function V.count()
+        if not (env and env.entityCount) then return nil end
+        BUD.n = BUD.n + 1
+        local ok, v = pcall(env.entityCount)
+        return ok and fin(v) and v or nil
+    end
+    -- What he wipes out himself makes that number smaller, and somebody new could hide behind it. So it is taken right before and a little after: is it anything but what it must be now, he looks
+    function V.settle(n)
+        local B = V.B
+        if B.was and n ~= B.was - (LEFT.all - B.wasAll) + (S.n.mine or 0) - B.wasOwn then B.force = true end
+        B.was = nil
+    end
     function V.anyNew()
         local B, C, n = V.B, CONFIG, nil
-        if env and env.entityCount then
-            BUD.n = BUD.n + 1
-            local ok, v = pcall(env.entityCount)
-            if ok and fin(v) then n = v end
-        end
+        if B.was and S.t < B.goneT + 0.2 then return false end        -- (they are just going)
+        n = V.count()
         if not n then B.count = nil; return true end
         local own, open = S.n.mine or 0, 0
+        V.settle(n)
+        if B.force then B.count, B.own, B.force = n, own, nil; return true end
         if B.count and S.t < B.fullT then
             local more = n - B.count - (own - B.own)
             if more <= 0 then B.count, B.own = n, own; return false end
@@ -1520,7 +1645,7 @@ do
     function K.banEnd()                                     -- (everything can come back)
         local B = V.B
         if not B.on then return end
-        for i = 1, B.nq do undarken(B.q[i]) end
+        V.wipeOff()
         V.banNew()
         log("[Yoru] what he had erased can come back now")
     end
