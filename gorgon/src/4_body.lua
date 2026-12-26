@@ -1,8 +1,11 @@
 ---------------------------------------------------------------------
--- 5. THE BODIES OF LIVINGS: their fourteen parts are found by name, in the order of ROLES
+-- 5. THE BODIES OF LIVINGS. In the game a living is a chain: its body holds only its head, the head holds the upper body, that one the belly and the two arms, and so on down to the
+--    feet. So its fourteen parts are looked for by name through the whole chain, however it hangs together
 ---------------------------------------------------------------------
 local WANT = {}
 for i = 1, 14 do WANT[string.lower(ROLES[i])] = i end
+-- from the first part to the last: always the one that holds before the one that is held (moving a part can take along everything that hangs on it)
+local CHAIN = { 4, 3, 2, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 }
 -- reads the parts of a living from its root down: R.e[1..14], R.n = how many of the fourteen there are, R.all = everything that hangs on it
 function K.learnParts(R)
     local list, seen, n, i = { R.root }, { [R.id] = true }, 1, 1
@@ -48,7 +51,7 @@ function K.facing(R)
 end
 
 ---------------------------------------------------------------------
--- 6. HIS OWN MELON: made once and learnt; its own look is hidden, his skin is drawn over it
+-- 6. HIS OWN MELON: one of the game's own, made once and learnt. Nothing of it is changed
 ---------------------------------------------------------------------
 local function adopt(e, sure)
     local r = idOf(call(e, "getRoot")) or idOf(e)
@@ -81,10 +84,10 @@ end
 function K.askMelon()                                   -- (a new one is made, with its bandage as at the start)
     S.melon, S.tries, S.askT, S.lost = nil, 0, -99, nil
     S.want = CONFIG.START_BANDAGED and 0 or 1
-    S.off, S.open, S.f = S.want, S.want, 1
+    S.off, S.open = S.want, S.want
 end
 local function goneNow(why)                             -- his melon is gone: his pictures go too (the statues and what flies about stay)
-    S.melon, S.lost, S.shown, S.ready, S.target = nil, true, false, false, nil
+    S.melon, S.lost, S.ready, S.target = nil, true, false, nil
     for _, P in pairs(PIC) do for i = 1, seqLen(P) do if not P[i].used then hide(P[i]) end end end
     log("[Gorgon] " .. why .. ": the button makes a new one")
 end
@@ -115,14 +118,6 @@ function K.melon()
         if S.t - R.t0 > 8 then goneNow("this is no melon he can use") end
         return
     end
-    -- its own look is hidden, a few parts for each picture, and again now and then (once his skin is there to be seen instead)
-    if S.shown and (R.hid or 0) < 14 then
-        for _ = 1, 3 do
-            R.hid = (R.hid or 0) + 1
-            if R.hid <= 14 and R.e[R.hid] then call(R.e[R.hid], "setVisible", 0) end
-        end
-        if R.hid >= 14 then R.hid, R.hidT = 14, S.t + 3 end
-    elseif R.hidT and S.t >= R.hidT then R.hid, R.hidT = 0, nil end
     if S.t >= (R.lookT or 0) then
         R.lookT = S.t + 0.4
         if not isValid(R.e[1]) and not isValid(R.e[3]) and not isValid(R.e[4]) then
@@ -142,132 +137,84 @@ function K.melon()
 end
 
 ---------------------------------------------------------------------
--- 7. WHERE HIS BODY IS, SMOOTHLY. The phone draws about 60 pictures a second, but the game moves bodies only 40 times a second. Seen from my pictures a walking melon jumps,
---    jumps, stands still, jumps ... So the script keeps the last two places of every part and draws him on the way between them, one step of the body behind. Nobody can see
---    that he is 25 thousandths of a second late, because his real body is hidden
+-- 7. WHERE HIS BODY IS. His real body is to be seen, so whatever lies on it has to be exactly where it is, in every picture. The game moves bodies 40 times a second and draws up to
+--    120 pictures a second: in most pictures nothing has moved. Three questions tell that (his head, the part that moved most the last time, and one of the others in turn), and only
+--    then the parts that carry something are read again
 ---------------------------------------------------------------------
-local D = { x = {}, y = {}, a = {}, ok = {} }           -- where each part is drawn in this picture
+local D = { x = {}, y = {}, a = {}, ok = {} }           -- where each part is
 do
-    local A, B = { x = {}, y = {}, a = {}, t = 0 }, { x = {}, y = {}, a = {}, t = 0 }      -- the step before the last one, and the last one
-    local C = { H = CONFIG.BODY_STEP, ph = 0, k = nil, askT = 0, still = 0, n = 0 }         -- the steps come at ph + a whole number x H
-    local function readAll(R, t)
-        A, B = B, A
-        for i = 1, 14 do
-            local e = R.e[i]
-            local x, y = nil, nil
-            if e and not R.gone[i] then x, y = getPos(e) end
-            if x then
-                local a = call(e, "getAngle")
-                B.x[i], B.y[i], B.a[i] = x, y, fin(a) and a or (A.a[i] or 0)
-                R.missing[i] = nil
-            else
-                B.x[i] = nil
-                if e and not R.gone[i] then
-                    R.missing[i] = (R.missing[i] or 0) + 1
-                    if R.missing[i] >= 4 then R.gone[i] = true end                              -- (this part has been destroyed)
-                end
-            end
+    local CARRY = { 4, 3, 2, 1, 12, 5, 6 }              -- the parts that carry something: head, chest, belly, hips, forearm, thigh, shin
+    local C = { turn = 0, hot = 2 }
+    local function read(R, i, turnToo)                  -- gives how far it has gone (metres; its turn counts too)
+        local e = R.e[i]
+        if not e or R.gone[i] then D.ok[i] = false; return 0 end
+        local x, y = getPos(e)
+        if not x then
+            C.miss[i] = (C.miss[i] or 0) + 1
+            if C.miss[i] >= 4 then R.gone[i] = true end -- (this part has been destroyed)
+            D.ok[i] = false
+            return 1
         end
-        B.t = t
+        C.miss[i] = nil
+        local d = D.ok[i] and abs(x - D.x[i]) + abs(y - D.y[i]) or 1
+        if turnToo then
+            local a = call(e, "getAngle")
+            if fin(a) then d = d + (D.a[i] and abs(near180(a - D.a[i])) * 0.003 or 1); D.a[i] = a end
+        end
+        D.x[i], D.y[i], D.ok[i] = x, y, true
+        return d
     end
-    -- how long is a step of the body in this game? The game says it; and the mean of 24 steps in a row shows it
-    local function stepLength(t, moved)
-        if t >= C.askT and not C.learnt then
-            C.askT = t + 2
-            local ok, v = false, nil
-            if env and env.fixedDeltaTime then ok, v = pcall(env.fixedDeltaTime) end
-            if ok and fin(v) and v > 0.004 and v < 0.05 and abs(v - C.H) > 1e-5 then C.H, C.k = v, nil end
-        end
-        if not moved then return end
-        if C.from and t - C.lastT < 0.07 then C.n = C.n + 1 else C.from, C.n = t, 0 end
-        C.lastT = t
-        if C.n >= 24 then
-            local mean = (t - C.from) / C.n
-            if abs(mean - C.H) > 0.1 * C.H and mean > S.dt * 1.15 then C.H, C.k, C.learnt = clamp(mean, 0.004, 0.05), nil, true end
-            C.from, C.n = t, 0
-        end
+    local function moved(R, i)
+        local e = R.e[i]
+        if not e or R.gone[i] then return false end
+        local x, y = getPos(e)
+        return not x or not D.ok[i] or abs(x - D.x[i]) + abs(y - D.y[i]) > 0.0003
     end
     function K.body()
         local R = S.melon
         if not R or not (R.e[1] and R.e[3]) then return end
-        local t = S.t
         local fresh = R.id ~= C.id
-        if fresh then C.id = R.id; R.missing = {} end
-        -- has the body made a step since the last picture? Two parts tell it, and all the others in turn
-        local moved = fresh
-        C.turn = (C.turn or 0) % 14 + 1
-        for q = 1, 3 do
-            local i = q == 1 and 1 or q == 2 and 4 or C.turn
-            if not moved and R.e[i] and not R.gone[i] then
-                local x, y = getPos(R.e[i])
-                if not x then moved = true
-                elseif B.x[i] == nil or abs(x - B.x[i]) + abs(y - B.y[i]) > (q < 3 and 0.0002 or 0.002) then moved = true end
-            end
+        if fresh then C.id, C.miss = R.id, {}; for i = 1, 14 do D.ok[i], D.a[i] = false, 0 end end
+        C.turn = C.turn % 14 + 1
+        local c = C.turn
+        local lazy = false
+        for i = 1, 7 do if CARRY[i] == c then lazy = true end end
+        local go = fresh or moved(R, 4) or (C.hot ~= 4 and moved(R, C.hot)) or (lazy and c ~= 4 and c ~= C.hot and moved(R, c))
+        if go then
+            local most, md = C.hot, 0.0002
+            for k = 1, 7 do local i = CARRY[k]; local d = read(R, i, true); if d > md and i ~= 4 then most, md = i, d end end
+            C.hot = most
         end
-        stepLength(t, moved)
-        local k = floor((t - C.ph) / C.H + 1e-6)
-        if C.k == nil then C.k = k - 1 end
-        if moved then
-            if k <= C.k then C.ph = t - (C.k + 1) * C.H; k = C.k + 1 end                    -- (it came earlier than expected: the clock of the steps is put right)
-            C.k, C.still = k, 0
-            readAll(R, C.ph + k * C.H)
-            if fresh then for i = 1, 14 do A.x[i], A.y[i], A.a[i] = B.x[i], B.y[i], B.a[i] end end
-            if B.t - A.t > C.H * 3 or B.t <= A.t then A.t = B.t - C.H end                  -- (after a rest it comes from where it has rested)
-        elseif k > C.k then
-            C.still = C.still + 1
-            if C.still <= 2 then C.ph = t - k * C.H + 0.0004 else C.k = k end               -- (it is due but not there yet: it comes later than expected; or he rests)
-        end
-        local tr = t - C.H
-        local u = (B.t and A.t and B.t > A.t) and clamp((tr - A.t) / (B.t - A.t), 0, 1) or 1
-        for i = 1, 14 do
-            local x1, x2 = A.x[i], B.x[i]
-            if x2 then
-                if x1 and abs(x2 - x1) + abs(B.y[i] - A.y[i]) < 1.5 then
-                    D.x[i], D.y[i] = x1 + (x2 - x1) * u, A.y[i] + (B.y[i] - A.y[i]) * u
-                    D.a[i] = A.a[i] + near180(B.a[i] - A.a[i]) * u
-                else D.x[i], D.y[i], D.a[i] = x2, B.y[i], B.a[i] end
-                D.ok[i] = true
-            else D.ok[i] = false end
-        end
-        -- the ground under him (the lowest sole), how upright he is, and whether he lies there or is dead
+        if fresh then for i = 1, 14 do read(R, i, true) end elseif not lazy then read(R, c, false) end    -- (the others are only needed to know where the ground is)
+        -- the ground under him (the lowest sole), how upright he is, and whether he is dead
         local lo = 1e9
         for i = 1, 14 do if D.ok[i] and D.y[i] < lo then lo = D.y[i] end end
         S.floor = lo - 0.035 * R.size
-        local up = D.ok[1] and D.ok[3] and (D.y[3] - D.y[1]) / (0.352 * R.size) or 0
         S.limp = R.dead or false
-        S.lying = up < 0.4
         if D.ok[1] then S.parkY = D.y[1] + CONFIG.PARK_UP end
         S.ready = true
     end
 end
 
 ---------------------------------------------------------------------
--- 8. HIS SKIN: a melon at the top, scales at the bottom, and the coils of the snakes on it
+-- 8. WHAT LIES ON HIS BODY: the coils of the snakes, and the golden one's tail
 ---------------------------------------------------------------------
 local ROLE = {}
 for i = 1, 14 do ROLE[ROLES[i]] = i end
 do
-    local SKIN = { { "b_lower", 1 }, { "b_middle", 2 }, { "b_upper", 3 }, { "b_leg_f", 5 }, { "b_shin_f", 6 }, { "b_foot_f", 7 }, { "b_leg_b", 8 }, { "b_shin_b", 9 }, { "b_foot_b", 10 },
-        { "b_arm_f", 11 }, { "b_hand_f", 12 }, { "b_arm_b", 13 }, { "b_hand_b", 14 } }
-    local function on(kind, i, lx, ly, m, da)           -- a picture that sits on part i, lx forward and ly up from its middle
-        local c = PIC[kind] and PIC[kind][1]
+    local function on(c, i, lx, ly, m)                  -- a picture that sits on part i, lx forward and ly up from its middle
         if not c then return end
         if not D.ok[i] then hide(c); return end
         local z, a = S.melon.size, D.a[i]
-        local x, y = D.x[i], D.y[i]
-        if lx ~= 0 or ly ~= 0 then
-            local ca, sa = cos(a * D2R), sin(a * D2R)
-            lx, ly = lx * m * z, ly * z
-            x, y = x + lx * ca - ly * sa, y + lx * sa + ly * ca
-        end
-        draw(c, x, y, a + (da or 0), z * m, z)
+        local ca, sa = cos(a * D2R), sin(a * D2R)
+        lx, ly = lx * m * z, ly * z
+        draw(c, D.x[i] + lx * ca - ly * sa, D.y[i] + lx * sa + ly * ca, a, z * m, z)
     end
-    function K.skin()
+    function K.coils()
         local R = S.melon
         if not (R and S.ready and SCAN.done) then return end
         local m = R.face
-        for i = 1, 13 do on(SKIN[i][1], SKIN[i][2], 0, 0, m) end
-        for i = 1, seqLen(CONFIG.COILS) do local q = CONFIG.COILS[i]; on(q[1], ROLE[q[2]], q[3], q[4], m) end
+        for i = 1, seqLen(CONFIG.COILS) do local q = CONFIG.COILS[i]; on(PIC[q[1]] and PIC[q[1]][1], ROLE[q[2]], q[3], q[4], m) end
         -- the golden one's tail hangs behind his leg and curls a little
         local q = CONFIG.TAIL_AT
         local i, c = ROLE[q[1]], PIC.g_tail[1]
@@ -280,7 +227,5 @@ do
                 draw(c, D.x[i] + lx * ca - ly * sa, D.y[i] + lx * sa + ly * ca, a + (m > 0 and th or 180 - th), z, z * m)
             else hide(c) end
         end
-        S.shown = true                                  -- (now the melon's own look can be hidden)
     end
 end
-

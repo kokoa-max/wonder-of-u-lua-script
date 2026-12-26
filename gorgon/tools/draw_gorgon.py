@@ -1,4 +1,5 @@
-"""Draws every picture of the Gorgon (my own art, from the old Greek stories of the gorgons). One dot = half a dot of the game's own melon.
+"""Draws every picture of the Gorgon (my own art, from the old Greek stories of the gorgons). One dot = half a pixel of the game's own melon.
+The melon itself is the game's: here are only the snakes, the bandage and the light in his eye.
 Usage: python draw_gorgon.py <textures dir>      (needs Pillow and numpy)"""
 import math, os, random, sys
 import numpy as np
@@ -28,8 +29,8 @@ def ends(a):
     """the ends of a piece are round and have no rim, so two pieces that meet at an angle look like one body"""
     a[0, 0] = a[0, -1] = a[-1, 0] = a[-1, -1] = 0; return a
 def hair_link(k, thin=False):
-    """a piece of a thin snake: 6 dots of its way (and 3 more under its neighbours), 5 dots thick (4 for the neck), its back on top with a zigzag, its belly below"""
-    q = KIND[k]; h = 4 if thin else 5; n = 9; a = np.zeros((h, n, 4), np.uint8)
+    """a short straight piece of a thin snake: 7 dots of its way (and 3 more under its neighbours), 5 dots thick, its back on top with a zigzag, its belly below"""
+    q = KIND[k]; h = 4 if thin else 5; n = 10; a = np.zeros((h, n, 4), np.uint8)
     for x in range(n):
         z = (x + 4) % 6
         back = (q["p"], q["p"], q["p"], q["b"], q["h"], q["b"])[z]; mid = (q["b"], q["p"], q["b"], q["m"], q["m"], q["m"])[z]; bel = q["L"] if z % 2 else q["l"]
@@ -39,20 +40,6 @@ def hair_link(k, thin=False):
 SNAKE_SHUT = ["..oooooo...", ".obbhbbboo.", "obbpbbyebbo", "obmmmmyymmo", "omLlLlLlLoo", ".ooooooooo."]
 SNAKE_OPEN = ["...ooooo....", "..obhbbboo..", ".obpbbyebbo.", "obbmmmyymmmo", "obmrrtrrrtoo", "obmRrrrr....", "obmRRTTTTTT.", "obLlrrtr..T.", ".oLlLlLloo..", "..oooooooo.."]
 
-def big_link(k, T=8, wide=1.0):
-    """a piece of the big snake: 8 dots of its way (and 4 more under its neighbours), 8 dots thick: its back above with a chain of diamonds, its belly below"""
-    q = KIND[k]; n = 12; a = np.zeros((T, n, 4), np.uint8); mid = (T - 3) / 2
-    for x in range(n):
-        z = abs(((x - 2) % 8) - 3.5)                        # 0.5 in the middle of a diamond, 3.5 between two of them
-        for y in range(T):
-            if y in (0, T - 1): c = q["o"]
-            elif y >= T - 3: c = (q["L"] if x % 4 else q["l"]) if y == T - 3 else (q["l"] if x % 4 else mix(q["l"], q["o"], .3))
-            else:
-                d = abs(y - mid) + z
-                c = q["h"] if d < 1.2 else q["p"] if d < 2.8 else (q["m"] if y > 1 else q["b"])
-            a[y, x] = c + (255,)
-    a = ends(a); a[0, 1] = a[0, -2] = a[-1, 1] = a[-1, -2] = q["o"] + (255,)
-    return Image.fromarray(a)
 def big_tail():
     """the end of the big snake: 20 dots long, getting thinner"""
     q = KIND["g"]; n, T = 22, 8; a = np.zeros((T, n, 4), np.uint8)
@@ -91,13 +78,73 @@ BIG_OPEN = [
     "..olLLLLLLLtLoo..",
     "...ollLLLLLlloo..",
     "....ooooooooo...."]
-def along(im, zb, pts, T, k, s0=0.0, z0=0.0, belly=False, fade=(0, 0)):
-    """draws a snake T dots thick along a smooth curve through the points; what comes later lies on top"""
+
+# ---------------------------------------------------------------- long curved pieces: a snake drawn along a line, dot by dot
+def arc(L, th, n=200, ext=2.0):
+    """a curve from (0,0) to (L,0) (dots, y up) that turns th degrees in all; th > 0 = it bulges up. It goes on ext dots at both ends. Gives points (x, y, s)"""
+    t = math.radians(th); out = []
+    if abs(t) < 1e-3: return [(x, 0.0, x) for x in np.linspace(-ext, L + ext, n)]
+    R = L / (2 * math.sin(t / 2)); S = R * t; cx, cy = L / 2, -R * math.cos(t / 2)
+    for s in np.linspace(-ext, abs(S) + ext, n):
+        a = math.pi / 2 + t / 2 - s / R; out.append((cx + R * math.cos(a), cy + R * math.sin(a), s))
+    return out
+def bez(P, n=240):
+    """a smooth curve through the points, with the way along it"""
+    Q = [P[0]] + list(P) + [P[-1]]; C = []
+    for i in range(1, len(Q) - 2):
+        p0, p1, p2, p3 = (np.array(Q[i + j], float) for j in (-1, 0, 1, 2))
+        for t in np.linspace(0, 1, n // (len(P) - 1), endpoint=False): C.append(.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+    C.append(np.array(Q[-2], float)); s, out = 0.0, []
+    for i, c in enumerate(C):
+        if i: s += math.hypot(*(c - C[i - 1]))
+        out.append((c[0], c[1], s))
+    return out
+def rows_small(q, v, s, T, off):
+    """the colour of a thin snake at v (from -T/2 = its back to T/2 = its belly) and s along it"""
+    z = int(math.floor(s + off)) % 6; r = int(math.floor((v + T / 2) / T * 5)); r = max(0, min(4, r))
+    back = (q["p"], q["p"], q["p"], q["b"], q["h"], q["b"])[z]; mid = (q["b"], q["p"], q["b"], q["m"], q["m"], q["m"])[z]; bel = q["L"] if z % 2 else q["l"]
+    return (q["o"], back, mid, bel, q["o"])[r]
+def rows_big(q, v, s, T, off):
+    y = v + T / 2; z = abs(((s + off) % 8) - 4); mid = (T - 3) / 2 + .5
+    if y < 1 or y > T - 1: return q["o"]
+    if y > T - 3: return (q["L"] if int(s + off) % 4 else q["l"]) if y < T - 2 else (q["l"] if int(s + off) % 4 else mix(q["l"], q["o"], .3))
+    d = abs(y - mid) + z; return q["h"] if d < 1.3 else q["p"] if d < 2.9 else (q["m"] if y > 2 else q["b"])
+def tube(k, C, T, W, H, ox, oy, rows, T1=None, off=0.0, caps=(True, True), shade0=0):
+    """draws a snake along the curve C into a picture W x H dots; the point (0,0) of the curve is at (ox, oy), y up. T1 = how thick it is at its end; round caps have no rim"""
+    q = KIND[k]; a = np.zeros((H, W, 4), np.uint8); P = np.array([(c[0], c[1]) for c in C]); S = np.array([c[2] for c in C]); T1 = T1 or T; L = S[-1] - S[0]
+    for j in range(H):
+        for i in range(W):
+            x, y = i + .5 - ox, oy - (j + .5); d = np.hypot(P[:, 0] - x, P[:, 1] - y); m = int(d.argmin()); u = (S[m] - S[0]) / L; t = T + (T1 - T) * u
+            m0, m1 = max(0, m - 1), min(len(P) - 1, m + 1); tx, ty = P[m1] - P[m0]; r = math.hypot(tx, ty) + 1e-9; tx, ty = tx / r, ty / r; dx, dy = x - P[m][0], y - P[m][1]; v = dx * ty - dy * tx      # v > 0: right of its way = its belly side (it goes to the right)
+            al = dx * tx + dy * ty
+            if m in (0, len(P) - 1) and abs(al) > .35: continue
+            if abs(v) >= t / 2: continue
+            e = min(S[m] - S[0], S[-1] - S[m]); end0 = S[m] - S[0] < S[-1] - S[m]
+            if (caps[0] if end0 else caps[1]) and e < 1.2 and abs(v) > t / 2 - 1.25 + e * .55: continue                                # round ends
+            c = rows(q, v, S[m], t, off)
+            if shade0 and end0 and e < shade0: c = mix(c, q["o"], .5 * (1 - e / shade0))
+            a[j, i] = c + (255,)
+    return a
+def paste(a, b, x, y):
+    """puts picture b (with holes) over a, its left top corner at (x, y)"""
+    h, w = b.shape[:2]
+    for j in range(h):
+        for i in range(w):
+            if b[j, i, 3] and 0 <= y + j < a.shape[0] and 0 <= x + i < a.shape[1]: a[y + j, x + i] = b[j, i]
+def body(k, L, th, T, rows, off=0.0, ext=2.0, T1=None, shade0=0):
+    """a curved piece: its picture's middle is the middle between its two joints"""
+    C = arc(L, th, ext=ext); h = max(abs(c[1]) for c in C); W = int(math.ceil(L / 2 + ext)) * 2 + 2; H = int(math.ceil(h + T / 2 + .6)) * 2
+    return Image.fromarray(tube(k, C, T, W, H, W / 2 - L / 2, H / 2, rows, T1, off, shade0=shade0))
+def snake_head(k, G, W, H, ox, oy, neck, T, T1, hx, hy, rows, off):
+    """a head that looks to the right; its neck comes from below on the left and bends into it"""
+    pal = dict(KIND[k]); pal.update(RED); a = np.zeros((H, W, 4), np.uint8); paste(a, tube(k, bez(neck), T, W, H, ox, oy, rows, T1, off=off, caps=(True, False)), 0, 0); paste(a, np.asarray(grid(G, pal)), hx, hy); return Image.fromarray(a)
+def along(im, zb, pts, T, k, s0=0.0, z0=0.0, fade=(0, 0), ball=False):
+    """draws a snake T dots thick along a smooth curve through the points; what comes later lies on top; ball = with round ends"""
     q = KIND[k]; H, W = im.shape[:2]; P = [pts[0]] + list(pts) + [pts[-1]]; C = []
     for i in range(1, len(P) - 2):
         p0, p1, p2, p3 = (np.array(P[i + j], float) for j in (-1, 0, 1, 2))
         for t in np.linspace(0, 1, 60, endpoint=False): C.append(.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
-    C.append(np.array(P[-2], float)); s = s0; n = len(C)
+    C.append(np.array(P[-2], float)); s = s0; n = len(C); total = sum(math.hypot(*(C[i + 1] - C[i])) for i in range(n - 1))
     for i in range(n):
         d = C[min(i + 1, n - 1)] - C[max(i - 1, 0)]; L = math.hypot(*d) + 1e-9; nx, ny = -d[1] / L, d[0] / L
         if i: s += math.hypot(*(C[i] - C[i - 1]))
@@ -105,6 +152,7 @@ def along(im, zb, pts, T, k, s0=0.0, z0=0.0, belly=False, fade=(0, 0)):
         for j in range(-int(T * 3), int(T * 3) + 1):
             v = j / 6.0
             if abs(v) > T / 2: continue
+            if ball and abs(v) > T / 2 - 2.2 + min(i, n - 1 - i) * total / n: continue
             x, y = int(C[i][0] + nx * v), int(C[i][1] + ny * v)
             if not (0 <= x < W and 0 <= y < H): continue
             z = z0 - abs(v) * .001
@@ -121,15 +169,12 @@ def along(im, zb, pts, T, k, s0=0.0, z0=0.0, belly=False, fade=(0, 0)):
             if dim > 0: c = mix(c, q["o"], min(.75, dim))
             im[y, x] = c + (255,)
 def mane():
-    """the thick mass of bodies on his scalp, out of which the living heads grow (34 x 30 dots, his head's middle at 17, 20)"""
-    W, H = 36, 34; im, zb = np.zeros((H, W, 4), np.uint8), np.full((H, W), -99.0); z = 0
-    for k, pts in (("b", ((8, 27), (3, 24), (4, 19), (9, 20))), ("a", ((9, 23), (2, 20), (3, 14), (10, 15))), ("b", ((9, 17), (3, 14), (6, 8), (12, 12))), ("b", ((26, 13), (27, 6), (21, 5), (19, 12))),
-                   ("a", ((11, 13), (6, 9), (11, 4), (15, 11))), ("a", ((24, 13), (23, 4), (16, 5), (16, 12))), ("b", ((17, 12), (15, 6), (10, 7), (10, 13))), ("a", ((29, 14), (31, 9), (26, 7), (23, 13))), ("a", ((8, 21), (6, 17), (9, 13), (12, 13)))):
-        z += 1; along(im, zb, pts, 5, k, s0=z * 1.7, z0=z)
+    """the nest of bodies on his scalp, out of which the living heads grow. It lies behind the melon's own head (20 x 20 dots, its middle at 20, 20 of this picture): what is to be seen is a row of loops round its top and its back"""
+    W, H = 40, 40; im, zb = np.zeros((H, W, 4), np.uint8), np.full((H, W), -99.0); z = 0; c = 20
+    for k, pts in (("b", ((-7, 5), (-13, 4), (-13.5, -2), (-7, -3))), ("b", ((-7, -5), (-13, -8), (-11.5, -14.5), (-5, -12))), ("b", ((-9, 5), (-11, 12), (-5, 14), (-3, 6))), ("b", ((-1, 6), (0, 13), (6.5, 13), (7, 6))),
+                   ("a", ((-7, 1), (-15.5, 0), (-15, -8), (-7, -8))), ("a", ((-6, 9), (-14, 11), (-15.5, 5), (-7, 3))), ("a", ((-6, 6), (-6, 15), (1.5, 15), (2, 6))), ("a", ((4, 6), (4, 14.5), (11.5, 13.5), (9.5, 5)))):
+        z += 1; along(im, zb, [(c + x, c - y) for x, y in pts], 5, k, s0=z * 1.7, z0=z)
     return rim(im, KIND["a"]["o"])
-def turn(k, W, H, pts, T, fade=(3, 3)):
-    """a turn of a snake round a part of his body: it comes out from behind on one side and goes behind on the other"""
-    im, zb = np.zeros((H, W, 4), np.uint8), np.full((H, W), -99.0); along(im, zb, pts, T, k, fade=fade); return rim(im, KIND[k]["o"])
 def rim(im, col):
     """a dark line all round it"""
     H, W = im.shape[:2]; on = im[..., 3] > 0; o = im.copy()
@@ -137,141 +182,26 @@ def rim(im, col):
         for x in range(W):
             if on[y, x] and any(not (0 <= y + j < H and 0 <= x + i < W) or not on[y + j, x + i] for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))): o[y, x] = col + (255,)
     return Image.fromarray(o)
-def turns(k, W, H, L, T, fade=(3, 3)):
-    """several turns of one snake in one picture"""
-    im, zb = np.zeros((H, W, 4), np.uint8), np.full((H, W), -99.0)
-    for i, pts in enumerate(L): along(im, zb, pts, T, k, s0=i * 11.0, z0=i, fade=fade)
+def wound(k, w, L, T):
+    """a snake wound round a part of his body that is w dots wide: L = how high each turn is (dots from the picture's middle), rising to the front; round ends that stick out on both sides"""
+    W, H = w + 8, int(2 * max(abs(y) for y in L) + T + 9); im, zb = np.zeros((H, W, 4), np.uint8), np.full((H, W), -99.0); r = w / 2 + .6; cx, cy = W / 2, H / 2
+    for i, y in enumerate(L): along(im, zb, [(cx - r, cy - y + .6), (cx - r * .45, cy - y + 2.4), (cx + r * .2, cy - y + 1.4), (cx + r, cy - y - 2.6)], T, k, s0=i * 11.0 + 2, z0=i, fade=(1.6, 1.6), ball=True)
     return rim(im, KIND[k]["o"])
 
-# ---------------------------------------------------------------- his head (26 x 26 dots; the game's own head is the 20 x 20 in its middle), looking to the right
-SKIN = dict(o=(18, 30, 22), D=(34, 58, 40), d=(50, 84, 50), m=(72, 116, 60), l=(102, 150, 74), h=(142, 186, 96), s=(12, 18, 16))
-# his upper half is a melon like all others: its rind goes from a dark rim over three rings to a light middle. Further down single scales grow out of it, more and more of them
-RIND = dict(o=(60, 78, 17), a=(104, 133, 29), b=(120, 153, 33), c=(138, 175, 38), h=(166, 203, 66), n=(92, 118, 26), k=(74, 94, 20))
-def smooth(v): v = max(0.0, min(1.0, v)); return v * v * (3 - 2 * v)
-def dice(*k):
-    """always the same number between 0 and 1 for the same place"""
-    h = 2166136261
-    for v in k: h = ((h ^ (int(v) & 0xffff)) * 16777619) & 0xffffffff
-    h ^= h >> 13; h = (h * 1274126177) & 0xffffffff; return ((h ^ (h >> 16)) & 0xffff) / 65535
-def scale_dot(x, y, lit):
-    """a dot of his snake skin: rows of little scales, each row half a scale further"""
-    q = SKIN; r = y // 2; k = (x + (2 if r % 2 else 0)) % 4; t = y % 2; c = q["m"] if lit > .42 else q["d"]
-    if t == 1 and k in (0, 1): c = q["d"] if lit > .42 else q["D"]
-    if t == 0 and k == 2: c = q["l"] if lit > .42 else q["m"]
-    return c
-def is_scale(x, y, p, seed=0):
-    """has this place a scale already? p = 0 nothing but rind, 1 = scales everywhere. A scale comes or stays away as a whole"""
-    if p <= 0: return False
-    if p >= 1: return True
-    r = y // 2; return dice((x + (2 if r % 2 else 0)) // 4, r, seed) < p
-def rind_dot(x, d, y, lit, marks, seed=0):
-    """a dot of melon rind: d = how far it is from the nearest edge (dots); marks = how many little dents"""
-    q = RIND; c = q["o"] if d < 2 else q["a"] if d < 4 else q["b"] if d < 6 else q["c"]
-    bx, by = x // 2, y // 2                                # the marks are as big as the pixels of the game's melons
-    if d >= 2:
-        v = dice(bx, by // 2, 7 + seed)
-        if v < marks: c = q["n"] if v > marks * .45 else q["k"]
-        elif v > 1 - marks * .5: c = mix(c, q["h"], .55)
-    return mix(c, q["h"], .16 * max(0, lit - .6) / .4) if d >= 2 and lit > .6 else c
-def head(mouth):
-    """a melon's head with fangs; scales only where the snakes grow. mouth: 0 shut, 1 wide open: he hisses"""
-    q, k = RIND, SKIN; W = H = 26; A = [[None] * W for _ in range(H)]; low = 24 if mouth else 23
-    def inside(x, y):
-        if mouth and 17 <= y <= 20 and x > 21: return False                     # (his mouth is open at the front)
-        if not (3 <= x <= 22 and 3 <= y < low): return False
-        return not ((x < 5 or x > 20) and (y < 5 or y >= low - 2))              # the corners are cut like on every melon
-    def edge(x, y):
-        return next((n for n in range(1, 7) if not all(inside(x + i * n, y + j * n) or mouth and x > 16 and 15 < y < 22 and i > 0 for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1)))), 7) - 1
-    for y in range(H):
-        for x in range(W):
-            if not inside(x, y): continue
-            lit = (x - 3) / 20 * .55 + (1 - (y - 3) / 20) * .5; p = smooth(1.25 - (y - 3) / 6.5 - (x - 3) / 60) if y < 12 else smooth(.75 - (x - 3) / 5 - (y - 11) / 14); d = edge(x, y)
-            if is_scale(x, y, p, 3): c = k["o"] if d < 1 else scale_dot(x, y, lit)
-            else: c = rind_dot(x, d, y, lit, .10 if x < 12 else .03, 5)
-            A[y][x] = c
-    P = lambda x, y, c: A[y].__setitem__(x, c)
-    dk, dn = (30, 40, 14), (46, 60, 18)
-    for x in range(14, 23): P(x, 7, q["h"] if x > 15 else q["c"])                 # a heavy brow over his eye
-    for x in range(13, 23): P(x, 8, dk)
-    for y, xs in ((9, range(13, 23)), (10, range(12, 23)), (11, range(12, 23)), (12, range(13, 23))):
-        for x in xs: P(x, y, dn if y < 12 and x < 22 else dk)                    # (the dark hollow of his eye; the open eye is a picture of its own)
-    for x in range(14, 22): P(x, 13, q["k"])
-    for x in range(15, 21): P(x, 14, q["h"] if x % 3 else q["c"])
-    F, F2, R, r2 = (248, 242, 218), (206, 198, 164), (150, 26, 40), (78, 14, 26)
-    if not mouth:
-        for x in range(9, 23): P(x, 17, dn if x > 9 else q["k"])
-        for x in range(10, 22): P(x, 18, q["n"])
-        for x in (14, 19): P(x, 18, F); P(x + 1, 18, F); P(x, 19, F); P(x + 1, 19, F2); P(x, 20, F2)
-    else:
-        for y, xs in ((16, range(11, 23)), (17, range(10, 22)), (18, range(10, 22)), (19, range(11, 22)), (20, range(11, 22)), (21, range(12, 22))):
-            for x in xs: P(x, y, r2 if y in (16, 17) else R)
-        for x in range(10, 23): P(x, 15, dk)
-        for x in (13, 19): P(x, 16, F); P(x + 1, 16, F); P(x, 17, F); P(x + 1, 17, F2); P(x, 18, F); P(x, 19, F2)
-        for x in (15, 18): P(x, 21, F); P(x, 20, F2)
-        for x in range(12, 22): P(x, 22, q["b"] if x % 3 else q["h"])
-        for x in range(12, 21): P(x, 23, q["o"])
-        for x in (12, 13, 14, 15, 16, 17): P(x, 20 if x < 14 else 19, (232, 58, 74))
-    a = np.zeros((H, W, 4), np.uint8)
-    for y in range(H):
-        for x in range(W):
-            if A[y][x]: a[y, x] = tuple(A[y][x]) + (255,)
-    return Image.fromarray(a)
-EYE = ["..gggggg..", ".gyyKKyyg.", "gyWWKKWWyg", "gyWWKKWWyg", ".gyyKKyyg.", "..gggggg.."]
-EYEPAL = dict(g=(126, 190, 40), y=(214, 250, 92), W=(253, 255, 222), K=(16, 24, 10))
-def glow(n=64, col=(206, 255, 120), top=150, pw=2.0):
+# ---------------------------------------------------------------- the light in his eye: a shining ring round the black dot that is the eye of every melon, and its shine in steps
+EYE = [".gyyg.", "gY..Yg", "gY..Yg", ".gyyg."]
+EYEPAL = dict(g=(150, 214, 44), y=(222, 252, 98), Y=(253, 255, 206))
+def light(n=20, col=(196, 255, 96)):
     a = np.zeros((n, n, 4), np.uint8); c = (n - 1) / 2
     for y in range(n):
         for x in range(n):
-            r = math.hypot(x - c, y - c) / c
-            if r < 1: a[y, x] = col + (int(top * (1 - r) ** pw),)
+            r = math.hypot(x - c, (y - c) * 1.12); al = 150 if r < 3.6 else 96 if r < 5.2 else 54 if r < 7.2 else 24 if r < 9.3 else 0
+            if al and not (abs(x - c) < 1 and abs(y - c) < 1): a[y, x] = col + (al,)
+    e = np.asarray(grid(EYE, EYEPAL)); y0, x0 = (n - 4) // 2, (n - 6) // 2
+    for y in range(4):
+        for x in range(6):
+            if e[y, x, 3]: a[y0 + y, x0 + x] = e[y, x]
     return Image.fromarray(a)
-
-# ---------------------------------------------------------------- his body: a melon at the top, a snake at the bottom, and a slow change from one to the other
-def change(y):
-    """how much of him is scales at this height (y = dots under his neck: 0..58 is his trunk, ..84 his thighs, ..110 his shins)"""
-    return smooth((y - 47) / 50.0)
-def part(W, H, pad, wide, p_at, belly=None, shade=1.0, y0=0, claws=None, marks=.06, seed=0, stripes=()):
-    """a part W x H dots; pad = dots more at its top and bottom (under its neighbours); wide(y) = its own shape; p_at(y) = how much of it is scales;
-    belly(y) = so wide are the pale plates of a snake's belly in front; y0 = where it begins on the whole trunk, so the pattern goes on from part to part"""
-    k = SKIN; hh = H + 2 * pad; a = np.zeros((hh, W, 4), np.uint8)
-    for y in range(hh):
-        yy = y - pad; x0, x1 = wide(yy); Y = yy + y0; p = p_at(yy); bw = belly(yy) if belly else 0
-        for x in range(x0, x1 + 1):
-            d = min(x - x0, x1 - x); u = (x - x0) / max(1, x1 - x0); lit = .3 + .6 * u; sc = is_scale(x, Y + 40, p, 11 + seed)
-            if bw and x > x1 - 1 - bw and d >= 1:
-                m = Y % 5; c = (206, 208, 142) if m not in (0, 4) else (166, 172, 108) if m == 4 else (108, 120, 72)
-                if x == x1 - bw: c = mix(c, k["D"], .35)
-                if x == x1 - 1: c = mix(c, (244, 242, 196), .4)
-            elif d == 0: c = mix(RIND["o"], k["o"], smooth(p * 1.6 - .2))
-            elif d == 1 and p < .5: c = mix(RIND["o"], scale_dot(x, Y + 40, lit), smooth(p * 1.6)) if not sc else scale_dot(x, Y + 40, lit)
-            elif sc:
-                c = scale_dot(x, Y + 40, lit)
-                for sy, sx0, sx1 in stripes:                # the dark stripes on his back
-                    if sy <= yy < sy + 2 and sx0 <= x < sx1: c = k["D"] if y % 2 else mix(k["D"], k["o"], .4)
-            else:
-                c = rind_dot(x, d if d > 1 else 2, Y + 40, lit, marks, seed)
-                if p > .12: c = mix(c, k["l"], min(.45, p * .6))                    # the rind itself turns greener too
-            if shade != 1: c = tuple(int(v * shade) for v in c)
-            a[y, x] = tuple(c) + (255,)
-    for x, y, c in claws or (): a[y + pad, x] = c + (255,)
-    return Image.fromarray(a)
-CL = (226, 220, 188); CD = (120, 112, 84)
-def body_parts():
-    P = {}
-    P["upper"] = part(16, 20, 1, lambda y: (2, 13) if y < 0 else (1, 14) if y < 2 else (0, 15), lambda y: 0, seed=1)
-    P["middle"] = part(16, 20, 1, lambda y: (0, 15), lambda y: change(y + 20), y0=20, seed=1)
-    P["lower"] = part(16, 18, 1, lambda y: (0, 15) if y < 15 else (1, 14), lambda y: change(y + 40), y0=40, seed=1)
-    full = lambda y: 1; none = lambda y: 0; bone = lambda L, sh: [(x, y, tuple(int(v * sh) for v in c)) for x, y, c in L]
-    for n, sh in (("f", 1.0), ("b", .66)):
-        # his arms are a melon's arms
-        P["arm_" + n] = part(9, 26, 1, lambda y: (1, 7) if y < 1 else (0, 8), none, shade=sh, seed=2, marks=.09)
-        P["hand_" + n] = part(10, 26, 1, lambda y: (0, 8) if y < 18 else (0, 9), none, shade=sh, seed=3, marks=.09)
-        # his legs are a snake's skin, with claws on the feet
-        P["leg_" + n] = part(9, 26, 1, lambda y: (0, 8), lambda y: change(58 + y), shade=sh, seed=4, y0=58, marks=.09, stripes=((12, 1, 4), (18, 1, 5)))
-        P["shin_" + n] = part(8, 26, 1, lambda y: (0, 7), lambda y: change(84 + y), shade=sh, seed=5, stripes=((11, 1, 5), (18, 1, 4)))
-        P["foot_" + n] = part(15, 6, 0, lambda y: (0, 7) if y < 1 else (0, 10) if y < 2 else (0, 12) if y < 3 else (0, 13), full, shade=sh, claws=bone(((13, 3, CL), (14, 4, CL), (14, 5, CL), (13, 5, CL), (11, 5, CL), (12, 5, CD), (9, 5, CL), (10, 5, CD)) + tuple((x, 5, SKIN["o"]) for x in range(0, 9)), sh))
-    return P
-
 def star(n=40, col=(226, 255, 170)):
     """a glint with four rays"""
     a = np.zeros((n, n, 4), np.uint8); c = (n - 1) / 2
@@ -298,28 +228,27 @@ def band():
     for x, y in ((15, 3), (16, 2), (17, 2), (18, 3), (16, 4), (17, 5), (15, 5), (18, 4)): a[y, x] = mix(q["g"], q["c"], .35) + (255,)      # his eye shines through the cloth
     return Image.fromarray(a)
 def tail(n, end=False):
-    """a piece of a loose end, 9 long and 5 wide; the last one is frayed"""
-    q = LIN; W, H = 9, 5; a = np.zeros((H, W, 4), np.uint8)
+    """a piece of a loose end: 11 dots of its way (and 3 more under its neighbour), 5 wide; the last one is frayed"""
+    q = LIN; W, H = 14, 5; a = np.zeros((H, W, 4), np.uint8)
     for x in range(W):
         for y in range(H):
             c = q["o"] if y in (0, H - 1) else q["d"] if y == 1 else q["c"] if (x + y + n) % 4 else q["b"]
             if (x + 3 * n) % 7 == 0 and y in (2, 3): c = q["a"]
             a[y, x] = c + (255,)
     if end:
-        for y, m in ((0, 5), (1, 7), (2, 8), (3, 6), (4, 4)): a[y, m:] = 0
-        for y, x in ((1, 6), (2, 7), (3, 5)): a[y, x] = q["o"] + (255,)
+        for y, m in ((0, 9), (1, 12), (2, 13), (3, 11), (4, 8)): a[y, m:] = 0
+        for y, x in ((1, 11), (2, 12), (3, 10), (1, 10), (3, 9)): a[y, x] = q["o"] + (255,)
     return Image.fromarray(a)
 KNOT = [".ooooo.", "odccbbo", "ocdbaco", "obaodco", "ocbbcbo", ".ooooo."]
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    save(head(0), "head"); save(head(1), "head_hiss"); save(grid(EYE, EYEPAL), "eye"); star().resize((160, 160), Image.BILINEAR).save(os.path.join(OUT, "glint.png")); glow(96, top=215, pw=2.6).save(os.path.join(OUT, "glow.png"))
-    for n, im in body_parts().items(): save(im, "b_" + n)
-    save(band(), "band"); save(grid(KNOT, LIN), "knot"); save(tail(0), "tail1"); save(tail(1), "tail2"); save(tail(2, True), "tail3")
+    star().resize((160, 160), Image.BILINEAR).save(os.path.join(OUT, "glint.png")); save(light(), "glow"); save(band(), "band"); save(grid(KNOT, LIN), "knot"); save(tail(0), "tail1"); save(tail(1, True), "tail2")
+    neck, big_neck = ((-1.2, -3.4), (0.6, -1.2), (3.6, .6), (7.5, .9)), ((-2.6, -1.8), (.8, -.6), (5.4, 1.0), (11.5, 1.4))
     for k in "ab":
-        save(hair_link(k), "h%s_link" % k); save(hair_link(k, True), "h%s_neck" % k)
-        pal = dict(KIND[k]); pal.update(RED); save(grid(SNAKE_SHUT, pal), "h%s_head" % k); save(grid(SNAKE_OPEN, pal), "h%s_bite" % k)
-    pal = dict(KIND["g"]); pal.update(RED); save(big_link("g"), "g_link"); save(big_link("g", 7), "g_neck"); save(big_tail(), "g_tail"); save(grid(BIG_SHUT, pal), "g_head"); save(grid(BIG_OPEN, pal), "g_bite")
-    save(turn("g", 28, 18, ((5, 8), (4, 12), (9, 13), (18, 9), (23.5, 5.5), (23, 9)), 8), "g_coil1"); save(turn("g", 28, 18, ((5, 8), (4, 12), (10, 12.5), (19, 9), (23.5, 5.5), (23, 8)), 8, (3, 0)), "g_coil2")
-    save(turn("g", 20, 15, ((4, 7), (3, 10.5), (8, 11), (14, 7), (16.5, 4), (16, 7)), 7), "g_thigh")
-    save(turns("a", 18, 22, (((3, 5.5), (2.5, 8.5), (7, 9), (12, 6), (15, 3), (15, 5.5)), ((3, 13.5), (2.5, 17), (7, 17.5), (12, 14), (15, 10.5), (15, 13))), 5), "a_arm"); save(turn("b", 18, 13, ((3, 6), (2.5, 9), (7, 9.5), (12, 6.5), (15, 3.5), (15, 6)), 5), "b_arm"); save(mane(), "mane")
+        save(body(k, 10, 80, 5, rows_small), "h%s_a" % k); save(body(k, 9, -80, 5, rows_small, off=1.5, T1=4.6), "h%s_b" % k)
+        for n, G, hx, hy in (("head", SNAKE_SHUT, 6, 4), ("bite", SNAKE_OPEN, 6, 2)): save(snake_head(k, G, 18, 14, 2.0, 8.0, neck, 4.4, 4.0, hx, hy, rows_small, 2.0), "h%s_%s" % (k, n))
+    save(hair_link("b"), "hb_link")
+    save(body("g", 15, -84, 8, rows_big, off=2, ext=3.0, T1=7.4), "g_b"); save(body("g", 14, 84, 7.4, rows_big, off=1, ext=3.0, T1=6.8), "g_a"); save(big_tail(), "g_tail")
+    for n, G, hx, hy in (("head", BIG_SHUT, 9, 7), ("bite", BIG_OPEN, 9, 5)): save(snake_head("g", G, 26, 22, 3.4, 12.6, big_neck, 6.6, 6.2, hx, hy, rows_big, 1.0), "g_" + n)
+    save(wound("g", 16, (-4.6, 4.6), 8), "g_coil"); save(wound("g", 8, (0,), 7), "g_thigh"); save(wound("a", 10, (-3, 3), 5), "a_arm"); save(wound("b", 8, (-3, 3), 5), "b_arm"); save(mane(), "mane")
     print("drawn")

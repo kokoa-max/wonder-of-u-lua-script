@@ -1,6 +1,6 @@
-"""Build "Gorgon Melon.melsave": one Lua chip (stored frozen and unbreakable, wired to itself), the game's Living trigger, ten silent synthesizers, the panel with
-its button (two pictures at the same place, TAKE OFF and PUT ON: the chip shows one of them) and one hidden one-part holder for each picture. The melon itself is made
-by the script when the save is spawned. Everything (pictures, drawing orders, names, speed) is read from the script, so the save always matches it.
+"""Build "Gorgon Melon.melsave": one Lua chip (stored frozen and unbreakable, wired to itself), silent synthesizers, the panel with its button (two pictures at the
+same place, TAKE OFF and PUT ON: the chip shows one of them) and one hidden one-part holder for each picture. The melon itself is the game's own one: the script asks
+the game for it when the save is spawned. Everything (pictures, drawing orders, names, speed) is read from the script, so the save always matches it.
 Usage: python build_gorgon.py <gorgon.lua> <textures dir> <out.melsave>      (needs melon-lua, Pillow and my melon_tools)"""
 import io, json, os, re, sys, tempfile, zipfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "melon_tools"))
@@ -15,25 +15,23 @@ def one(pat): m = re.search(pat, code); assert m, pat; return m.group(1)
 NAME, TPS = one(r'\n    NAME\s*= "([^"]+)"'), int(one(r"\bTICKS\s*=\s*(\d+)"))
 SYNTHS = re.findall(r'"(\w+)"', one(r"\bSYNTH_INPUTS\s*= \{([^}]*)\}")); assert 1 <= len(SYNTHS) <= 20
 SOUND_LIMIT = float(one(r"\bSOUND_LIMIT\s*= (\d+)"))
-INP = {k: one(k + r'\s*= "(\w+)"') for k in ("CHIP_INPUT", "PAD_INPUT", "TRIGGER_INPUT", "LIVING_INPUT")}
+INP = {k: one(k + r'\s*= "(\w+)"') for k in ("CHIP_INPUT", "PAD_INPUT")}
 WORDS = dict(re.findall(r'(\w+) = "([A-Z ]+)"', one(r"BUTTON_NAMES\s*= \{([^}]*)\}"))); assert set(WORDS) == {"off", "on"}, WORDS
 png = lambda n: open(os.path.join(tex, n + ".png"), "rb").read()
-def picture_of(kind):                         # (pieces that are drawn in two places of the drawing order share one picture: hb_link2 uses hb_link)
+def picture_of(kind):                         # (pieces that are drawn in two places of the drawing order share one picture: ha_head2 uses ha_head)
     return kind if os.path.exists(os.path.join(tex, kind + ".png")) else kind[:-1]
 t = code[code.index("    PICS = {"):]; t = t[:t.index("\n    },")]
-pics = [(int(o) + 10 * i, picture_of(k)) for k, o, n in re.findall(r'\{ "(\w+)", (\d+), (\d+) \}', t) for i in range(int(n))]
+pics = [(int(o) + 10 * i, picture_of(k)) for k, o, n in re.findall(r'\{ "(\w+)", (-?\d+), (\d+) \}', t) for i in range(int(n))]
 assert len({o for o, _ in pics}) == len(pics), "two holders share a drawing order"
-assert len(pics) * TPS <= 7750, ("more than the real game takes", len(pics), TPS)      # (126 x 61 = 7686 ran on the user's phone, 183 x 60 = 10980 was too much)
+assert len(pics) <= 100, ("too many pictures", len(pics))      # (125 of them brought up the game's MEMORY OVERLOAD window in version 1; what counts is how many of them the script moves)
 for o, k in pics: w, h = Image.open(os.path.join(tex, k + ".png")).size; assert w <= 512 and h <= 512, (k, w, h)
 from lupa.lua52 import LuaRuntime as _L; _e = _L().eval('function(s) local f, e = load(s); return e or "" end')(code); assert _e == "", "the script does not compile: " + _e
 
 s = MelsaveSession()
 chip = s.add_lua_chip(code, x=0.0, y=-1.0, title=NAME, tps=TPS, instruction_cost=1000000,
-    inputs=[{"name": n, "type": "entity"} for n in SYNTHS + [INP["PAD_INPUT"], INP["CHIP_INPUT"], INP["TRIGGER_INPUT"]]] + [{"name": INP["LIVING_INPUT"], "type": "array_entity"}],
+    inputs=[{"name": n, "type": "entity"} for n in SYNTHS + [INP["PAD_INPUT"], INP["CHIP_INPUT"]]],
     outputs=[{"name": "show_off", "type": "number"}, {"name": "show_on", "type": "number"}])
 s.connect(chip, "entity", chip, INP["CHIP_INPUT"], name=INP["CHIP_INPUT"])
-trig = s.add_item(252, x=0.0, y=0.0)           # the game's Living trigger: every living near him (the script moves it along with him)
-s.connect(trig, "entity array", chip, INP["LIVING_INPUT"], name=INP["LIVING_INPUT"]); s.connect(trig, "entity", chip, INP["TRIGGER_INPUT"], name=INP["TRIGGER_INPUT"])
 for i, n in enumerate(SYNTHS): s.connect(s.add_item(262, x=0.8 + 0.6 * i, y=-1.0), "entity", chip, n, name=n)
 ui = UIControllerBuilder()
 HANDLE = {g: ui.add_button(WORDS[g], x=0, y=0, text=WORDS[g]) for g in ("off", "on")}
@@ -56,19 +54,17 @@ def gate_inputs(so, values, most={}, on=1.0):  # sets what is stored in a device
         try: fp.append(float(gd.get("Value", 0.0)))
         except (TypeError, ValueError): pass
     m["mechanicSerializedInputs"] = json.dumps(gates); m["floatParameters"] = fp; m["activationInput"] = on; so["mechanicData"] = json.dumps(md) if text else md
-n = {252: 0, 262: 0, 507707712: 0, 2046689600: 0}
+n = {262: 0, 507707712: 0, 2046689600: 0}
 for c in data["saveObjectContainers"]:
     so = c["saveObjects"]; oid = so.get("objectId")
     if oid in n: n[oid] += 1
-    if oid == 252:                             # the Living trigger: hidden, switched on
-        so["addData"] = [{"type": "Mechanics.Tools.RangerMode", "fieldName": "RangerMode", "fieldData": "Living"}]; so.update(HIDDEN); gate_inputs(so, {"activation": 1, "hide": 1, "sizeX": 30, "sizeY": 12})
     if oid == 262: so.update(HIDDEN); gate_inputs(so, {"wave type": 0, "volume": 100, "pitch": 1}, {"volume": SOUND_LIMIT}, 0.0)      # the synthesizers: stored silent
     if oid == 507707712:                       # the chip: frozen and unbreakable; the script makes it untouchable
         so.update({"collisionState": "None", "freezed": True, "notBreakable": True, "prohibitBrokeByWater": True})
         assert sum(1 for k in so["constraints"] if k["mechCon"]["inputID"] == INP["CHIP_INPUT"] and k["startObjectId"] == k["endObjectId"]) == 1
     if oid == 2046689600: so.update({"collisionState": "None", "notBreakable": True})      # the panel
-assert n == {252: 1, 262: len(SYNTHS), 507707712: 1, 2046689600: 1}, n
+assert n == {262: len(SYNTHS), 507707712: 1, 2046689600: 1}, n
 files["Data"] = json.dumps(data).encode()
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for k, v in files.items(): z.writestr(k, v)
-print("saved %s | %d KB | %d ticks a second x %d picture holders = %d" % (out, os.path.getsize(out) // 1024, TPS, len(pics), TPS * len(pics)))
+print("saved %s | %d KB | %d ticks a second, %d picture holders, %d synthesizers" % (out, os.path.getsize(out) // 1024, TPS, len(pics), len(SYNTHS)))

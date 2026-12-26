@@ -90,6 +90,34 @@ end
 -- one piece of work for each picture the game draws. Several ticks fall into the same picture: the game's clock stands still meanwhile, and such a tick has nothing new to show.
 -- Should the clock never move at all, the script counts its own ticks (and goes back to the game's clock as soon as that one runs)
 local CLOCK = { own = 0 }
+-- WHEN THE GAME HOLDS THE CHIP UP (its MEMORY OVERLOAD window), whole parts of a second are missing between two pictures although the game itself goes on drawing. Twice in a few
+-- seconds: from then on he does less by himself: his snakes move in larger steps and less often. Who looks into his eyes turns to stone all the same. After a quiet while he tries
+-- it the full way again, at most twice
+local HOLD = { n = 0, t = -99, back = 0, ft = -99 }
+local function frames()
+    if not (env and env.frameCount) then return nil end
+    local ok, n = pcall(env.frameCount)
+    return ok and type(n) == "number" and n or nil
+end
+local function heldUp(gap)
+    if gap < CONFIG.EASY_GAP then
+        if S.t - HOLD.ft >= 1 then HOLD.f, HOLD.p, HOLD.ft = frames(), S.pic, S.t end
+        if S.easy > 0 and HOLD.back < 2 and S.t - HOLD.t > CONFIG.EASY_BACK then S.easy, HOLD.back, HOLD.t = 0, HOLD.back + 1, S.t; log("[Gorgon] his snakes move the full way again") end
+        return
+    end
+    local n = frames()
+    -- (so many pictures were drawn without him. Hardly any? Then the whole game stood still, for example while it loads something: not the chip's fault)
+    local slow = n and HOLD.f and (n - HOLD.f) - (S.pic - HOLD.p) < 15 * gap + 4
+    HOLD.f, HOLD.p, HOLD.ft = n, S.pic, S.t + gap
+    if slow then return end
+    HOLD.n = (S.t - HOLD.t < 6) and HOLD.n + 1 or 1
+    HOLD.t = S.t
+    S.n.held = S.n.held + 1
+    if HOLD.n >= 2 and S.easy < seqLen(CONFIG.EASY) then
+        S.easy = S.easy + 1
+        log("[Gorgon] the game holds the chip up: his snakes take it easier now (" .. S.easy .. ")")
+    end
+end
 local function speed()                                  -- the game's speed: below 1 in slow motion
     if env and env.timeScale then
         local ok, v = pcall(env.timeScale)
@@ -102,7 +130,9 @@ local function newPicture()
     if g and g ~= CLOCK.g then
         if CLOCK.g and CLOCK.g < g then
             CLOCK.runs = true
-            if S.key and g > S.t and g - S.t < CONFIG.LEAST_TIME and g - S.t < CONFIG.LEAST_TIME * speed() then return nil end
+            local q = CONFIG.EASY[S.easy]
+            local least = q and q[2] or CONFIG.LEAST_TIME
+            if S.key and g > S.t and g - S.t < least and g - S.t < least * speed() then return nil end
         end
         CLOCK.g, CLOCK.own = g, 0
         return g
@@ -118,11 +148,13 @@ local function tick()
     if not t then return end
     if not S.key then S.key = tostring(math.random(1, 1000000000)); S.t = t - 1 / 60 end
     local dt = t - S.t
+    if S.pic > 30 and dt > 0 then heldUp(dt) end
     if dt <= 0 or dt > 0.25 then dt = 1 / 60 end        -- (the clock was set back, or the game stood still for a while)
     S.dt, S.t, S.pic = min(dt, 0.05), t, S.pic + 1
     S.calls = S.calls + (BUD.n / (S.dt * 60) - S.calls) * 0.3   -- (the calls of the last few pictures, as if 60 were drawn a second)
     local busy = clamp((S.calls - CONFIG.BUSY[1]) / (CONFIG.BUSY[2] - CONFIG.BUSY[1]), 0, 1)
-    for k = 1, 3 do OFF[k] = CONFIG.SEND_CALM[k] + (CONFIG.SEND_BUSY[k] - CONFIG.SEND_CALM[k]) * busy end
+    local rough = CONFIG.EASY[S.easy] and CONFIG.EASY[S.easy][1] or 1
+    for k = 1, 3 do OFF[k] = (CONFIG.SEND_CALM[k] + (CONFIG.SEND_BUSY[k] - CONFIG.SEND_CALM[k]) * busy) * rough end
     BUD.n = 0
     if S.pic % 6 == 1 then S.camX, S.camY = camPos() end
     run("pictures", K.pictures)
@@ -131,7 +163,7 @@ local function tick()
     run("body", K.body)
     run("stones", K.stones)
     run("mind", K.mind)
-    run("skin", K.skin)
+    run("coils", K.coils)
     run("snakes", K.snakes)
     run("head", K.head)
     run("effects", K.fxStep)
@@ -171,7 +203,6 @@ local function teardown()
         if not R then return end
         local q = common("gorgon_wearers")[tostring(R.id)]
         if q then q.free = true end
-        for i = 1, 14 do if R.e[i] then call(R.e[i], "setVisible", 1) end end
     end)
 end
 function OnDestroy() teardown() end

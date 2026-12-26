@@ -2,15 +2,13 @@
 -- THE PICTURES' SIZES (stored pixels) AND THE POSES OF FRIGHT. Written by tools/shapes.py from the pictures: do not change by hand.
 ---------------------------------------------------------------------
 local TEX = {
-    a_arm = { 72, 88 }, b_arm = { 72, 52 }, b_arm_b = { 36, 112 }, b_arm_f = { 36, 112 }, b_foot_b = { 60, 24 }, b_foot_f = { 60, 24 },
-    b_hand_b = { 40, 112 }, b_hand_f = { 40, 112 }, b_leg_b = { 36, 112 }, b_leg_f = { 36, 112 }, b_lower = { 64, 80 }, b_middle = { 64, 88 },
-    b_shin_b = { 32, 112 }, b_shin_f = { 32, 112 }, b_upper = { 64, 88 }, band = { 96, 36 }, dust = { 224, 224 }, eye = { 40, 24 },
-    g_bite = { 68, 56 }, g_coil1 = { 112, 72 }, g_coil2 = { 112, 72 }, g_head = { 64, 40 }, g_link = { 48, 32 }, g_neck = { 48, 28 },
-    g_tail = { 88, 32 }, g_thigh = { 80, 60 }, glint = { 160, 160 }, glow = { 96, 96 }, grit = { 240, 120 }, ha_bite = { 48, 40 },
-    ha_head = { 44, 24 }, ha_link = { 36, 20 }, ha_neck = { 36, 16 }, hb_bite = { 48, 40 }, hb_head = { 44, 24 }, hb_link = { 36, 20 },
-    hb_neck = { 36, 16 }, head = { 104, 104 }, head_hiss = { 104, 104 }, knot = { 28, 24 }, mane = { 144, 136 }, rock1 = { 60, 48 },
-    rock2 = { 44, 36 }, rock3 = { 32, 32 }, rock4 = { 20, 20 }, stone1_low = { 164, 316 }, stone1_top = { 228, 292 }, stone2_low = { 276, 304 },
-    stone2_top = { 276, 244 }, stone3_low = { 260, 236 }, stone3_top = { 180, 316 }, tail1 = { 36, 20 }, tail2 = { 36, 20 }, tail3 = { 36, 20 },
+    a_arm = { 72, 80 }, b_arm = { 64, 80 }, band = { 96, 36 }, dust = { 224, 224 }, g_a = { 88, 56 }, g_b = { 96, 64 },
+    g_bite = { 104, 88 }, g_coil = { 96, 104 }, g_head = { 104, 88 }, g_tail = { 88, 32 }, g_thigh = { 64, 64 }, glint = { 160, 160 },
+    glow = { 80, 80 }, grit = { 240, 120 }, ha_a = { 64, 40 }, ha_b = { 64, 40 }, ha_bite = { 72, 56 }, ha_head = { 72, 56 },
+    hb_a = { 64, 40 }, hb_b = { 64, 40 }, hb_bite = { 72, 56 }, hb_head = { 72, 56 }, hb_link = { 40, 20 }, knot = { 28, 24 },
+    mane = { 160, 160 }, rock1 = { 60, 48 }, rock2 = { 44, 36 }, rock3 = { 32, 32 }, rock4 = { 20, 20 }, stone1_low = { 164, 316 },
+    stone1_top = { 228, 292 }, stone2_low = { 276, 304 }, stone2_top = { 276, 244 }, stone3_low = { 260, 236 }, stone3_top = { 180, 316 }, tail1 = { 56, 20 },
+    tail2 = { 56, 20 },
 }
 -- the order in which the parts of a living are kept everywhere in this script
 local ROLES = { "LowerBody", "MiddleBody", "UpperBody", "Head", "LegF", "LowerLegF", "FootF", "LegB", "LowerLegB", "FootB", "ArmF", "HandF", "ArmB", "HandB" }

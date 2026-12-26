@@ -50,16 +50,18 @@ do
 end
 
 ---------------------------------------------------------------------
--- 12. WHO IS THERE: every living on the map is found once and then followed. Big things are remembered too: they can stand between his eyes and theirs
+-- 12. WHO IS THERE. The game is asked a few times a second how many things there are. When that number changes (somebody has been spawned), and every two seconds anyway, the list of
+--     all things is looked through. A living is known by its parts, wherever in its chain they hang. Nothing is given up for ever: what did not look like a living is looked at again
+--     later (a living that has just been made may still be growing its parts). Big things are remembered too: they can stand between his eyes and theirs
 ---------------------------------------------------------------------
 local LIV, WALLS = { n = 0 }, { n = 0 }                 -- lists: LIV[1..n] = livings, WALLS[1..n] = big things near him
 do
-    local SEEN, nSEEN, NEXTW = {}, 0, { n = 0 }         -- SEEN[id] = what a thing turned out to be
-    local M = { t = 0, i = 0 }
+    local SEEN, NEXT, TRY, nSEEN, NEXTW = {}, {}, {}, 0, { n = 0 }                         -- SEEN[id] = what a thing turned out to be; NEXT[id] = when to look at it again
+    local M = { t = 0, i = 0, askT = 0, devT = 0, soon = 1e9 }
     local WORDS = { "head", "body", "arm", "leg", "hand", "foot", "torso", "neck" }
     local DEVICE = { "chip", "trigger", "synth", "controller", "sensor", "lamp" }
-    local function has(s, words)
-        for i = 1, seqLen(words) do if string.find(s, words[i], 1, true) then return true end end
+    local function has(t, words)
+        for i = 1, seqLen(words) do if string.find(t, words[i], 1, true) then return true end end
         return false
     end
     local function foreign(id)                          -- the hidden pictures of my other creatures are never touched
@@ -70,62 +72,84 @@ do
     end
     local function nameOf(e) return string.lower(tostring(call(e, "getName") or "") .. " " .. tostring(call(e, "getLocalizedName") or "")) end
     -- everything he is wired to is his own
-    function K.ownDevices()
-        local list = { CONFIG.CHIP_INPUT, CONFIG.PAD_INPUT }
-        for i = 1, seqLen(CONFIG.SYNTH_INPUTS) do list[i + 2] = CONFIG.SYNTH_INPUTS[i] end
-        list[seqLen(list) + 1] = CONFIG.TRIGGER_INPUT
-        for i = 1, seqLen(list) do local id = devId(list[i]); if id then S.own[id] = true; local r = idOf(call(ent(id), "getRoot")); if r then S.own[r] = true end end end
+    local function ownDevices()
+        for i = 1, seqLen(CONFIG.SYNTH_INPUTS) + 2 do
+            local id = devId(i == 1 and CONFIG.CHIP_INPUT or i == 2 and CONFIG.PAD_INPUT or CONFIG.SYNTH_INPUTS[i - 2])
+            if id and not S.own[id] then S.own[id] = true; local r = idOf(call(ent(id), "getRoot")); if r then S.own[r] = true end end
+        end
     end
-    -- a thing that is seen for the first time: a living, something big, or nothing of interest. sure = the game's own Living trigger says that it lives
-    local function classify(id, sure)
-        local e = ent(id)
-        local r = idOf(call(e, "getRoot"))
-        if r and r ~= id then
-            if S.own[r] then return "no" end
-            if SEEN[r] == nil then SEEN[r] = classify(r, sure); nSEEN = nSEEN + 1 end
-            return "no"                                 -- (only the root counts)
+    -- a thing is looked at: a living, something big, or nothing of interest. (Small things without parts are done after two questions)
+    local function classify(id)
+        local e, w, h = ent(id), nil, nil
+        local parts = seqLen(call(e, "getChildren")) >= 1
+        if not parts then
+            w, h = call(e, "getSize")
+            if not (fin(w) and fin(h)) or max(w, h) < CONFIG.WALL_MIN then return "small" end
         end
         local ok, f = pcall(foreign, id)
         if ok and f then return "no" end
         local name = nameOf(e)
         if has(name, DEVICE) then return "no" end
-        local ch = call(e, "getChildren")
-        if seqLen(ch) >= 3 then
-            local R = { id = id, root = e, size = 1, face = 1, name = name, seen = 0, speed = 0, up = 0 }
+        if parts then
+            local R = { id = id, root = e, size = 1, face = 1, name = name, seen = 0, speed = 0, up = 0, nextT = 0 }
             K.learnParts(R)
-            local alive = R.n >= 6
-            if not alive then                           -- (another kind of creature: are its parts called like parts of a body?)
+            local alive = R.n >= 6 and R.e[4] ~= nil    -- (a body that has lost its head cannot look at anybody)
+            if R.n == 0 then                            -- (another kind of creature: are its parts called like parts of a body?)
                 local hits = 0
                 for i = 1, min(R.nAll, 16) do if has(string.lower(tostring(call(R.all[i], "getName") or "")), WORDS) then hits = hits + 1 end end
-                alive = hits >= 3 or (sure and hits >= 1)
+                alive = hits >= 3
             end
             if alive then
                 if LIV.n >= CONFIG.MAX_LIVINGS then return "full" end
                 R.whole = R.n == 14
                 R.core = R.e[1] or R.all[min(2, R.nAll)]
                 LIV.n = LIV.n + 1; LIV[LIV.n] = R
+                if not S.toldL or S.t - S.toldL > 10 then S.toldL = S.t; log("[Gorgon] he knows of " .. LIV.n .. (LIV.n == 1 and " living: " or " livings, the last one: ") .. name) end
                 return "living"
             end
         end
-        local w, h = call(e, "getSize")
-        if fin(w) and fin(h) and max(w, h) >= CONFIG.WALL_MIN and max(w, h) < 60 then
-            local v = call(e, "isVisible")
-            if v ~= 0 and v ~= false then return { e = e, w = abs(w) / 2, h = abs(h) / 2 } end
+        if not w then w, h = call(e, "getSize") end
+        if fin(w) and fin(h) and max(w, h) >= CONFIG.WALL_MIN and max(w, h) < 60 and yes(call(e, "isVisible")) then
+            local d = call(e, "isDraggable")            -- (what nobody can drag belongs to the map: its background protects nobody)
+            if d == nil or yes(d) then return { e = e, w = abs(w) / 2, h = abs(h) / 2 } end
         end
         return "no"
     end
-    local function consider(v, sure)                    -- returns how much work it was
+    local function waitFor(id)                          -- when is it looked at again?
+        local n = (TRY[id] or 0) + 1
+        TRY[id] = n
+        local wait = CONFIG.ASK_AGAIN[min(n, seqLen(CONFIG.ASK_AGAIN))] or 40
+        NEXT[id] = S.t + wait
+        if n <= 2 then M.soon = min(M.soon, S.t + wait) end
+    end
+    local function consider(v)                          -- returns how much work it was
         local id = idOf(v)
         if not id or S.own[id] then return 0 end
         local q = SEEN[id]
-        if q == nil then
-            local ok, r = pcall(classify, id, sure)
-            SEEN[id] = ok and r or "no"
-            if r == "full" then SEEN[id] = nil end      -- (no room for more livings right now: asked again later)
-            nSEEN = nSEEN + 1
-            return 40
+        if q == "no" then
+            if S.t < (NEXT[id] or 0) then return 1 end
+            if seqLen(call(ent(id), "getChildren")) == 0 then waitFor(id); return 4 end           -- (it still has no parts: no living)
+            if M.again then return 1 end                -- (one real second look for each picture)
+            M.again = true
         end
-        if type(q) == "table" and CONFIG.WALLS_PROTECT and not sure then                                   -- something big: is it near him?
+        if q == nil or q == "no" then
+            local r = idOf(call(ent(id), "getRoot"))
+            if r and r ~= id then                       -- (only the root counts: the list names roots, so this is something that hangs on another thing now)
+                SEEN[id], NEXT[id] = "no", S.t + 10
+                if S.own[r] or SEEN[r] ~= nil then return 3 end
+                id = r
+            end
+            local ok, c = pcall(classify, id)
+            if q == nil then nSEEN = nSEEN + 1 end
+            if not ok then
+                if not S.toldE then S.toldE = true; log("[Gorgon] a thing could not be looked at: " .. tostring(c)) end
+                c = "no"
+            end
+            SEEN[id] = (c == "full" or c == "small") and "no" or c
+            if SEEN[id] == "no" then waitFor(id) end
+            return c == "small" and 10 or 40
+        end
+        if type(q) == "table" and CONFIG.WALLS_PROTECT then                                        -- something big: is it near him?
             local x, y = getPos(q.e)
             if x and abs(x - (EYES.x or 0)) < CONFIG.RANGE + 4 and NEXTW.n < CONFIG.MAX_WALLS then
                 q.x, q.y, q.at = x, y, S.t
@@ -137,41 +161,33 @@ do
         end
         return 1
     end
+    local function howMany()
+        if not (env and env.entityCount) then return nil end
+        BUD.n = BUD.n + 1
+        local ok, v = pcall(env.entityCount)
+        return ok and fin(v) and v or nil
+    end
     function K.scan()
-        if not SCAN.done then return end
-        if S.t >= (M.devT or 0) then M.devT = S.t + 2; K.ownDevices() end
-        -- the Living trigger rides with him, always a few centimetres back or forth: it notices who has come in as it is moved
-        local id = devId(CONFIG.TRIGGER_INPUT)
-        if id and S.ready and S.pic % 2 == 0 then
-            if M.trig ~= id then
-                M.trig = id
-                if mechanic and mechanic.setValue then
-                    pcall(mechanic.setValue, id, "sizeX", CONFIG.RANGE * 2 + 6); pcall(mechanic.setValue, id, "sizeY", 14); pcall(mechanic.setValue, id, "hide", 1)
-                    if mechanic.setActivation then pcall(mechanic.setActivation, id, 1) end
-                    BUD.n = BUD.n + 4
-                end
-            end
-            call(ent(id), "setPosition", (D.x[1] or 0) + (S.pic % 4 == 0 and 0.04 or -0.04), (D.y[1] or 0) + 1)
-        end
-        local left = 60                                 -- so much work for one picture
-        if S.t >= (M.trigT or 0) then
-            M.trigT = S.t + 0.25
-            local a = type(inputs) == "table" and type(inputs.array_entity) == "table" and inputs.array_entity[CONFIG.LIVING_INPUT]
-            if type(a) == "table" then
-                for i = 1, min(seqLen(a), 60) do left = left - consider(a[i], true); if left <= 0 then break end end
-            end
-        end
+        if not (SCAN.done and S.ready) then return end
+        if S.t >= M.devT then M.devT = S.t + 2; ownDevices() end
+        M.again = false
         if not M.list then
-            if S.t < M.t then return end
-            M.t = S.t + CONFIG.SCAN_EVERY
+            if S.t >= M.askT then
+                M.askT = S.t + CONFIG.COUNT_EVERY
+                local n = howMany()
+                if n ~= M.count then M.count = n; M.t = min(M.t, S.t) end
+            end
+            if S.t < min(M.t, M.soon) or S.t < (M.restT or 0) then return end
+            M.t, M.soon, M.restT = S.t + CONFIG.SCAN_EVERY, 1e9, S.t + 0.25
             M.list, M.i = K.allThings(), 0
-            if nSEEN > 1500 then
-                SEEN, nSEEN = {}, 0
+            if nSEEN > 1500 then                        -- (numbers of things that are long gone are thrown away)
+                SEEN, NEXT, TRY, nSEEN = {}, {}, {}, 0
                 for i = 1, LIV.n do SEEN[LIV[i].id] = "living" end
                 for id in pairs(S.stoneOf) do SEEN[id] = "stone" end
             end
             if not M.list then return end
         end
+        local left = 90                                 -- so much work for one picture
         while left > 0 do
             local v = M.list[M.i + 1]
             if v == nil then
@@ -182,10 +198,10 @@ do
                 break
             end
             M.i = M.i + 1
-            left = left - consider(v, false)
+            left = left - consider(v)
         end
     end
-    -- where each living is, how it stands and which way it looks: two of them for each picture
+    -- where each living is, how it stands and which way it looks. One of them for each picture: the one that has waited longest beyond its time
     local function watch(R)
         local x, y = getPos(R.core)
         if not x then
@@ -195,38 +211,42 @@ do
         end
         R.miss, R.look = 0, (R.look or 0) + 1
         local dt = S.t - (R.t or 0)
-        if R.x and dt > 0.001 then R.speed = R.speed * 0.5 + 0.5 * min(sqrt((x - R.x) ^ 2 + (y - R.y) ^ 2) / dt, 50) end
+        if R.x and dt > 0.001 then R.speed = R.speed * 0.4 + 0.6 * min(sqrt((x - R.x) ^ 2 + (y - R.y) ^ 2) / dt, 50) end
         R.x, R.y, R.t = x, y, S.t
+        local near = abs(x - EYES.x) < CONFIG.RANGE + 1 and abs(y - EYES.y) < CONFIG.RANGE_UP + 1
+        R.nextT = S.t + (near and (S.off > 0.5 or R == S.target) and CONFIG.LOOK_NEAR or CONFIG.LOOK_FAR) * (1 + 0.7 * S.easy)
         local cx, cy = getPos(R.e[3])
         local hx, hy = getPos(R.e[4])
         if cx and R.e[1] then R.up = (cy - y) / (0.352 * R.size) else R.up = 1 end
-        R.head = hx ~= nil or not R.whole
+        R.head = hx ~= nil or R.n == 0
         R.hx, R.hy = hx or x, hy or y + 0.4
         if R.e[1] and R.e[3] then
-            if R.look % 2 == 1 then K.facing(R) end
-            if R.look <= 3 or R.look % 12 == 0 then K.measure(R) end
+            if near and R.look % 3 == 1 then K.facing(R) end
+            if R.look <= 3 or R.look % 40 == 0 then K.measure(R) end
         else R.face = (EYES.x >= x) and 1 or -1 end     -- (nobody knows where the front of such a creature is)
-        if R.look % 4 == 1 then
+        if near and R.look % 6 == 1 then
             local hp = call(R.e[3] or R.core, "getHealth")
             if fin(hp) then if hp > 0 then R.hp, R.dead = hp, false elseif R.hp then R.dead = true end end
         end
     end
     function K.watchAll()
-        local n = LIV.n
-        for _ = 1, min(n, n > 12 and 3 or 2) do
-            LIV.i = (LIV.i or 0) % LIV.n + 1
-            local R = LIV[LIV.i]
-            if R and not R.gone and not S.own[R.id] then watch(R) end
+        if not S.ready then return end
+        local most, md = nil, 0
+        for i = 1, LIV.n do
+            local R = LIV[i]
+            local d = S.t - R.nextT
+            if d > md and not S.own[R.id] then most, md = R, d end
         end
+        if most then watch(most) end
         for i = LIV.n, 1, -1 do                         -- (whoever has left the map is forgotten; whoever is stone is in another list)
             local R = LIV[i]
             if R.gone or R.stone or S.own[R.id] then
-                SEEN[R.id] = R.stone and "stone" or nil
+                SEEN[R.id], TRY[R.id], NEXT[R.id] = R.stone and "stone" or nil, nil, nil
                 LIV[i] = LIV[LIV.n]; LIV[LIV.n] = nil; LIV.n = LIV.n - 1
             end
         end
     end
-    function K.unsee(id) SEEN[id] = nil end
+    function K.unsee(id) SEEN[id], TRY[id], NEXT[id] = nil, nil, nil end
     -- another Gorgon: they do not hurt each other
     function K.kin(id)
         local w = common("gorgon_wearers")[tostring(id)]
@@ -272,6 +292,7 @@ local STONES = { n = 0 }
 do
     local PART = {}                                     -- PART[id of a part] = its statue
     local UPPER = { 2, 3, 4, 11, 12, 13, 14 }           -- (belly, chest, head and arms)
+    local FEEL = { 4, 3, 12, 14, 2, 1, 5, 6, 8, 9 }     -- (the parts that feel a hit)
     local BREAK, nBREAK = {}, 0
     local function book() return common("gorgon_statues") end
     local function tintOf(name)
@@ -306,19 +327,15 @@ do
         T.plain = true
     end
     function K.petrify(R)
-        local T = { R = R, id = R.id, t0 = S.t, i = 0, x = {}, y = {}, a = {}, sx = {}, sy = {}, dark = {}, z = R.size, face = (EYES.x >= R.x) and 1 or -1, tint = tintOf(R.name), eye = { x = R.hx, y = R.hy },
-            ex = {}, nex = 0, n = 0 }
-        T.flip = R.face ~= T.face
+        local T = { R = R, id = R.id, t0 = S.t, i = 0, x = {}, y = {}, a = {}, dark = {}, z = R.size, face = (EYES.x >= R.x) and 1 or -1, tint = tintOf(R.name), eye = { x = R.hx, y = R.hy }, ex = {}, nex = 0 }
         R.stone = T
         if not (R.whole and overlays(T)) then plain(T) end
         for i = 1, R.nAll do call(R.all[i], "freeze", 1); PART[R.all[i]._id] = T end
         list(T)
         S.n.stones = S.n.stones + 1
-        if R.face ~= T.face then S.n.turned = S.n.turned + 1 end
         K.play(CONFIG.CUE_CAUGHT)
         K.flash(EYES, 0.55); K.flash(T.eye, 0.6)
-        S.mouthT = S.t + 0.9
-        for _ = 1, 3 do local s = S.snakes[math.random(5, 10)]; if s then s.biteT, s.lungeT = S.t + rand(0.4, 0.8), S.t + rand(0, 0.12) end end
+        for i = 1, seqLen(S.snakes) do local s = S.snakes[i]; if s.bite and s ~= S.carrier and (s == S.gold or math.random() < 0.6) then s.biteT, s.lungeT = S.t + rand(0.4, 0.8), S.t + rand(0, 0.12) end end
         if not S.told or S.t - S.told > 8 then S.told = S.t; log("[Gorgon] a living looked into his eyes: stone number " .. S.n.stones) end
     end
     local function goal(T, i)                           -- where a part is in the pose
@@ -326,7 +343,7 @@ do
         return T.gx + T.face * T.z * p[1], T.gy + T.z * p[2], T.face * p[3]
     end
     local function backOut(k) k = clamp(k, 0, 1) - 1; return 1 + 2.1 * k * k * k + 1.1 * k * k end
-    -- reads where all its parts are (five for each picture); if it has its back to him, it turns round now
+    -- reads where all its parts are (five for each picture)
     local function readParts(T)
         local R = T.R
         for _ = 1, 5 do
@@ -335,12 +352,8 @@ do
             if T.i > 14 then break end
             if e then
                 local x, y = getPos(e)
-                local a, sx, sy = call(e, "getAngle"), call(e, "getScale")
+                local a = call(e, "getAngle")
                 T.x[T.i], T.y[T.i], T.a[T.i] = x or R.x, y or R.y, fin(a) and a or 0
-                if fin(sx) and fin(sy) and abs(sx) > 0.001 then
-                    T.sx[T.i], T.sy[T.i] = sx, sy
-                    if T.flip and not T.plain then call(e, "setScale", -sx, sy) end
-                end
             end
         end
         if T.i < 14 then return end
@@ -361,24 +374,57 @@ do
                     local c, s = cos(-T.a[best] * D2R), sin(-T.a[best] * D2R)
                     local dx, dy = x - T.x[best], y - T.y[best]
                     T.nex = T.nex + 1
-                    T.ex[T.nex] = { e = e, j = best, x = dx * c - dy * s, y = dx * s + dy * c, a = (fin(a) and a or 0) - T.a[best], f = T.flip and -1 or 1 }
+                    T.ex[T.nex] = { e = e, j = best, x = dx * c - dy * s, y = dx * s + dy * c, a = (fin(a) and a or 0) - T.a[best] }
                 end
             end
         end
     end
-    local function placePart(T, i, k)
-        local R, x, y, a = T.R, goal(T, i)
-        if k < 1 or k > 1 then
-            x, y = T.x[i] + (x - T.x[i]) * k, T.y[i] + (y - T.y[i]) * k
-            a = T.a[i] + near180(a - T.a[i]) * k
+    -- THE WAY INTO THE POSE: every part turns in its joint (arms swing round the shoulder, shins round the knee), so nothing is pulled apart on the way.
+    -- JOINT[part] = the part that holds it, the joint seen from the middle of that one (up), and seen from its own middle (forward, up); metres
+    local JOINT = { false, { 1, 0.088, 0, -0.088 }, { 2, 0.088, 0, -0.088 }, { 3, 0.094, 0, -0.104 }, { 1, -0.072, 0, 0.13 }, { 5, -0.13, 0, 0.13 }, { 6, -0.13, -0.03, 0.03 },
+        { 1, -0.072, 0, 0.13 }, { 8, -0.13, 0, 0.13 }, { 9, -0.13, -0.03, 0.03 }, { 3, 0.046, 0, 0.126 }, { 11, -0.129, 0, 0.129 }, { 3, 0.046, 0, 0.126 }, { 13, -0.129, 0, 0.129 } }
+    local PX, PY, PA = {}, {}, {}                       -- where the parts are on their way (one set for all statues)
+    local function chain(T, k)
+        local P, f, z = POSE[T.pose].p, T.face, T.z
+        local side = T.R.face + (f - T.R.face) * clamp(k, 0, 1)
+        for i = 1, 14 do
+            local J = JOINT[i]
+            if not J then
+                local x, y, a = goal(T, i)
+                PX[i], PY[i], PA[i] = T.x[i] + (x - T.x[i]) * k, T.y[i] + (y - T.y[i]) * k, T.a[i] + near180(a - T.a[i]) * k
+            else
+                local h = J[1]
+                local r = near180(T.a[i] - T.a[h])      -- (how far it is bent in its joint now, and how far it will be)
+                local d = f * (P[i][3] - P[h][3]) - r
+                if i > 10 and h == 3 then d = near180(d) end                                       -- (only a shoulder turns all the way round: it takes the shorter way)
+                local a, u = PA[h] + r + d * k, PA[h] * D2R
+                local jx, jy = PX[h] - sin(u) * J[2] * z, PY[h] + cos(u) * J[2] * z
+                local c, s, ox, oy = cos(a * D2R), sin(a * D2R), J[3] * side * z, J[4] * z
+                PX[i], PY[i], PA[i] = jx - ox * c + oy * s, jy - ox * s - oy * c, a
+            end
         end
+    end
+    local function onTheWay(T, k)
+        if not T.off then                               -- (its joints may be a little different from these: it starts exactly where it is and ends exactly in its pose)
+            local o = {}
+            chain(T, 0); for i = 1, 14 do o[i], o[i + 14] = T.x[i] - PX[i], T.y[i] - PY[i] end
+            chain(T, 1); for i = 1, 14 do local x, y = goal(T, i); o[i + 28], o[i + 42] = x - PX[i], y - PY[i] end
+            T.off = o
+        end
+        chain(T, k)
+        local o, u = T.off, clamp(k, 0, 1)
+        for i = 1, 14 do PX[i], PY[i] = PX[i] + o[i] + (o[i + 28] - o[i]) * u, PY[i] + o[i + 14] + (o[i + 42] - o[i + 14]) * u end
+    end
+    local function placePart(T, i, way)
+        local R, x, y, a = T.R, goal(T, i)
+        if way then x, y, a = PX[i], PY[i], PA[i] end
         if R.e[i] then call(R.e[i], "setPosition", x, y); call(R.e[i], "setAngle", a) end
         if i == 4 then T.eye.x, T.eye.y = x + T.face * 0.05 * T.z, y + 0.02 * T.z end
         for j = 1, T.nex do
             local q = T.ex[j]
             if q.j == i then
                 local c, s = cos(a * D2R), sin(a * D2R)
-                call(q.e, "setPosition", x + q.f * q.x * c - q.y * s, y + q.f * q.x * s + q.y * c); call(q.e, "setAngle", a + q.f * q.a)
+                call(q.e, "setPosition", x + q.x * c - q.y * s, y + q.x * s + q.y * c); call(q.e, "setAngle", a + q.a)
             end
         end
     end
@@ -397,18 +443,21 @@ do
         if T.low and low > 0 then draw(T.low, T.gx + f * z * P.low[1], T.gy + z * P.low[2], 0, f * z, z, low) end
     end
     local function note(T)
-        book()[tostring(T.id)] = { key = S.key, t = S.t, pose = T.pose, face = T.face, x = T.gx, y = T.gy, z = T.z, plain = T.plain, half = T.half, flip = T.flip, sx = T.sx, sy = T.sy }
+        book()[tostring(T.id)] = { key = S.key, t = S.t, pose = T.pose, face = T.face, x = T.gx, y = T.gy, z = T.z, plain = T.plain, half = T.half }
     end
     local function turning(T)
         local R, k = T.R, (S.t - T.t0) / CONFIG.TURN_TO_STONE
         if T.i < 14 then readParts(T); return end
-        -- the fright: it is thrown back into its pose, half of its parts for each picture
+        -- the fright: it is thrown back into its pose. All parts at once, and always the one that holds before the one that is held: whether the game takes the held one along or not,
+        -- each of them ends up in its own place. In its place it is set twice more, so nothing can be left behind
         if not T.plain and not T.posed then
             local u = clamp((k - 0.13) / 0.30, 0, 1)
-            if u > 0 then
-                local b = backOut(u)
-                for i = 1, 14 do if u >= 1 or (i + S.pic) % 2 == 0 then placePart(T, i, u >= 1 and 1 or b) end end
-                if u >= 1 then T.posed = true end
+            if u > 0 and (S.t >= (T.moveT or 0) or u >= 1) then
+                T.moveT = S.t + 0.015
+                local way = u < 1
+                if way then onTheWay(T, backOut(u)) end
+                for i = 1, 14 do if R.e[CHAIN[i]] then placePart(T, CHAIN[i], way) end end
+                if u >= 1 then T.set = (T.set or 0) + 1; T.posed = T.set >= 3 end
             end
         end
         if T.posed and not T.sure and k >= 0.48 then
@@ -502,11 +551,11 @@ do
     -- one part of one finished statue is looked after in each picture: it stays frozen and dark; if its health has dropped at once (an explosion), it breaks
     local function care(T)
         local R = T.R
-        if T.sub < 14 then                              -- (its parts begin to feel hits, two for each picture)
+        if T.sub < 10 then                              -- (its parts begin to feel hits, two for each picture)
             for _ = 1, 2 do
                 T.sub = T.sub + 1
-                local e = R.e[T.sub]
-                if e and CONFIG.BREAKABLE then call(e, "subscribeCollisionEnter", function(other) pcall(hit, T, other) end) end
+                local e = R.e[FEEL[T.sub]]
+                if e and CONFIG.BREAKABLE and type(e.subscribeCollisionEnter) == "function" then BUD.n = BUD.n + 1; pcall(e.subscribeCollisionEnter, e, function(other) pcall(hit, T, other) end) end
             end
             return
         end
@@ -541,8 +590,8 @@ do
                     local R = nil
                     for i = 1, LIV.n do if LIV[i].id == id then R = LIV[i] end end
                     if R and not R.stone then
-                        local T = { R = R, id = id, t0 = S.t - 99, i = 14, x = {}, y = {}, a = {}, sx = q.sx or {}, sy = q.sy or {}, dark = {}, z = q.z or 1, face = q.face or 1, tint = tintOf(R.name),
-                            eye = { x = 0, y = 0 }, ex = {}, nex = 0, gx = q.x, gy = q.y, posed = true, sure = true, dusted = true, flip = q.flip, half = q.half, done = true, doneT = S.t, sub = 0 }
+                        local T = { R = R, id = id, t0 = S.t - 99, i = 14, x = {}, y = {}, a = {}, dark = {}, z = q.z or 1, face = q.face or 1, tint = tintOf(R.name),
+                            eye = { x = 0, y = 0 }, ex = {}, nex = 0, gx = q.x, gy = q.y, posed = true, sure = true, dusted = true, half = q.half, done = true, doneT = S.t, sub = 0 }
                         if q.plain or not (R.whole and fin(T.gx) and overlays(T, q.pose)) then plain(T) end
                         if T.half and T.top then give(T.top); T.top = nil end
                         R.stone = T
@@ -565,7 +614,8 @@ do
                 if T.i >= 14 and not isValid(T.R.core) then forget(T) else turning(T) end
             end
         end
-        if STONES.n > 0 then
+        if STONES.n > 0 and S.t >= (STONES.careT or 0) then
+            STONES.careT = S.t + 0.04
             STONES.i = (STONES.i or 0) % STONES.n + 1
             local T = STONES[STONES.i]
             if T.done and not T.broken then
@@ -583,7 +633,6 @@ do
             if T.half then for j = 1, R.nAll do call(R.all[j], "delete") end
             else
                 for j = 1, R.nAll do call(R.all[j], "setColor", 1, 1, 1, 1) end
-                if T.flip then for j = 1, 14 do if R.e[j] and fin(T.sx[j]) then call(R.e[j], "setScale", T.sx[j], T.sy[j]) end end end
                 for j = 1, R.nAll do call(R.all[j], "freeze", 0) end
             end
             book()[tostring(T.id)] = nil
@@ -605,7 +654,7 @@ do
         if not (S.ready and EYES.ok) then S.target = nil; return end
         local bare = S.open >= 1
         -- WHO HAS HE IN MIND? The nearest one; he does not change his mind for every step somebody makes
-        local range = S.off > 0.5 and CONFIG.RANGE or CONFIG.NOTICE
+        local range = bare and CONFIG.RANGE or CONFIG.NOTICE
         local best, bd = nil, 1e9
         for i = 1, LIV.n do
             local R = LIV[i]

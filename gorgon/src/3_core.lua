@@ -119,18 +119,18 @@ local S = {
     want = CONFIG.START_BANDAGED and 0 or 1,            -- what you want: 0 = bandage on, 1 = off
     off = CONFIG.START_BANDAGED and 0 or 1,             -- how far it is off (0..1)
     open = CONFIG.START_BANDAGED and 0 or 1,            -- how far his eye is open
-    f = 1, alert = 0, hissT = -99,                      -- which way his head looks (-1..1); how excited the snakes are; when he last hissed
+    alert = 0, hissT = -99,                             -- how excited the snakes are; when one of them hisses next
     target = nil,                                       -- the living he looks at
-    calls = 0, err = {}, runs = {}, down = {},
-    n = { stones = 0, plain = 0, broken = 0, halves = 0, turned = 0, off = 0, on = 0, hisses = 0 },
+    calls = 0, err = {}, easy = 0,                      -- game calls for one picture; errors; how much less he does than he could (0..3)
+    n = { stones = 0, plain = 0, broken = 0, halves = 0, off = 0, on = 0, hisses = 0, lists = 0, held = 0 },
 }
-if CONFIG.EXPOSE_STATE then __gorgon = { S = S, K = K, BUD = BUD, CONFIG = CONFIG } end
+if CONFIG.EXPOSE_STATE then __gorgon = { S = S, K = K, BUD = BUD, CONFIG = CONFIG, POSE = POSE, ROLES = ROLES } end
 
 ---------------------------------------------------------------------
 -- 3. HIS PICTURES: hidden one-part things in the save, found by their drawing order. Each one is kept by one script only
 ---------------------------------------------------------------------
 local PIC, SLOT, TOTAL, nPic = {}, {}, 0, 0             -- PIC[kind][number]
-local function texOf(kind) return TEX[kind] or TEX[string.sub(kind, 1, -2)] end           -- (ha_link2 is the picture ha_link at another drawing order)
+local function texOf(kind) return TEX[kind] or TEX[string.sub(kind, 1, -2)] end           -- (ha_b2 is the picture ha_b at another drawing order)
 for i = 1, seqLen(CONFIG.PICS) do
     local d = CONFIG.PICS[i]
     PIC[d[1]] = {}
@@ -217,10 +217,16 @@ local function tryPicture(v)
     PIC[s[1]][s[2]] = { e = e, kind = s[1], o = o, claim = cl[id], x = 1e9, y = 1e9, a = 1e4, sx = 0, sy = 0, al = -1, vis = false }
     S.own[id] = true; nPic = nPic + 1
     call(e, "setDraggable", 0); call(e, "freeze", 1); call(e, "setCollisionEnabled", 0); call(e, "setVisible", 0)
+    -- (what belongs behind him is stored with numbers nobody else uses, so it is found for certain; now it goes right behind the melon, whose own parts have -2 to 2)
+    if o < 0 then call(e, "setSortingLayer", "Default", CONFIG.BEHIND + floor((o + 1000) / 10)) end
 end
-function K.allThings()                                  -- everything there is on the map
+-- everything there is on the map. The game's own function gives plain numbers, which cost next to nothing; the one for scripts makes a thing with all its functions for each of them
+function K.allThings()
     BUD.n = BUD.n + 1
+    S.n.lists = S.n.lists + 1
     local ok, l = false, nil
+    local f = rawf("findAll")
+    if f then ok, l = pcall(f); if ok and type(l) == "table" and l[1] ~= nil then return l end end
     if entity and entity.findAll then ok, l = pcall(entity.findAll) end
     if (not ok or type(l) ~= "table") and entity and entity.all_id then ok, l = pcall(entity.all_id) end
     return (ok and type(l) == "table") and l or nil
