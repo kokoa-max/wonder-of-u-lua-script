@@ -177,7 +177,8 @@ local function draw(c, x, y, a, kx, ky, al)
         end
         if al ~= c.al and (abs(al - c.al) > 0.03 or al <= 0 or al >= 1) then
             c.al = al; n = n + 1
-            if SEND.col then pcall(SEND.col, id, 1, 1, 1, al) else call(e, "setColor", 1, 1, 1, al) end
+            local v = c.tone or 1                       -- (1 = as drawn, less = darker)
+            if SEND.col then pcall(SEND.col, id, v, v, v, al) else call(e, "setColor", v, v, v, al) end
         end
     end
     if not c.vis then
@@ -195,7 +196,11 @@ local function take(kind)
     end
     return nil
 end
-local function give(c) if c then hide(c); c.used = false end end
+local function give(c)
+    if not c then return end
+    hide(c); c.used = false
+    if c.at then c.at, c.tone = nil, nil; call(c.e, "setSortingLayer", "Default", c.o) end                                                      -- (it gets its own drawing order back)
+end
 local function hideKind(kind) local P = PIC[kind]; for i = 1, seqLen(P) do hide(P[i]) end end
 
 local SCAN = { i = 0, passes = 0 }
@@ -208,17 +213,22 @@ local function tryPicture(v)
     o = floor(o + 0.5)
     local cl = common("gorgon_claims")
     local q = cl[id]
-    if type(q) == "table" and q.o then o = q.o end                                         -- (a picture on a statue is drawn right above that living: its own number is in the notes)
+    local lent = false
+    if type(q) == "table" and q.o then lent = o ~= q.o; o = q.o end                         -- (while it lies on a statue it has another drawing order: its own number is in the notes)
     local s = SLOT[o]
     if not s or PIC[s[1]][s[2]] then return end
     if type(q) == "table" and q.key ~= S.key and abs(S.t - (q.t or -99)) < 2.5 then SCAN.busy = true; return end
     cl[id] = { key = S.key, t = S.t, o = o }
     -- (its place, turn and size: numbers that nothing has, so all of it is sent the first time it is drawn)
-    PIC[s[1]][s[2]] = { e = e, kind = s[1], o = o, claim = cl[id], x = 1e9, y = 1e9, a = 1e4, sx = 0, sy = 0, al = -1, vis = false }
+    local kind = s[1]
+    if string.sub(kind, 1, 2) == "rk" then              -- (a group of stones also remembers where it lies on somebody)
+        PIC[kind][s[2]] = { e = e, kind = kind, o = o, claim = cl[id], x = 1e9, y = 1e9, a = 1e4, sx = 0, sy = 0, al = -1, vis = false, used = false,
+            at = nil, tone = nil, part = 0, rx = 0, ry = 0, ra = 0, rkx = 1, rky = 1, rt = 0, rset = false }
+    else PIC[kind][s[2]] = { e = e, kind = kind, o = o, claim = cl[id], x = 1e9, y = 1e9, a = 1e4, sx = 0, sy = 0, al = -1, vis = false, used = false } end
     S.own[id] = true; nPic = nPic + 1
     call(e, "setDraggable", 0); call(e, "freeze", 1); call(e, "setCollisionEnabled", 0); call(e, "setVisible", 0)
     -- (what belongs behind him is stored with numbers nobody else uses, so it is found for certain; now it goes right behind the melon, whose own parts have -2 to 2)
-    if o < 0 then call(e, "setSortingLayer", "Default", CONFIG.BEHIND + floor((o + 1000) / 10)) end
+    if o < 0 then call(e, "setSortingLayer", "Default", CONFIG.BEHIND + floor((o + 1000) / 10)) elseif lent then call(e, "setSortingLayer", "Default", o) end
 end
 -- everything there is on the map. The game's own function gives plain numbers, which cost next to nothing; the one for scripts makes a thing with all its functions for each of them
 function K.allThings()
@@ -249,9 +259,10 @@ function K.pictures()
         if not l then SCAN.done = true; log("[Gorgon] the game gives no list of things: no pictures"); return end
         SCAN.list, SCAN.i, SCAN.busy, SCAN.passes = l, 0, false, SCAN.passes + 1
     end
+    local before = nPic
     for _ = 1, 40 do
         local v = SCAN.list[SCAN.i + 1]
-        if v == nil or nPic >= TOTAL then break end
+        if v == nil or nPic >= TOTAL or nPic - before >= 16 then break end                         -- (a few at a time: all of them at once would be a jolt for the game)
         SCAN.i = SCAN.i + 1
         pcall(tryPicture, v)
     end

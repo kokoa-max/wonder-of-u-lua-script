@@ -30,12 +30,13 @@ do
                     if q.fade then al = q.fade * (1 - k) elseif k > 0.93 then s = s * (1 - (k - 0.93) * 13) end
                 end
                 q.a = (q.a or 0) + (q.va or 0) * dt
-                draw(q.c, q.x, q.y, q.a, s * (q.m or 1), s, al)
+                draw(q.c, q.x, q.y, q.a, s * (q.kx or q.m or 1), s * (q.ky or 1), al)
                 i = i + 1
             end
         end
     end
     function K.fxOff() for i = 1, nFX do give(FX[i].c); FX[i] = nil end nFX = 0 end
+    function K.tumble(c, q) q.c, q.t0 = c, S.t; nFX = nFX + 1; FX[nFX] = q end                    -- (a group of stones that has come off a statue)
     function K.flash(on, size) add("glint", on.x, on.y, { on = on, s0 = size, s1 = size, life = 0.42, va = 70, a = rand(0, 45) }) end
     function K.dust(x, y, size, vx) add("dust", x, y, { vx = vx or rand(-0.25, 0.25), vy = vx and 0.12 or 0.35, s0 = 0.55 * size, s1 = 1.3 * size, life = rand(0.7, 0.95), fade = 0.6, va = rand(-25, 25), a = rand(0, 360) }) end
     function K.cloud(x, y, size, vx, vy) add("grit", x, y, { vx = vx or 0, vy = vy or 0, g = 3, s0 = 0.7 * size, s1 = 1.5 * size, life = 0.65, fade = 1, m = math.random() < 0.5 and -1 or 1, va = rand(-60, 60) }) end
@@ -385,7 +386,7 @@ end
 
 ---------------------------------------------------------------------
 -- 13. TURNING TO STONE. The living itself becomes the statue: it is held still, thrown into a pose of fright, its skin turns dark from the head to the feet, and right behind
---     that the stone pixels appear on it, one on each pixel of its body
+--     that the stone appears on it. One of the game's own livings: stone pixels, one on each pixel of its body. A custom mod: many rocks that fit its own shape (see 10b)
 ---------------------------------------------------------------------
 local STONES = { n = 0 }
 do
@@ -454,7 +455,13 @@ do
     function K.petrify(R)
         local T = { R = R, id = R.id, t0 = S.t, i = 0, x = {}, y = {}, a = {}, dark = {}, z = R.size, face = (EYES.x >= R.x) and 1 or -1, eye = { x = R.hx, y = R.hy }, ex = {}, nex = 0 }
         R.stone = T
-        if not (R.whole and overlays(T)) then plain(T) end
+        -- (it is measured before it is frozen)
+        local B = CONFIG.ROCKS and K.boxes(R) or nil
+        local mod = B and (K.isMod(R) or K.different(R, B))
+        if not (R.whole and not mod and overlays(T)) then
+            if K.rockStatue(T, B) then T.i, T.posed, T.sure = 14, T.stay, T.stay; B = nil else plain(T) end
+        end
+        if B then K.notKept(B) end
         for i = 1, R.nAll do call(R.all[i], "freeze", 1); PART[R.all[i]._id] = T end
         list(T)
         S.n.stones = S.n.stones + 1
@@ -464,6 +471,7 @@ do
         if not S.told or S.t - S.told > 8 then S.told = S.t; log("[Gorgon] a living looked into his eyes: stone number " .. S.n.stones) end
     end
     local function goal(T, i)                           -- where a part is in the pose
+        if T.px then return T.px[i], T.py[i], T.pa[i] end
         local p = POSE[T.pose].p[i]
         return T.gx + T.face * T.z * p[1], T.gy + T.z * p[2], T.face * p[3]
     end
@@ -471,7 +479,7 @@ do
     -- reads where all its parts are (five for each picture)
     local function readParts(T)
         local R = T.R
-        for _ = 1, 5 do
+        for _ = 1, T.rk and 0 or 5 do                   -- (a mod has been read already, when it was measured)
             T.i = T.i + 1
             local e = R.e[T.i]
             if T.i > 14 then break end
@@ -482,10 +490,14 @@ do
             end
         end
         if T.i < 14 then return end
-        local low = 1e9
-        for i = 1, 14 do if T.y[i] and T.y[i] < low then low = T.y[i] end end
-        T.gy = low - 0.0294 * T.z
-        T.gx = (T.x[1] or R.x) - (T.pose and T.face * T.z * POSE[T.pose].p[1][1] or 0)
+        T.read = true
+        if T.stay then return end
+        if not T.rk then
+            local low = 1e9
+            for i = 1, 14 do if T.y[i] and T.y[i] < low then low = T.y[i] end end
+            T.gy = low - 0.0294 * T.z
+            T.gx = (T.x[1] or R.x) - (T.pose and T.face * T.z * POSE[T.pose].p[1][1] or 0)
+        end
         -- (whatever else hangs on it goes along with the part that it is nearest to)
         for i = 1, R.nAll do
             local e, known = R.all[i], R.all[i]._id == R.id
@@ -504,16 +516,15 @@ do
             end
         end
     end
-    -- THE WAY INTO THE POSE: every part turns in its joint (arms swing round the shoulder, shins round the knee), so nothing is pulled apart on the way.
-    -- JOINT[part] = the part that holds it, the joint seen from the middle of that one (up), and seen from its own middle (forward, up); metres
-    local JOINT = { false, { 1, 0.088, 0, -0.088 }, { 2, 0.088, 0, -0.088 }, { 3, 0.094, 0, -0.104 }, { 1, -0.072, 0, 0.13 }, { 5, -0.13, 0, 0.13 }, { 6, -0.13, -0.03, 0.03 },
-        { 1, -0.072, 0, 0.13 }, { 8, -0.13, 0, 0.13 }, { 9, -0.13, -0.03, 0.03 }, { 3, 0.046, 0, 0.126 }, { 11, -0.129, 0, 0.129 }, { 3, 0.046, 0, 0.126 }, { 13, -0.129, 0, 0.129 } }
+    -- THE WAY INTO THE POSE: every part turns in its joint (arms swing round the shoulder, shins round the knee), so nothing is pulled apart on the way. A mod has its own joints
+    local JOINT = K.JOINT
     local PX, PY, PA = {}, {}, {}                       -- where the parts are on their way (one set for all statues)
     local function chain(T, k)
         local P, f, z = POSE[T.pose].p, T.face, T.z
         local side = T.R.face + (f - T.R.face) * clamp(k, 0, 1)
+        if T.J then z, side = 1, 1 end
         for i = 1, 14 do
-            local J = JOINT[i]
+            local J = (T.J or JOINT)[i]
             if not J then
                 local x, y, a = goal(T, i)
                 PX[i], PY[i], PA[i] = T.x[i] + (x - T.x[i]) * k, T.y[i] + (y - T.y[i]) * k, T.a[i] + near180(a - T.a[i]) * k
@@ -523,7 +534,8 @@ do
                 local d = f * (P[i][3] - P[h][3]) - r
                 if i > 10 and h == 3 then d = near180(d) end                                       -- (only a shoulder turns all the way round: it takes the shorter way)
                 local a, u = PA[h] + r + d * k, PA[h] * D2R
-                local jx, jy = PX[h] - sin(u) * J[2] * z, PY[h] + cos(u) * J[2] * z
+                local jf = J[5] or 0
+                local jx, jy = PX[h] + (cos(u) * jf - sin(u) * J[2]) * z, PY[h] + (sin(u) * jf + cos(u) * J[2]) * z
                 local c, s, ox, oy = cos(a * D2R), sin(a * D2R), J[3] * side * z, J[4] * z
                 PX[i], PY[i], PA[i] = jx - ox * c + oy * s, jy - ox * s - oy * c, a
             end
@@ -568,11 +580,12 @@ do
         if T.low and low > 0 then draw(T.low, T.gx + f * z * P.low[1], T.gy + z * P.low[2], 0, f * z, z, low) end
     end
     local function note(T)
-        book()[tostring(T.id)] = { key = S.key, t = S.t, pose = T.pose, face = T.face, x = T.gx, y = T.gy, z = T.z, plain = T.plain, half = T.half }
+        book()[tostring(T.id)] = { key = S.key, t = S.t, pose = T.pose, face = T.face, x = T.gx, y = T.gy, z = T.z, plain = T.plain, half = T.half, rocks = T.rk and K.rockNote(T) or nil, back = T.back }
     end
     local function turning(T)
         local R, k = T.R, (S.t - T.t0) / CONFIG.TURN_TO_STONE
-        if T.i < 14 then readParts(T); return end
+        if not T.read then readParts(T); return end
+        local E, z = T.rk and T.shape.e or R.e, T.rk and T.big or T.z                               -- (its parts, and how big it is for the dust)
         -- the fright: it is thrown back into its pose. All parts at once, and always the one that holds before the one that is held: whether the game takes the held one along or not,
         -- each of them ends up in its own place. In its place it is set twice more, so nothing can be left behind
         if not T.plain and not T.posed then
@@ -587,7 +600,7 @@ do
         end
         if T.posed and not T.sure and k >= 0.48 then
             T.sure = true
-            if not inPose(T) then
+            if not T.rk and not inPose(T) then
                 if not S.poseTold then S.poseTold = true; log("[Gorgon] the game keeps this living in its own pose: it gets no stone pixels, only their colour") end
                 plain(T)
             end
@@ -595,10 +608,11 @@ do
         -- its skin turns dark, from the head down
         for i = 1, 14 do
             if not T.dark[i] then
-                local y = T.plain and ((T.y[i] or T.gy) - T.gy) / T.z or POSE[T.pose].p[i][2]
+                local y
+                if T.rk then y = ((T.py[i] or T.gy) - T.gy) * 1.25 / T.tall else y = T.plain and ((T.y[i] or T.gy) - T.gy) / T.z or POSE[T.pose].p[i][2] end
                 if k >= 0.42 + 0.36 * clamp(1 - y / 1.25, 0, 1) then
                     T.dark[i] = true
-                    if R.e[i] then dye(R.e[i], false) end
+                    if E[i] then dye(E[i], false) end
                 end
             end
         end
@@ -608,19 +622,21 @@ do
             if T.grit then
                 local u = (k - 0.38) / 0.60
                 local m = floor(S.t * 14) % 2 == 0 and 1 or -1
-                draw(T.grit, T.gx + 0.05 * T.face * T.z + rand(-0.015, 0.015), T.gy + T.z * (1.22 - 1.16 * u), 0, m * T.z, T.z * (0.85 + 0.15 * m), min(1, u * 8, (1 - u) * 6))
+                draw(T.grit, T.gx + 0.05 * T.face * z + rand(-0.015, 0.015), T.gy + z * (1.22 - 1.16 * u), 0, m * z, z * (0.85 + 0.15 * m), min(1, u * 8, (1 - u) * 6))
             end
         elseif T.grit then give(T.grit); T.grit = nil end
+        if T.rk then T.built = k >= 0.49 and K.layRocks(T, clamp((k - 0.49) / 0.38, 0, 1)) end      -- (a mod: its rocks, from the head down)
         if not T.plain then
-            drawStone(T, clamp((k - 0.52) / 0.20, 0, 1), clamp((k - 0.68) / 0.22, 0, 1))
+            if not T.rk then drawStone(T, clamp((k - 0.52) / 0.20, 0, 1), clamp((k - 0.68) / 0.22, 0, 1)) end
             if k >= 0.72 and not T.covered then T.covered = true; for i = 1, 7 do local e = R.e[UPPER[i]]; if e then dye(e, true) end end end      -- (its hair, its leaf or stem)
         end
-        if k >= 0.74 and not T.dusted then T.dusted = true; K.dust(T.gx - 0.12 * T.z, T.gy + 0.05 * T.z, 0.8 * T.z, -0.45); K.dust(T.gx + 0.12 * T.z, T.gy + 0.05 * T.z, 0.8 * T.z, 0.45) end
-        if k >= 1 then
+        if k >= 0.74 and not T.dusted then T.dusted = true; K.dust(T.gx - 0.12 * z, T.gy + 0.05 * z, 0.8 * z, -0.45); K.dust(T.gx + 0.12 * z, T.gy + 0.05 * z, 0.8 * z, 0.45) end
+        if k >= 1 and (T.built or not T.rk) then
             if T.grit then give(T.grit); T.grit = nil end
             T.done, T.doneT, T.sub = true, S.t, 0
             for i = 1, R.nAll do call(R.all[i], "setVelocity", 0, 0); dye(R.all[i], not T.plain) end
-            if T.plain then S.n.plain = S.n.plain + 1 end
+            if T.plain then S.n.plain = S.n.plain + 1 elseif T.rk then S.n.rocky = (S.n.rocky or 0) + 1 end
+            if T.rk and not T.stay then T.back = T.back or { x = T.x, y = T.y, a = T.a } end        -- (where it stood when it was alive: its own joints can be a little different from mine)
             note(T)
         end
     end
@@ -645,6 +661,7 @@ do
         if T.top then give(T.top); T.top = nil end
         if T.low then give(T.low); T.low = nil end
         if T.grit then give(T.grit); T.grit = nil end
+        if T.rk then K.dropRocks(T, nil, 0, 0, true); K.endRocks(T) end
         book()[tostring(T.id)] = nil
         for i = 1, T.R.nAll do PART[T.R.all[i]._id] = nil end
         S.stoneOf[T.id] = nil
@@ -652,21 +669,22 @@ do
     end
     function K.smash(T, whole, vx, vy)
         if T.broken then return end
-        local R, z = T.R, T.z
+        local R, z = T.R, T.rk and T.big or T.z
         K.play(CONFIG.CUE_BREAK)
-        if not whole and not T.half and not T.plain then
+        if not whole and not T.half and not T.plain and R.e[1] then
             T.half = true
             for i = 1, 7 do local e = R.e[UPPER[i]]; if e then call(e, "setVisible", 0); call(e, "setCollisionEnabled", 0) end end
-            give(T.top); T.top = nil
-            local x, y = T.gx + T.face * z * POSE[T.pose].top[1], T.gy + z * 0.95
-            K.rocks(8, x, y, 0.14 * z, 0.22 * z, vx, vy, T.gy, z)
+            if T.rk then K.dropRocks(T, UPPER, vx, vy) else give(T.top); T.top = nil end            -- (the rocks of a mod come off and fall down)
+            local x, y = T.gx + T.face * z * (T.pose and POSE[T.pose].top[1] or 0), T.gy + z * 0.95
+            K.rocks(T.rk and 5 or 8, x, y, 0.14 * z, 0.22 * z, vx, vy, T.gy, z)
             K.cloud(x, y, z, vx * 0.2, 1); K.dust(x, y, z * 1.1); K.dust(T.gx, T.gy + 0.6 * z, z * 0.8)
             S.n.halves = S.n.halves + 1
             note(T)
             return
         end
         local x, y = T.gx, T.gy + z * (T.half and 0.35 or 0.65)
-        K.rocks(12, x, y, 0.16 * z, (T.half and 0.25 or 0.5) * z, vx, vy, T.gy, z)
+        if T.rk then K.dropRocks(T, nil, vx, vy) end
+        K.rocks(T.rk and 6 or 12, x, y, 0.16 * z, (T.half and 0.25 or 0.5) * z, vx, vy, T.gy, z)
         K.cloud(x, y + 0.2 * z, z * 1.2, vx * 0.2, 1); K.cloud(x, y - 0.2 * z, z * 1.1, vx * 0.2, 0.6)
         for i = 1, 3 do K.dust(x + rand(-0.15, 0.15), T.gy + 0.25 * i * z, z * 1.2) end
         for i = 1, R.nAll do call(R.all[i], "setVisible", 0); call(R.all[i], "delete") end
@@ -675,7 +693,9 @@ do
     end
     local function gone(T)                              -- parts of it are gone: it crumbles; all of it is gone: you have deleted it
         local R = T.R
-        if isValid(R.e[1]) or isValid(R.e[5]) then K.smash(T, true, 0, 0) else forget(T) end
+        local some = isValid(R.e[1]) or isValid(R.e[5])
+        if T.rk and not R.e[1] then for i = 1, 14 do some = some or isValid(T.shape.e[i]) end end
+        if some then K.smash(T, true, 0, 0) else forget(T) end
     end
     -- one part of one finished statue is looked after in each picture: it stays frozen and dark; if its health has dropped at once (an explosion), it breaks
     local function care(T)
@@ -684,6 +704,7 @@ do
             for _ = 1, 2 do
                 T.sub = T.sub + 1
                 local e = R.e[FEEL[T.sub]]
+                if T.rk and T.shape.loose then e = T.shape.e[T.sub] end
                 if e and CONFIG.BREAKABLE and type(e.subscribeCollisionEnter) == "function" then BUD.n = BUD.n + 1; pcall(e.subscribeCollisionEnter, e, function(other) pcall(hit, T, other) end) end
             end
             return
@@ -719,17 +740,21 @@ do
                     if R and not R.stone then
                         local T = { R = R, id = id, t0 = S.t - 99, i = 14, x = {}, y = {}, a = {}, dark = {}, z = q.z or 1, face = q.face or 1,
                             eye = { x = 0, y = 0 }, ex = {}, nex = 0, gx = q.x, gy = q.y, posed = true, sure = true, dusted = true, half = q.half, done = true, doneT = S.t, sub = 0 }
-                        if q.plain or not (R.whole and fin(T.gx) and overlays(T, q.pose)) then plain(T) end
+                        if q.rocks and fin(T.gx) and fin(T.gy) and K.rockAgain(T, q.rocks, q.half) then       -- (its rocks are laid once more, quickly)
+                            T.back, T.pose, T.read, T.done, T.doneT, T.t0 = q.back, q.pose, true, false, nil, S.t - 0.5 * CONFIG.TURN_TO_STONE
+                            for i = 1, 14 do T.dark[i] = true end
+                        elseif q.plain or q.rocks or not (R.whole and fin(T.gx) and overlays(T, q.pose)) then plain(T) end
                         if T.half and T.top then give(T.top); T.top = nil end
                         R.stone = T
                         for i = 1, R.nAll do PART[R.all[i]._id] = T end
-                        list(T); drawStone(T, 1, 1); note(T)
+                        list(T); if not T.rk then drawStone(T, 1, 1) end note(T)
                     end
                 else book()[k] = nil end
             end
         end
     end
     function K.stones()
+        if S.ready and S.melon and S.t - S.melon.t0 > 0.6 then K.learnOwn() end
         if S.t >= (S.oldT or 0) and SCAN.done then S.oldT = S.t + (S.t - (S.firstT or S.t) < 8 and 1 or 1e9); S.firstT = S.firstT or S.t; oldStatues() end
         for i = 1, nBREAK do local b = BREAK[i]; BREAK[i] = nil; K.smash(b.T, b.whole, b.vx, b.vy) end
         nBREAK = 0
@@ -753,7 +778,7 @@ do
             local T = STONES[STONES.i]
             if T.done and not T.broken then
                 care(T)
-                if S.t >= (T.noteT or 0) then T.noteT = S.t + 1; local q = book()[tostring(T.id)]; if q then q.t, q.key = S.t, S.key end; if not T.broken and not T.plain then drawStone(T, 1, 1) end end
+                if S.t >= (T.noteT or 0) then T.noteT = S.t + 1; local q = book()[tostring(T.id)]; if q then q.t, q.key = S.t, S.key end; if T.rk and not T.broken then K.keepRocks(T) elseif not T.broken and not T.plain then drawStone(T, 1, 1) end end
             end
         end
         for i = STONES.n, 1, -1 do if STONES[i].broken then STONES[i] = STONES[STONES.n]; STONES[STONES.n] = nil; STONES.n = STONES.n - 1 end end
@@ -765,6 +790,8 @@ do
             local R = T.R
             if T.half then for j = 1, R.nAll do call(R.all[j], "delete") end
             else
+                local b = T.back                        -- (a mod stands as it stood before)
+                if b then for j = 1, 14 do local k = CHAIN[j]; if R.e[k] and b.x[k] then call(R.e[k], "setPosition", b.x[k], b.y[k]); call(R.e[k], "setAngle", b.a[k]) end end end
                 for j = 1, R.nAll do call(R.all[j], "setColor", 1, 1, 1, 1) end
                 for j = 1, R.nAll do call(R.all[j], "freeze", 0) end
             end

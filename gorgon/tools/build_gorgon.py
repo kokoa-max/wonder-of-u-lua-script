@@ -23,7 +23,7 @@ def picture_of(kind):                         # (pieces that are drawn in two pl
 t = code[code.index("    PICS = {"):]; t = t[:t.index("\n    },")]
 pics = [(int(o) + 10 * i, picture_of(k)) for k, o, n in re.findall(r'\{ "(\w+)", (-?\d+), (\d+) \}', t) for i in range(int(n))]
 assert len({o for o, _ in pics}) == len(pics), "two holders share a drawing order"
-assert len(pics) <= 100, ("too many pictures", len(pics))      # (125 of them brought up the game's MEMORY OVERLOAD window in version 1; what counts is how many of them the script moves)
+assert len(pics) <= 184, ("too many pictures", len(pics))      # (so many work in the real game at 90 ticks a second (Midas); what counts is how many of them the script moves)
 for o, k in pics: w, h = Image.open(os.path.join(tex, k + ".png")).size; assert w <= 512 and h <= 512, (k, w, h)
 from lupa.lua52 import LuaRuntime as _L; _e = _L().eval('function(s) local f, e = load(s); return e or "" end')(code); assert _e == "", "the script does not compile: " + _e
 

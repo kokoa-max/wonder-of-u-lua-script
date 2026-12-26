@@ -15,7 +15,8 @@
     * As in the old story, the power is in the head: it still works when it is cut off.
 
   THE STATUES are the livings themselves: each one keeps its own body and its own shape (a cactus keeps its spikes), turns dark and is covered with single stone pixels, one on each
-  pixel of its body. They stay where they are for ever. Hit one hard with something heavy and it breaks: a hard hit knocks its upper half off, a very hard one breaks all of it.
+  pixel of its body. CUSTOM MODS have bodies of their own, so they are covered with many rocks instead: each part of a mod is measured, and its rocks are as wide and as long as that
+  part is. All statues stay where they are for ever. Hit one hard with something heavy and it breaks: a hard hit knocks its upper half off, a very hard one breaks all of it.
 
   HE IS A REAL MELON of the game, and you see it as it is: its own head, its own skin, its health, its blood and its own walking. The script only adds the snakes, the bandage and a
   small light in its eye. Pull him, throw him, let him walk: the snakes and the ends of the bandage swing with him. If he is gone, the button makes a new one.
@@ -57,8 +58,15 @@ local CONFIG = {
     BREAK_HEALTH    = 0.30,             -- it also breaks when so much of its health is gone all at once (explosions)
     -- the living's own colours are made dark (1 = as they are, 0 = black). Red, green and blue always by the same amount: so nothing can turn blue, whatever picture a mod or your
     -- own skins put on it. SKIN_DARK = its skin while it turns; REST_DARK = what still sticks out when the stone lies on it: hair, clothes, a tail, a leaf, the spikes of a cactus
-    -- (After 12 statues, or when a living is not built like a melon, there are no stone pixels: it stays dark and frozen)
     SKIN_DARK       = 0.40, REST_DARK = 0.28,
+    -- CUSTOM MODS and everybody else who is not built like the game's melon (and the game's own livings when all twelve statues of stone pixels are standing) are covered with groups of
+    -- fitted stones: one group for each part of the body, made as wide and as long as that part. (When all stones are used up, a living only turns dark and stays frozen)
+    ROCKS           = true,             -- (false: every living gets the stone pixels of a melon)
+    ROCK_DIFFERENT  = 0.035,            -- a body whose parts are so far from the ones of his own melon (metres, on average) counts as built differently
+    ROCK_GROW       = 1.10,             -- the picture of a part is a little bigger than the box it touches things with: so are its rocks
+    ROCK_BACK       = 0.74,             -- the rocks on the arm and the leg behind are darker (1 = as drawn)
+    ROCK_STRETCH    = { 0.42, 2.8 },    -- so small and so big a group of stones may get (1 = as drawn)
+    ROCK_ORDER      = 3300, ROCK_MOST = 40,                 -- their drawing order while they lie on somebody (16 numbers for each statue); more than all groups of one kind
     TURN_TO_STONE   = 1.05,             -- so many seconds it takes, from the first fright to the last stone pixel
 
     -- THE BANDAGE ------------------------------------------------------------------------------------------------------------------------------------------
@@ -127,6 +135,9 @@ local CONFIG = {
     PICS = {
         { "hb_link", -990, 3 }, { "hb_a", -960, 2 }, { "hb_b", -940, 2 }, { "hb_head", -920, 3 }, { "hb_bite", -890, 1 }, { "mane", -880, 1 }, { "g_tail", -870, 1 },
         { "stone1_low", 3000, 4 }, { "stone1_top", 3040, 4 }, { "stone2_low", 3080, 4 }, { "stone2_top", 3120, 4 }, { "stone3_low", 3160, 4 }, { "stone3_top", 3200, 4 },
+        -- (the rocks for the mods, 14 groups for each of them. Orders 3300 to 3590 are kept free for them: there they go while they lie on somebody)
+        { "rkc1", 4500, 6 }, { "rkc2", 4560, 6 }, { "rka1", 4620, 11 }, { "rka2", 4730, 11 }, { "rkl1", 4840, 8 }, { "rkl2", 4920, 8 }, { "rkb1", 5000, 9 }, { "rkb2", 5090, 9 },
+        { "rkh1", 5180, 6 }, { "rks1", 5240, 10 },
         { "g_thigh", 3600, 1 }, { "b_arm", 3610, 1 }, { "hb_b2", 3620, 1 }, { "hb_head2", 3630, 1 }, { "g_coil", 3640, 1 },
         { "a_arm", 3710, 1 }, { "ha_b2", 3720, 1 }, { "ha_head2", 3730, 1 }, { "g_a", 3740, 1 }, { "g_b", 3750, 1 }, { "g_head", 3760, 1 }, { "g_bite", 3770, 1 },
         { "glow", 3780, 1 }, { "tail1", 3790, 2 }, { "tail2", 3810, 2 }, { "band", 3830, 1 }, { "knot", 3840, 1 },

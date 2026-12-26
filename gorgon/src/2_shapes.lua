@@ -6,9 +6,10 @@ local TEX = {
     g_bite = { 104, 88 }, g_coil = { 96, 104 }, g_head = { 104, 88 }, g_tail = { 88, 32 }, g_thigh = { 64, 64 }, glint = { 160, 160 },
     glow = { 80, 80 }, grit = { 240, 120 }, ha_a = { 64, 40 }, ha_b = { 64, 40 }, ha_bite = { 72, 56 }, ha_head = { 72, 56 },
     hb_a = { 64, 40 }, hb_b = { 64, 40 }, hb_bite = { 72, 56 }, hb_head = { 72, 56 }, hb_link = { 40, 20 }, knot = { 28, 24 },
-    mane = { 160, 160 }, rock1 = { 60, 48 }, rock2 = { 44, 36 }, rock3 = { 32, 32 }, rock4 = { 20, 20 }, stone1_low = { 164, 316 },
-    stone1_top = { 228, 292 }, stone2_low = { 276, 304 }, stone2_top = { 276, 244 }, stone3_low = { 260, 236 }, stone3_top = { 180, 316 }, tail1 = { 56, 20 },
-    tail2 = { 56, 20 },
+    mane = { 160, 160 }, rka1 = { 68, 156 }, rka2 = { 68, 152 }, rkb1 = { 116, 108 }, rkb2 = { 108, 112 }, rkc1 = { 48, 148 },
+    rkc2 = { 48, 148 }, rkh1 = { 112, 120 }, rkl1 = { 128, 168 }, rkl2 = { 128, 176 }, rks1 = { 56, 60 }, rock1 = { 60, 48 },
+    rock2 = { 44, 36 }, rock3 = { 32, 32 }, rock4 = { 20, 20 }, stone1_low = { 164, 316 }, stone1_top = { 228, 292 }, stone2_low = { 276, 304 },
+    stone2_top = { 276, 244 }, stone3_low = { 260, 236 }, stone3_top = { 180, 316 }, tail1 = { 56, 20 }, tail2 = { 56, 20 },
 }
 -- the order in which the parts of a living are kept everywhere in this script
 local ROLES = { "LowerBody", "MiddleBody", "UpperBody", "Head", "LegF", "LowerLegF", "FootF", "LegB", "LowerLegB", "FootB", "ArmF", "HandF", "ArmB", "HandB" }

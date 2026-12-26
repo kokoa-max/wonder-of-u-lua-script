@@ -196,7 +196,13 @@ local function teardown()
     pcall(function() K.soundOff() end)
     pcall(function()
         local cl = common("gorgon_claims")
-        for _, P in pairs(PIC) do for i = 1, seqLen(P) do hide(P[i]); cl[P[i].e._id] = nil end end
+        for _, P in pairs(PIC) do
+            for i = 1, seqLen(P) do
+                local c = P[i]
+                hide(c); cl[c.e._id] = nil
+                if c.at or c.o < 0 then call(c.e, "setSortingLayer", "Default", c.o) end                                                    -- (the number by which the next script finds it)
+            end
+        end
     end)
     pcall(function()
         local R = S.melon
