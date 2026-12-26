@@ -11,6 +11,7 @@
       moment, and then it is too late (TURN_ROUND = false: it is safe for as long as it looks away).
     * Something tall between his eyes and theirs protects them (WALLS_PROTECT).
     * Livings that lie on the ground or fly through the air are safe until they stand.
+    * A living that you are still dragging out of the menu is not there yet: nothing happens to it before you have let go of it and it has landed (see WHO IS REALLY THERE).
     * As in the old story, the power is in the head: it still works when it is cut off.
 
   THE STATUES are the livings themselves: each one keeps its own body and its own shape (a cactus keeps its spikes), turns dark and is covered with single stone pixels, one on each
@@ -37,6 +38,15 @@ local CONFIG = {
     AT_ONCE         = 2,                -- so many turn to stone at the same time
     MAX_SPEED       = 3.5,              -- livings that fly faster than this wait until they have landed (metres a second)
     UPRIGHT         = 0.55,             -- how upright a living must stand (1 = straight, 0 = lying)
+    FALLING         = 0.8, LANDED = 0.2,                    -- one that falls faster than this (metres a second) is safe until it has been on its feet for so many seconds
+
+    -- WHO IS REALLY THERE? While you drag a living out of the menu the game shows a see-through copy of it, keeps that copy, and makes every new living of that kind from it. So the
+    -- copy must never be touched: whatever is done to it, every one you place later is born with it. A copy is perfectly stiff. A real living never is: it sways, its neck bends a
+    -- little all the time. Nobody can turn to stone before he has moved by himself
+    LIFE_BEND       = 0.25,             -- a neck that has bent by so many degrees belongs to somebody who lives (a real one needs a tenth of a second for it)
+    LIFE_FRESH      = 1.5,              -- ... and it must have done so in the last so many seconds
+    PUSH            = 0.5,              -- one that stands there without the least movement gets a tiny push against its hand: a real arm gives way (metres a second)
+    HAND_TIME       = 3,                -- a new one is not even looked at while a finger is on the screen (for so many seconds at most: you may be holding a joystick)
 
     -- THE STATUES -------------------------------------------------------------------------------------------------------------------------------------------
     BREAKABLE       = true,             -- hard hits break them
@@ -45,15 +55,10 @@ local CONFIG = {
     BREAK_WHOLE     = 2.2,              -- so many times harder: all of the statue breaks, not only its upper half
     BREAK_GRACE     = 0.6,              -- a fresh statue cannot break for so many seconds
     BREAK_HEALTH    = 0.30,             -- it also breaks when so much of its health is gone all at once (explosions)
-    -- the living's own colours are taken away (red, green, blue; the game can only darken a colour, never lighten it), so each sort needs its own numbers. The first three are for
-    -- its skin while it turns; the last three for everything that still sticks out when the stone lies on it: a leaf, a stem, the spikes of a cactus. (After 8 statues, or when a
-    -- living is not built like a melon, there are no stone pixels: it stays with the first three, dark and frozen)
-    STONE_TINTS     = {
-        { "pumpkin", 0.27, 0.40, 1.00,   0.42, 0.33, 1.00 }, { "corn", 0.24, 0.25, 1.00,   0.34, 0.32, 1.00 }, { "apple", 0.29, 0.75, 1.00,   0.40, 0.34, 1.00 },
-        { "cactus", 0.80, 0.50, 1.00,    0.36, 0.40, 1.00 }, { "tomato", 0.42, 0.36, 0.46,   0.42, 0.36, 0.46 }, { "dragon", 0.30, 0.90, 0.60,   0.40, 0.32, 0.90 },
-        { "robot", 0.42, 0.40, 0.48,     0.42, 0.40, 0.48 }, { "coral", 0.32, 0.50, 0.62,   0.34, 0.46, 0.66 }, { "melon", 0.36, 0.29, 1.00,   0.38, 0.32, 1.00 },
-        { "", 0.40, 0.38, 0.55,          0.40, 0.38, 0.55 },
-    },
+    -- the living's own colours are made dark (1 = as they are, 0 = black). Red, green and blue always by the same amount: so nothing can turn blue, whatever picture a mod or your
+    -- own skins put on it. SKIN_DARK = its skin while it turns; REST_DARK = what still sticks out when the stone lies on it: hair, clothes, a tail, a leaf, the spikes of a cactus
+    -- (After 12 statues, or when a living is not built like a melon, there are no stone pixels: it stays dark and frozen)
+    SKIN_DARK       = 0.40, REST_DARK = 0.28,
     TURN_TO_STONE   = 1.05,             -- so many seconds it takes, from the first fright to the last stone pixel
 
     -- THE BANDAGE ------------------------------------------------------------------------------------------------------------------------------------------
@@ -121,7 +126,7 @@ local CONFIG = {
     BEHIND = -20,
     PICS = {
         { "hb_link", -990, 3 }, { "hb_a", -960, 2 }, { "hb_b", -940, 2 }, { "hb_head", -920, 3 }, { "hb_bite", -890, 1 }, { "mane", -880, 1 }, { "g_tail", -870, 1 },
-        { "stone1_low", 3000, 3 }, { "stone1_top", 3030, 3 }, { "stone2_low", 3060, 3 }, { "stone2_top", 3090, 3 }, { "stone3_low", 3120, 2 }, { "stone3_top", 3140, 2 },
+        { "stone1_low", 3000, 4 }, { "stone1_top", 3040, 4 }, { "stone2_low", 3080, 4 }, { "stone2_top", 3120, 4 }, { "stone3_low", 3160, 4 }, { "stone3_top", 3200, 4 },
         { "g_thigh", 3600, 1 }, { "b_arm", 3610, 1 }, { "hb_b2", 3620, 1 }, { "hb_head2", 3630, 1 }, { "g_coil", 3640, 1 },
         { "a_arm", 3710, 1 }, { "ha_b2", 3720, 1 }, { "ha_head2", 3730, 1 }, { "g_a", 3740, 1 }, { "g_b", 3750, 1 }, { "g_head", 3760, 1 }, { "g_bite", 3770, 1 },
         { "glow", 3780, 1 }, { "tail1", 3790, 2 }, { "tail2", 3810, 2 }, { "band", 3830, 1 }, { "knot", 3840, 1 },
@@ -173,7 +178,7 @@ local CONFIG = {
     COUNT_EVERY     = 0.15,             -- the game is asked this often how many things there are (seconds)
     ASK_AGAIN       = { 0.4, 1.5, 6, 40 },                  -- a thing that did not look like a living is looked at again after so many seconds
     LOOK_NEAR       = 0.07, LOOK_FAR = 0.35,                -- a living near him is looked at this often (seconds), others this often
-    MAX_LIVINGS     = 24, MAX_WALLS = 24,
+    MAX_LIVINGS     = 32, MAX_WALLS = 24,
 
     -- SMOOTHNESS AND THE GAME'S LIMITS --------------------------------------------------------------------------------------------------------------------------
     LEAST_TIME      = 0.006,            -- never more than one drawing in this time (about 160 a second), however fast the game is

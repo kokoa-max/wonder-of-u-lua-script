@@ -58,6 +58,7 @@ local LIV, WALLS = { n = 0 }, { n = 0 }                 -- lists: LIV[1..n] = li
 do
     local SEEN, NEXT, TRY, nSEEN, NEXTW = {}, {}, {}, 0, { n = 0 }                         -- SEEN[id] = what a thing turned out to be; NEXT[id] = when to look at it again
     local M = { t = 0, i = 0, askT = 0, devT = 0, soon = 1e9 }
+    local BYID = {}                                     -- BYID[id] = the living with that number
     local WORDS = { "head", "body", "arm", "leg", "hand", "foot", "torso", "neck" }
     local DEVICE = { "chip", "trigger", "synth", "controller", "sensor", "lamp" }
     local function has(t, words)
@@ -78,6 +79,22 @@ do
             if id and not S.own[id] then S.own[id] = true; local r = idOf(call(ent(id), "getRoot")); if r then S.own[r] = true end end
         end
     end
+    -- is a finger on the screen? (asked once for each picture, and only while somebody new is there)
+    local function finger()
+        if M.fingN == S.pic then return M.fing end
+        M.fingN, M.fing = S.pic, false
+        if M.touch == nil then M.touch, M.point = input and input.touchCount or false, input and input.pointerDown or false end
+        if M.touch then BUD.n = BUD.n + 1; local ok, n = pcall(M.touch); if ok and fin(n) and n > 0 then M.fing = true end end
+        if M.point and not M.fing then BUD.n = BUD.n + 1; local ok, d = pcall(M.point); if ok and yes(d) then M.fing = true end end
+        return M.fing
+    end
+    -- room for a new one: whoever has not moved for the longest time (a copy of the menu that nobody drags any more) is looked at again some other time
+    local function makeRoom()
+        local old, ot = nil, S.t - 3
+        for i = 1, LIV.n do local R = LIV[i]; local t = max(R.lifeT or -9, R.t0); if not R.gone and not R.stone and t < ot then old, ot = R, t end end
+        if old then old.gone, old.rest = true, true end
+        return old ~= nil
+    end
     -- a thing is looked at: a living, something big, or nothing of interest. (Small things without parts are done after two questions)
     local function classify(id)
         local e, w, h = ent(id), nil, nil
@@ -91,7 +108,7 @@ do
         local name = nameOf(e)
         if has(name, DEVICE) then return "no" end
         if parts then
-            local R = { id = id, root = e, size = 1, face = 1, name = name, seen = 0, speed = 0, up = 0, nextT = 0 }
+            local R = { id = id, root = e, size = 1, face = 1, name = name, seen = 0, speed = 0, up = 0, nextT = 0, t0 = S.t, listT = S.t }
             K.learnParts(R)
             local alive = R.n >= 6 and R.e[4] ~= nil    -- (a body that has lost its head cannot look at anybody)
             if R.n == 0 then                            -- (another kind of creature: are its parts called like parts of a body?)
@@ -100,10 +117,12 @@ do
                 alive = hits >= 3
             end
             if alive then
-                if LIV.n >= CONFIG.MAX_LIVINGS then return "full" end
+                if LIV.n >= CONFIG.MAX_LIVINGS and not (makeRoom() and LIV.n < CONFIG.MAX_LIVINGS + 8) then return "full" end
                 R.whole = R.n == 14
                 R.core = R.e[1] or R.all[min(2, R.nAll)]
-                LIV.n = LIV.n + 1; LIV[LIV.n] = R
+                -- (three of its parts show whether it moves by itself: hips, chest and head, or whatever it has)
+                R.q2, R.q3 = R.e[3] or R.all[min(3, R.nAll)], R.e[4] or R.all[R.nAll]
+                LIV.n = LIV.n + 1; LIV[LIV.n] = R; BYID[id] = R
                 if not S.toldL or S.t - S.toldL > 10 then S.toldL = S.t; log("[Gorgon] he knows of " .. LIV.n .. (LIV.n == 1 and " living: " or " livings, the last one: ") .. name) end
                 return "living"
             end
@@ -126,6 +145,8 @@ do
         local id = idOf(v)
         if not id or S.own[id] then return 0 end
         local q = SEEN[id]
+        if q == "living" then local R = BYID[id]; if R then R.listT = S.t end return 1 end
+        if q == "stone" then local T = S.stoneOf[id]; if T then T.listT = S.t end return 1 end
         if q == "no" then
             if S.t < (NEXT[id] or 0) then return 1 end
             if seqLen(call(ent(id), "getChildren")) == 0 then waitFor(id); return 4 end           -- (it still has no parts: no living)
@@ -175,14 +196,21 @@ do
             if S.t >= M.askT then
                 M.askT = S.t + CONFIG.COUNT_EVERY
                 local n = howMany()
-                if n ~= M.count then M.count = n; M.t = min(M.t, S.t) end
+                if n ~= M.count then M.count = n; M.t = min(M.t, S.t); S.recount = true end
+            end
+            -- (a finger has just left the screen: perhaps it has put somebody down. Two quick looks, one right away and one a moment later)
+            if S.off > 0.5 then
+                local f = finger()
+                if M.down and not f then M.quick, M.quickT = 2, S.t + 0.05 end
+                M.down = f
+                if (M.quick or 0) > 0 and S.t >= M.quickT and S.t >= (M.restT or 0) then M.quick, M.quickT, M.t = M.quick - 1, S.t + 0.35, S.t end
             end
             if S.t < min(M.t, M.soon) or S.t < (M.restT or 0) then return end
             M.t, M.soon, M.restT = S.t + CONFIG.SCAN_EVERY, 1e9, S.t + 0.25
             M.list, M.i = K.allThings(), 0
             if nSEEN > 1500 then                        -- (numbers of things that are long gone are thrown away)
                 SEEN, NEXT, TRY, nSEEN = {}, {}, {}, 0
-                for i = 1, LIV.n do SEEN[LIV[i].id] = "living" end
+                for i = 1, LIV.n do SEEN[LIV[i].id] = "living"; LIV[i].listT = S.t end
                 for id in pairs(S.stoneOf) do SEEN[id] = "stone" end
             end
             if not M.list then return end
@@ -192,6 +220,13 @@ do
             local v = M.list[M.i + 1]
             if v == nil then
                 M.list = nil
+                -- (whoever was missing in this list and in the one before is not on the map any more, even if the game keeps him somewhere; one that hangs on another thing is)
+                if M.i > 0 then
+                    local t = M.prevT or -1
+                    for i = 1, LIV.n do local R = LIV[i]; if (R.listT or 0) < t and not R.gone then if (idOf(call(R.root, "getRoot")) or R.id) == R.id then R.gone = true else R.listT = S.t end end end
+                    for id, T in pairs(S.stoneOf) do if T.listT and T.listT < t and T.done then if (idOf(call(T.R.root, "getRoot")) or id) == id then T.lostT = S.t else T.listT = S.t end end end
+                    M.prevT, M.thisT = M.thisT, S.t
+                end
                 WALLS, NEXTW = NEXTW, WALLS             -- (the new list of big things is complete)
                 for i = 1, NEXTW.n do NEXTW[i] = nil end
                 NEXTW.n = 0
@@ -199,6 +234,62 @@ do
             end
             M.i = M.i + 1
             left = left - consider(v)
+        end
+    end
+    -- DOES IT LIVE? How its body is bent between hips, chest and head (however it is turned) and how long that way is: in a real living these numbers are never still, in a copy of the
+    -- menu they never change. For somebody new they only count while no finger is on the screen
+    local function alive(R, x, y, cx, cy, hx, hy)
+        if not cx then cx, cy = getPos(R.q2) end
+        if not hx then hx, hy = getPos(R.q3) end
+        if not (cx and hx) then return end
+        local ux, uy, vx, vy = cx - x, cy - y, hx - cx, hy - cy
+        local a, b = sqrt(ux * ux + uy * uy), sqrt(vx * vx + vy * vy)
+        local s, d, l = 0, 0, (a + b) * 2
+        if a > 0.01 and b > 0.01 then s, d = (ux * vy - uy * vx) / (a * b), (ux * vx + uy * vy) / (a * b) end
+        if not R.lives then
+            if finger() then
+                R.hand = R.hand or S.t
+                if S.t - R.hand < CONFIG.HAND_TIME then R.bs = nil; return end
+            else R.hand = nil end
+        end
+        if R.bs and abs(s - R.bs) + abs(d - R.bd) + abs(l - R.bl) < CONFIG.LIFE_BEND * D2R then return end
+        if R.bs then R.lives, R.lifeT, R.hand = true, S.t, nil end
+        R.bs, R.bd, R.bl = s, d, l
+    end
+    -- a tiny push against a hand (nothing else hangs on it) of one that stands perfectly still. It is looked at in the next pictures. A real arm swings, and slower and slower; a copy does
+    -- not move at all, or it goes on and on with exactly the speed it was given: then it gets its rest and its place back
+    function K.push(R)
+        if S.t < (R.pushT or 0) or R.pushed or finger() then return end
+        if yes(call(R.q2, "isFrozen")) then             -- (you have frozen it: it still sees him, if it has been alive before)
+            R.pushT, R.heldT = S.t + 2, S.t
+            return
+        end
+        local e, x, y = nil, nil, nil
+        for i = 1, 4 do                                 -- (one arm may be gone)
+            if i < 4 then e = R.e[i == 1 and 12 or i == 2 and 14 or 7] else e = R.all[R.nAll] end
+            x, y = getPos(e)
+            if x then break end
+        end
+        local u, v = getPos(R.q2)
+        if not (x and u) then return end
+        R.pushN = (R.pushN or 0) + 1
+        R.pushT, R.pushEnd, R.leaf, R.pushX, R.pushY = S.t + (R.pushN < 4 and 0.5 or 5), S.t + 0.25, e, x - u, y - v
+        R.pushed, R.nextT = CONFIG.PUSH * (EYES.x >= x and -1 or 1), 0
+        call(e, "setVelocity", R.pushed, 0)
+    end
+    local function pushStep(R)
+        local x, y = getPos(R.leaf)
+        local u, v = getPos(R.q2)
+        if not (x and u) then R.pushed = nil; return end
+        local off = abs(x - u - R.pushX) + abs(y - v - R.pushY)
+        if off > 0.002 or S.t >= R.pushEnd then
+            local wx, wy = call(R.leaf, "getVelocity")
+            local same = fin(wx) and fin(wy) and abs(wx - R.pushed) < 0.002 and abs(wy) < 0.002
+            if off > 0.002 and not same then R.lives, R.lifeT, R.hand, R.pushed = true, S.t, nil, nil; return end                                -- (it has given way: it lives)
+            if S.t < R.pushEnd then return end
+            call(R.leaf, "setVelocity", 0, 0)
+            if off > 0.0005 then call(R.leaf, "setPosition", u + R.pushX, v + R.pushY) end
+            R.pushed = nil
         end
     end
     -- where each living is, how it stands and which way it looks. One of them for each picture: the one that has waited longest beyond its time
@@ -211,13 +302,20 @@ do
         end
         R.miss, R.look = 0, (R.look or 0) + 1
         local dt = S.t - (R.t or 0)
-        if R.x and dt > 0.001 then R.speed = R.speed * 0.4 + 0.6 * min(sqrt((x - R.x) ^ 2 + (y - R.y) ^ 2) / dt, 50) end
+        if R.x and dt > 0.001 then
+            R.speed = R.speed * 0.4 + 0.6 * min(sqrt((x - R.x) ^ 2 + (y - R.y) ^ 2) / dt, 50)
+            if abs(y - R.y) > CONFIG.FALLING * dt then R.fallT = S.t end
+        end
         R.x, R.y, R.t = x, y, S.t
         local near = abs(x - EYES.x) < CONFIG.RANGE + 1 and abs(y - EYES.y) < CONFIG.RANGE_UP + 1
-        R.nextT = S.t + (near and (S.off > 0.5 or R == S.target) and CONFIG.LOOK_NEAR or CONFIG.LOOK_FAR) * (1 + 0.7 * S.easy)
+        local quick = near and (S.off > 0.5 or R == S.target) and (R.lives or S.t - R.t0 < 6 or S.t - (R.fallT or -9) < 3)
+        R.nextT = S.t + (R.pushed and 0.012 or (quick and CONFIG.LOOK_NEAR or CONFIG.LOOK_FAR) * (1 + 0.7 * S.easy))
         local cx, cy = getPos(R.e[3])
         local hx, hy = getPos(R.e[4])
         if cx and R.e[1] then R.up = (cy - y) / (0.352 * R.size) else R.up = 1 end
+        if R.look == 1 and K.spoiled(R) then K.heal(R); return end
+        alive(R, x, y, cx, cy, hx, hy)
+        if R.pushed then pushStep(R) end
         R.head = hx ~= nil or R.n == 0
         R.hx, R.hy = hx or x, hy or y + 0.4
         if R.e[1] and R.e[3] then
@@ -241,7 +339,8 @@ do
         for i = LIV.n, 1, -1 do                         -- (whoever has left the map is forgotten; whoever is stone is in another list)
             local R = LIV[i]
             if R.gone or R.stone or S.own[R.id] then
-                SEEN[R.id], TRY[R.id], NEXT[R.id] = R.stone and "stone" or nil, nil, nil
+                SEEN[R.id], TRY[R.id], NEXT[R.id], BYID[R.id] = R.stone and "stone" or nil, nil, nil, nil
+                if R.rest and not R.stone then SEEN[R.id], TRY[R.id], NEXT[R.id] = "no", 2, S.t + 8 end
                 LIV[i] = LIV[LIV.n]; LIV[LIV.n] = nil; LIV.n = LIV.n - 1
             end
         end
@@ -295,17 +394,43 @@ do
     local FEEL = { 4, 3, 12, 14, 2, 1, 5, 6, 8, 9 }     -- (the parts that feel a hit)
     local BREAK, nBREAK = {}, 0
     local function book() return common("gorgon_statues") end
-    local function tintOf(name)
-        for i = 1, seqLen(CONFIG.STONE_TINTS) do
-            local q = CONFIG.STONE_TINTS[i]
-            if q[1] == "" or string.find(name or "", q[1], 1, true) then return q end
-        end
-        return { "", 0.40, 0.38, 0.55 }
+    -- one part gets dark: first its skin; once the stone lies on it only what sticks out is still to be seen, and that is a little lighter. The same for red, green and blue: a white
+    -- shirt becomes grey, never blue
+    local function dye(e, covered)
+        local v = covered and CONFIG.REST_DARK or CONFIG.SKIN_DARK
+        call(e, "setColor", v, v, v, 1)
     end
-    -- takes the colours out of one part: first out of its skin; once the stone lies on it only what sticks out is still to be seen, and that has its own numbers
-    local function dye(T, e, covered)
-        local q, o = T.tint, covered and 3 or 0
-        call(e, "setColor", q[2 + o] or q[2], q[3 + o] or q[3], q[4 + o] or q[4], 1)
+    -- BORN AS STONE. Version 2 of this script still took the menu's copies for livings and turned them to stone. As long as the game has not been closed since, it goes on making new
+    -- livings from them: frozen, dark, in a pose of fright. They are known by their colour (one that only that script gives), and they get everything back: also the copy itself
+    local OLD = {}
+    for _, q in ipairs({ { 27, 40, 100 }, { 42, 33, 100 }, { 24, 25, 100 }, { 34, 32, 100 }, { 29, 75, 100 }, { 40, 34, 100 }, { 80, 50, 100 }, { 36, 40, 100 }, { 42, 36, 46 }, { 30, 90, 60 },
+        { 40, 32, 90 }, { 42, 40, 48 }, { 32, 50, 62 }, { 34, 46, 66 }, { 36, 29, 100 }, { 38, 32, 100 }, { 40, 38, 55 } }) do OLD[q[1] * 1000000 + q[2] * 1000 + q[3]] = true end
+    for _, v in ipairs({ CONFIG.SKIN_DARK, CONFIG.REST_DARK }) do OLD[floor(v * 100 + 0.5) * 1001001] = true end
+    function K.spoiled(R)
+        local e = R.e[3] or R.core
+        if not yes(call(e, "isFrozen")) or book()[tostring(R.id)] then return false end
+        local r, g, b = call(e, "getColor")
+        return fin(r) and fin(g) and fin(b) and OLD[floor(r * 100 + 0.5) * 1000000 + floor(g * 100 + 0.5) * 1000 + floor(b * 100 + 0.5)] == true
+    end
+    local STAND = { 0.650, 0.826, 1.002, 1.200, 0.448, 0.188, 0.028, 0.448, 0.188, 0.028, 0.922, 0.664, 0.922, 0.664 }           -- (how high each part is in a living that stands)
+    function K.heal(R)
+        local x, a = getPos(R.e[1] or R.core), call(R.root, "getScale")
+        if R.whole and x then
+            K.measure(R)
+            local z, side = R.size, fin(a) and a < 0 and -1 or 1
+            local _, y1 = getPos(R.e[7]); local _, y2 = getPos(R.e[10])
+            local low = min(y1 or 1e6, y2 or 1e6) - 0.028 * z
+            if low < 1e5 then
+                for i = 1, 14 do
+                    local k = CHAIN[i]
+                    call(R.e[k], "setPosition", x + side * z * ((k == 7 or k == 10) and 0.030 or (k == 12 or k == 14) and 0.010 or 0), low + STAND[k] * z); call(R.e[k], "setAngle", 0)
+                end
+            end
+        end
+        for i = 1, R.nAll do call(R.all[i], "setColor", 1, 1, 1, 1) end
+        for i = 1, R.nAll do call(R.all[i], "freeze", 0) end
+        S.n.healed = (S.n.healed or 0) + 1
+        if not S.toldH then S.toldH = true; log("[Gorgon] this one was born as stone (made from a copy that an older version had turned to stone): it lives again") end
     end
     -- two free pictures of the same pose (a different pose each time)
     local function overlays(T, pose)
@@ -327,7 +452,7 @@ do
         T.plain = true
     end
     function K.petrify(R)
-        local T = { R = R, id = R.id, t0 = S.t, i = 0, x = {}, y = {}, a = {}, dark = {}, z = R.size, face = (EYES.x >= R.x) and 1 or -1, tint = tintOf(R.name), eye = { x = R.hx, y = R.hy }, ex = {}, nex = 0 }
+        local T = { R = R, id = R.id, t0 = S.t, i = 0, x = {}, y = {}, a = {}, dark = {}, z = R.size, face = (EYES.x >= R.x) and 1 or -1, eye = { x = R.hx, y = R.hy }, ex = {}, nex = 0 }
         R.stone = T
         if not (R.whole and overlays(T)) then plain(T) end
         for i = 1, R.nAll do call(R.all[i], "freeze", 1); PART[R.all[i]._id] = T end
@@ -473,7 +598,7 @@ do
                 local y = T.plain and ((T.y[i] or T.gy) - T.gy) / T.z or POSE[T.pose].p[i][2]
                 if k >= 0.42 + 0.36 * clamp(1 - y / 1.25, 0, 1) then
                     T.dark[i] = true
-                    if R.e[i] then dye(T, R.e[i], false) end
+                    if R.e[i] then dye(R.e[i], false) end
                 end
             end
         end
@@ -488,13 +613,13 @@ do
         elseif T.grit then give(T.grit); T.grit = nil end
         if not T.plain then
             drawStone(T, clamp((k - 0.52) / 0.20, 0, 1), clamp((k - 0.68) / 0.22, 0, 1))
-            if k >= 0.72 and not T.covered then T.covered = true; for i = 1, 7 do local e = R.e[UPPER[i]]; if e then dye(T, e, true) end end end      -- (its leaf or stem)
+            if k >= 0.72 and not T.covered then T.covered = true; for i = 1, 7 do local e = R.e[UPPER[i]]; if e then dye(e, true) end end end      -- (its hair, its leaf or stem)
         end
         if k >= 0.74 and not T.dusted then T.dusted = true; K.dust(T.gx - 0.12 * T.z, T.gy + 0.05 * T.z, 0.8 * T.z, -0.45); K.dust(T.gx + 0.12 * T.z, T.gy + 0.05 * T.z, 0.8 * T.z, 0.45) end
         if k >= 1 then
             if T.grit then give(T.grit); T.grit = nil end
             T.done, T.doneT, T.sub = true, S.t, 0
-            for i = 1, R.nAll do call(R.all[i], "setVelocity", 0, 0); dye(T, R.all[i], not T.plain) end
+            for i = 1, R.nAll do call(R.all[i], "setVelocity", 0, 0); dye(R.all[i], not T.plain) end
             if T.plain then S.n.plain = S.n.plain + 1 end
             note(T)
         end
@@ -548,6 +673,10 @@ do
         S.n.broken = S.n.broken + 1
         forget(T)
     end
+    local function gone(T)                              -- parts of it are gone: it crumbles; all of it is gone: you have deleted it
+        local R = T.R
+        if isValid(R.e[1]) or isValid(R.e[5]) then K.smash(T, true, 0, 0) else forget(T) end
+    end
     -- one part of one finished statue is looked after in each picture: it stays frozen and dark; if its health has dropped at once (an explosion), it breaks
     local function care(T)
         local R = T.R
@@ -563,14 +692,12 @@ do
         local e = R.all[T.c]
         if not isValid(e) then
             T.lost = (T.lost or 0) + 1
-            if T.lost >= 3 or R.e[1] == e or R.e[3] == e then
-                if isValid(R.e[1]) or isValid(R.e[5]) then K.smash(T, true, 0, 0) else forget(T) end      -- (parts of it are gone: it crumbles; all of it is gone: you have deleted it)
-            end
+            if T.lost >= 3 or R.e[1] == e or R.e[3] == e then gone(T) end
             return
         end
         call(e, "freeze", 1)
         T.lap = (T.lap or 0) + 1
-        if T.lap % 3 == 0 then call(e, "setVelocity", 0, 0); dye(T, e, not T.plain) elseif T.lap % 3 == 1 then call(e, "extinguish") end
+        if T.lap % 3 == 0 then call(e, "setVelocity", 0, 0); dye(e, not T.plain) elseif T.lap % 3 == 1 then call(e, "extinguish") end
         if T.lap % 5 == 0 and CONFIG.BREAKABLE and R.e[3] then
             local hp = call(R.e[3], "getHealth")
             if fin(hp) then
@@ -590,7 +717,7 @@ do
                     local R = nil
                     for i = 1, LIV.n do if LIV[i].id == id then R = LIV[i] end end
                     if R and not R.stone then
-                        local T = { R = R, id = id, t0 = S.t - 99, i = 14, x = {}, y = {}, a = {}, dark = {}, z = q.z or 1, face = q.face or 1, tint = tintOf(R.name),
+                        local T = { R = R, id = id, t0 = S.t - 99, i = 14, x = {}, y = {}, a = {}, dark = {}, z = q.z or 1, face = q.face or 1,
                             eye = { x = 0, y = 0 }, ex = {}, nex = 0, gx = q.x, gy = q.y, posed = true, sure = true, dusted = true, half = q.half, done = true, doneT = S.t, sub = 0 }
                         if q.plain or not (R.whole and fin(T.gx) and overlays(T, q.pose)) then plain(T) end
                         if T.half and T.top then give(T.top); T.top = nil end
@@ -606,6 +733,12 @@ do
         if S.t >= (S.oldT or 0) and SCAN.done then S.oldT = S.t + (S.t - (S.firstT or S.t) < 8 and 1 or 1e9); S.firstT = S.firstT or S.t; oldStatues() end
         for i = 1, nBREAK do local b = BREAK[i]; BREAK[i] = nil; K.smash(b.T, b.whole, b.vx, b.vy) end
         nBREAK = 0
+        if S.recount then                               -- (something has gone from the map: is it one of them? Then its stone pixels go at once)
+            local k = S.recount == true and 1 or S.recount                                         -- (four of them for each picture)
+            for i = k, min(k + 3, STONES.n) do local T = STONES[i]; if T.done and not T.broken and not isValid(T.R.e[3] or T.R.core) then gone(T) end end
+            S.recount = k + 4 <= STONES.n and k + 4 or false
+        end
+        for i = 1, STONES.n do local T = STONES[i]; if T.lostT and not T.broken then forget(T) end end
         S.turning = 0
         for i = 1, STONES.n do
             local T = STONES[i]
@@ -644,6 +777,7 @@ end
 -- 14. HIS GAZE: whoever stands near him, looks at him and has nothing between his eyes and theirs
 ---------------------------------------------------------------------
 do
+    local function held(R) return R.lives and R.heldT and S.t - R.heldT < 3 and S.t - (R.listT or 0) < 2 * CONFIG.SCAN_EVERY + 1 end      -- (you have frozen it, but it is there)
     local function wants(R, range, up)
         if R.stone or R.gone or not R.hx or S.own[R.id] or S.t < (R.kin or 0) then return nil end
         local dx, dy = R.hx - EYES.x, R.hy - EYES.y
@@ -659,7 +793,7 @@ do
         for i = 1, LIV.n do
             local R = LIV[i]
             local d = wants(R, range, CONFIG.RANGE_UP)
-            if d and not R.dead then
+            if d and not R.dead and R.lives and (S.t - R.lifeT < 5 or held(R)) then                 -- (only for somebody who is really there)
                 if R.wall and S.t < R.wall then d = d + 6 end
                 if R == S.target then d = d - 1.2 end
                 if d < bd then best, bd = R, d end
@@ -674,11 +808,13 @@ do
         for i = 1, LIV.n do
             local R = LIV[i]
             local d = wants(R, CONFIG.RANGE, CONFIG.RANGE_UP)
-            if d and R.head and not R.dead and R.up >= CONFIG.UPRIGHT and R.speed <= CONFIG.MAX_SPEED and S.t >= (R.wall or 0) then
+            if d and R.head and not R.dead and R.up >= CONFIG.UPRIGHT and R.speed <= CONFIG.MAX_SPEED and S.t >= (R.wall or 0) and S.t - (R.fallT or -9) >= CONFIG.LANDED and not R.hand then
                 R.seen = R.seen + S.dt
                 local to = EYES.x >= R.hx and 1 or -1
                 local need = (to == R.face or abs(EYES.x - R.hx) < 0.15) and CONFIG.GAZE_TIME or (CONFIG.TURN_ROUND and CONFIG.TURN_TIME or 1e9)
-                if R.seen >= need and d < fd then first, fd = R, d end
+                if R.lives and (S.t - R.lifeT <= CONFIG.LIFE_FRESH or held(R)) then                 -- (is it alive, now?)
+                    if R.seen >= need and d < fd then first, fd = R, d end
+                elseif R.seen > 0.08 and need < 1e8 then K.push(R) end
             else R.seen = max(0, R.seen - 2 * S.dt) end
         end
         if not first or (S.turning or 0) >= CONFIG.AT_ONCE or S.t - (S.caughtT or -9) < 0.22 then return end
