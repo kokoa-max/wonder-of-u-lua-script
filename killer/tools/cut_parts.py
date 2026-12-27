@@ -1,6 +1,6 @@
 """Cuts the killer's jointed parts out of the user's thirteen pictures (your_pictures/, numbered in the order they were sent).
 Every part was found pixel for pixel in the whole pictures 12 and 13, so all of them are placed in that frame (84 x 262).
-Used from the drawing: the suit, the shirt, the gloves and the shoes. Of his own are the head (heads.py), the rank stripes on the sleeve and the tie.
+Everything is the user's own drawing. Changed are only a few pixels: on the head (see HEAD), the rank stripes on the sleeve (RANK) and a tie (CHEST).
 Only what nobody can see while he stands is added: round elbows, knees and shoulders, so no gap opens when a limb bends.
 usage: python cut_parts.py <your_pictures> <textures> <shapes.json>"""
 import sys, os, glob, json
@@ -29,21 +29,29 @@ def rank(im):
             top, low = (("fff6b4", "ffe27a", "ffd25a", "f2b84a")[i], ("d99a3c", "b57a2c", "966b2f", "794f1f")[i])
             for x in (6 - i, 7 + i): q[x, 5 + 4 * k + i] = rgb(top); q[x, 6 + 4 * k + i] = rgb(low)
     return im
-# ---------------------------------------------------------------- CHEST: no pin, a neck in the colour of his own face, and a tie in the opening of the shirt
+# ---------------------------------------------------------------- HEAD: the user's own head with its golden eye; a dark shine in the black hair instead of silver strands, and no plate on the face
+def head_of(im):
+    im = im.copy(); q = im.load(); skin, shade, hair, soft = rgb("e1d7d3"), rgb("c6b2ac"), rgb("131413"), rgb("242624")
+    for x in range(8, 19):
+        for y in range(1, 10):                          # the shine of the hair: the same strands, only dark
+            r, g, b, a = q[x, y]
+            if a and min(r, g, b) >= 0x60 and max(r, g, b) - min(r, g, b) <= 10 and not (x >= 16 and y >= 7):
+                v = 46 + (r - 0x60) * 48 / (0xfb - 0x60); q[x, y] = (round(v * .92), round(v * .97), round(v * 1.1), 255)
+    for y, xs in {7: (16, 17, 18), 8: (16, 17, 18), 9: (16, 17, 18), 10: (17, 18), 11: (18,), 12: (18,), 15: (18,), 16: (18,)}.items():    # his forehead and the bridge of his nose
+        for x in xs: q[x, y] = skin
+    q[16, 7] = q[17, 7] = q[16, 8] = hair; q[18, 7] = q[17, 8] = q[16, 9] = shade                                                   # the fringe runs down in a slant
+    q[14, 8] = soft; q[19, 13] = q[19, 14] = hair       # the lock in front of his face ends in a tip
+    q[19, 15] = q[19, 16] = (0, 0, 0, 0); return im
+# ---------------------------------------------------------------- CHEST: no pin, and a tie in the opening of the shirt
 def chest_of(im, tie):
     im = im.copy(); q = im.load(); X, Y = AT["02"]
     for x, y in ((60, 61), (61, 61), (60, 62), (59, 64), (60, 64), (61, 64), (63, 65), (63, 66), (63, 67), (63, 68), (61, 69), (62, 69)): q[x - X, y - Y] = rgb("151b1b")
-    for y in range(6):
-        for x in range(im.width):
-            r, g, b, a = q[x, y]
-            if a and r - b > 8: q[x, y] = rgb("d9b9a6") if r > 200 else rgb("b08d7e") if r > 170 else rgb("93746b")
     dark, main, light = tie
     for y, xs in {61: (67, 68, 69), 62: (67, 68, 69), 63: (68, 69), 64: (68, 69), 65: (68, 69), 66: (68, 69, 70), 67: (69, 70), 68: (69, 70), 69: (69, 70), 70: (70, 71), 71: (70, 71), 72: (71,), 73: (71,)}.items():
         for n, x in enumerate(xs): q[x - X, y - Y] = rgb(light if n == 0 and y in (61, 62, 65, 66, 67) else dark if n == len(xs) - 1 or y == 63 else main)
     return im
-RED, BLACK = ("4e0f1a", "7d1a28", "b23440"), ("0c0e12", "1d212a", "3a4150")
-PIC["08"] = rank(PIC["08"])
-PIC["0a"], PIC["0b"] = chest_of(PIC["02"], RED), chest_of(PIC["02"], BLACK); AT["0a"] = AT["0b"] = AT["02"]
+RED = ("4e0f1a", "7d1a28", "b23440")
+PIC["01"], PIC["02"], PIC["08"] = head_of(PIC["01"]), chest_of(PIC["02"], RED), rank(PIC["08"])
 def new(): return Image.new("RGBA", (W, H), (0, 0, 0, 0))
 def layer(p): o = new(); o.alpha_composite(PIC[p], AT[p]); return o
 def under(top, bottom): o = bottom.copy(); o.alpha_composite(top); return o
@@ -77,10 +85,8 @@ thigh = under(rows(leg, 113, 172), under(under(inside(leg, K), K), disc((62, 114
 shin = under(rows(leg, 170, 221), under(inside(leg, K), K))
 foot = under(layer("07"), disc(JOINT["ankle"], 6, (20, 22, 26)))        # (a dark sock, so no gap opens between shoe and trousers)
 E = disc(JOINT["elbow"], 7); arm = under(layer("08"), under(inside(layer("09"), E), E)); fore = under(layer("09"), under(inside(layer("08"), E), E)); hand = layer("10")
-HEADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "heads")
-for n, f in enumerate(("1_hat", "2_mask", "3_cloth")):
-    o = new(); o.alpha_composite(Image.open(os.path.join(HEADS, f + ".png")).convert("RGBA"), (48, 18)); save("head%d" % (n + 1), o, at="neck")
-save("chest", layer("0a"), at="chest", neck="neck", shoulder="shoulder"); save("chest_dark", layer("0b"), at="chest", neck="neck", shoulder="shoulder")
+save("head", layer("01"), at="neck")
+save("chest", layer("02"), at="chest", neck="neck", shoulder="shoulder")
 save("belly", layer("03"), at="belly", chest="chest")
 save("waist", layer("04"), at="hip", belly="belly")
 for side, f in (("", lambda i: i), ("_far", far)):

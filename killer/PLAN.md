@@ -66,10 +66,9 @@ Combos get longer: two weapons, then three, then four.
 
 ## Still open
 
-- Which head he gets: the hat (his eyes always in the shadow), the mask (the number of the weapon lights up on it like the eyes of a die) or the cloth (dark red hair tied back, black cloth over mouth and nose).
 - The nine weapon pictures: his own designs, handle on the left, tip on the right, in the pixel size of his body.
 
 ## What is drawn so far
 
-- `tools/heads.py` draws the three heads, `tools/cut_parts.py` cuts the jointed parts (suit, shirt, gloves and shoes are the user's own drawing; the rank stripes, the tie and the round joints are added).
-- `tools/rig.py` puts him together and poses him, `tools/preview_heads.py` makes the picture with all three heads.
+- His body is the user's own drawing: black hair, golden eye, black suit, white shirt, white gloves. `tools/cut_parts.py` cuts it into jointed parts and adds three sergeant stripes on the sleeve, a dark red tie and round joints that only show when he bends.
+- `tools/rig.py` puts him together and poses him, `tools/preview.py` makes the preview picture.
