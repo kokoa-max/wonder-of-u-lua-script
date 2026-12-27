@@ -44,8 +44,18 @@ Combos get longer: two weapons, then three, then four.
 ## Golden mode and finisher
 
 - Golden flames, black feather-like ink bursts out of him, everything around goes dark.
+- All his attacks turn blue: cuts, stabs, needle lines, stars on the target and the flakes. The weapons themselves stay as they are.
 - Nine steps, about 0.8 to 1 s each, no pauses: eight quick hits with changing weapons, nearly every one at somebody else. The ninth is always the scythe: several round cuts with a spinning ring over his head.
 - Finisher: scythe held high with a flash, black screen, one giant diagonal cut that stands still for about 0.6 s, dark red screen, blood. He stands calmly beside it.
+
+## Colours of his attacks
+
+| | Normal | Golden mode |
+| --- | --- | --- |
+| Core | white | light blue (153, 218, 254) with only a hint of white |
+| Body | pale blue (211, 238, 255) to (161, 187, 230) | strong blue (107, 154, 250) to (82, 117, 230) |
+| Rim | blue-violet (100, 127, 190) | deep blue (63, 93, 195) |
+| Tail that turns to ink | (47, 57, 82) to black | dark blue (42, 56, 113) to (34, 42, 80), then black |
 
 ## Rules for the draw (suggestion)
 
