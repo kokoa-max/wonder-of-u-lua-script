@@ -70,5 +70,5 @@ Combos get longer: two weapons, then three, then four.
 
 ## What is drawn so far
 
-- His body is the user's own drawing: black hair, golden eye, black suit, white shirt, white gloves. `tools/cut_parts.py` cuts it into jointed parts and adds three sergeant stripes on the sleeve, a dark red tie and round joints that only show when he bends.
+- His body is the user's own drawing: black hair, golden eye, black suit, white shirt, white gloves. `tools/cut_parts.py` cuts it into jointed parts and adds three sergeant stripes on the sleeve, a black tie and round joints that only show when he bends.
 - `tools/rig.py` puts him together and poses him, `tools/preview.py` makes the preview picture.
