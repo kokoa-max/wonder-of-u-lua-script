@@ -1,6 +1,6 @@
-"""Cuts the killer's jointed parts out of the user's thirteen pictures (your_pictures/, numbered in the order they were sent).
+"""Cuts the killer's jointed parts out of the user's pictures (your_pictures/, numbered in the order they were sent).
 Every part was found pixel for pixel in the whole pictures 12 and 13, so all of them are placed in that frame (84 x 262).
-Everything is the user's own drawing, the head is their second version (picture 14). Changed are only the rank stripes on the sleeve (see RANK).
+Everything is the user's own drawing; the head and the upper arm are their second versions (pictures 14 and 15).
 Only what nobody can see while he stands is added: round elbows, knees and shoulders, so no gap opens when a limb bends.
 usage: python cut_parts.py <your_pictures> <textures> <shapes.json>"""
 import sys, os, glob, json
@@ -9,27 +9,13 @@ from PIL import Image, ImageDraw
 SRC, OUT, SHP = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
 W, H, BIG = 84, 262, 2
-AT = {"01": (53, 25), "02": (47, 50), "03": (49, 80), "04": (51, 97), "05": (53, 113), "06": (52, 151), "07": (52, 220), "08": (49, 58), "09": (50, 91), "10": (53, 130), "14": (53, 25)}
+AT = {"01": (53, 25), "02": (47, 50), "03": (49, 80), "04": (51, 97), "05": (53, 113), "06": (52, 151), "07": (52, 220), "08": (49, 58), "09": (50, 91), "10": (53, 130), "14": (53, 25), "15": (49, 58)}
 GROUND = 232                                        # the row under his soles
 JOINT = {"neck": (62, 50), "chest": (62, 81), "belly": (62, 98), "hip": (62, 112), "knee": (59, 171), "ankle": (58, 221), "shoulder": (57, 65), "elbow": (57, 92), "wrist": (58, 130), "grip": (60, 138)}
 CLOTH = (21, 27, 27)
 PIC = {}
 for f in glob.glob(os.path.join(SRC, "*.png")):
     im = Image.open(f).convert("RGBA"); PIC[os.path.basename(f)[:2]] = im.crop(im.getbbox())
-def rgb(h): return (int(h[:2], 16), int(h[2:4], 16), int(h[4:], 16), 255)
-# ---------------------------------------------------------------- RANK: three plain gold stripes on the sleeve, like a sergeant's
-def rank(im):
-    q = im.load()
-    for y in range(4, 21):
-        for x in range(3, 11): q[x, y] = rgb("151b1b")
-    for y, xs in {13: (3, 4), 14: (3,), 19: (3, 4, 5, 6), 20: (3, 4, 5, 6, 8)}.items():                       # the folds of his own sleeve run on
-        for x in xs: q[x, y] = rgb("363c3c" if (x + y) % 3 == 0 else "444a4a")
-    for k in range(3):
-        for i in range(4):
-            top, low = (("fff6b4", "ffe27a", "ffd25a", "f2b84a")[i], ("d99a3c", "b57a2c", "966b2f", "794f1f")[i])
-            for x in (6 - i, 7 + i): q[x, 5 + 4 * k + i] = rgb(top); q[x, 6 + 4 * k + i] = rgb(low)
-    return im
-PIC["08"] = rank(PIC["08"])
 PIC["14"].putpixel((19, 15), (0, 0, 0, 0))   # the one white pixel that floated beside his face
 def new(): return Image.new("RGBA", (W, H), (0, 0, 0, 0))
 def layer(p): o = new(); o.alpha_composite(PIC[p], AT[p]); return o
@@ -63,7 +49,8 @@ K = disc(JOINT["knee"], 7)
 thigh = under(rows(leg, 113, 172), under(under(inside(leg, K), K), disc((62, 114), 8)))
 shin = under(rows(leg, 170, 221), under(inside(leg, K), K))
 foot = under(layer("07"), disc(JOINT["ankle"], 6, (20, 22, 26)))        # (a dark sock, so no gap opens between shoe and trousers)
-E = disc(JOINT["elbow"], 7); arm = under(layer("08"), under(inside(layer("09"), E), E)); fore = under(layer("09"), under(inside(layer("08"), E), E)); hand = layer("10")
+E = inside(disc(JOINT["elbow"], 7), under(layer("15"), layer("09")))     # (the elbow filler never sticks out of his own sleeve)
+arm = under(layer("15"), under(inside(layer("09"), E), E)); fore = under(layer("09"), under(inside(layer("15"), E), E)); hand = layer("10")
 save("head", layer("14"), at="neck")
 save("chest", layer("02"), at="chest", neck="neck", shoulder="shoulder")
 save("belly", layer("03"), at="belly", chest="chest")
