@@ -1,7 +1,9 @@
-# The killer (plan, nothing built yet)
+# Outis, the killer (plan and first drawings, no script yet)
+
+"Outis" is Greek for "nobody". He knows every weapon. His suit hides his traces, his white gloves hide his scent.
 
 A calm killer with empty hands. Before every attack a number from 1 to 9 is drawn. Ink runs together into that weapon, he strikes, and the weapon melts away again.
-He gets his own look, his own name and his own weapon pictures. Only the way of fighting comes from the study.
+He has his own look and gets his own weapon pictures. Only the way of fighting comes from the study.
 
 ## How he behaves
 
@@ -64,4 +66,10 @@ Combos get longer: two weapons, then three, then four.
 
 ## Still open
 
-- His look and his name, the nine weapon pictures.
+- Which head he gets: the hat (his eyes always in the shadow), the mask (the number of the weapon lights up on it like the eyes of a die) or the cloth (dark red hair tied back, black cloth over mouth and nose).
+- The nine weapon pictures: his own designs, handle on the left, tip on the right, in the pixel size of his body.
+
+## What is drawn so far
+
+- `tools/heads.py` draws the three heads, `tools/cut_parts.py` cuts the jointed parts (suit, shirt, gloves and shoes are the user's own drawing; the rank stripes, the tie and the round joints are added).
+- `tools/rig.py` puts him together and poses him, `tools/preview_heads.py` makes the picture with all three heads.
