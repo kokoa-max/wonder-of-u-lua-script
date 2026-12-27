@@ -1,6 +1,6 @@
 """Cuts the killer's jointed parts out of the user's thirteen pictures (your_pictures/, numbered in the order they were sent).
 Every part was found pixel for pixel in the whole pictures 12 and 13, so all of them are placed in that frame (84 x 262).
-Everything is the user's own drawing. Changed are only a few pixels: on the head (see HEAD), the rank stripes on the sleeve (RANK) and a tie (CHEST).
+Everything is the user's own drawing. Changed are only a few pixels on the head (see HEAD) and the rank stripes on the sleeve (RANK).
 Only what nobody can see while he stands is added: round elbows, knees and shoulders, so no gap opens when a limb bends.
 usage: python cut_parts.py <your_pictures> <textures> <shapes.json>"""
 import sys, os, glob, json
@@ -22,7 +22,7 @@ def rank(im):
     q = im.load()
     for y in range(4, 21):
         for x in range(3, 11): q[x, y] = rgb("151b1b")
-    for y, xs in {13: (3, 4), 14: (3,), 19: (3, 4, 5, 6), 20: (3, 4, 5, 6, 8), 21: (4, 5)}.items():                       # the folds of his own sleeve run on
+    for y, xs in {13: (3, 4), 14: (3,), 19: (3, 4, 5, 6), 20: (3, 4, 5, 6, 8)}.items():                       # the folds of his own sleeve run on
         for x in xs: q[x, y] = rgb("363c3c" if (x + y) % 3 == 0 else "444a4a")
     for k in range(3):
         for i in range(4):
@@ -42,16 +42,7 @@ def head_of(im):
     q[16, 7] = q[17, 7] = q[16, 8] = hair; q[18, 7] = q[17, 8] = q[16, 9] = shade                                                   # the fringe runs down in a slant
     q[14, 8] = soft; q[19, 13] = q[19, 14] = hair       # the lock in front of his face ends in a tip
     q[19, 15] = q[19, 16] = (0, 0, 0, 0); return im
-# ---------------------------------------------------------------- CHEST: no pin, and a black tie in the opening of the shirt
-def chest_of(im, tie):
-    im = im.copy(); q = im.load(); X, Y = AT["02"]
-    for x, y in ((60, 61), (61, 61), (60, 62), (59, 64), (60, 64), (61, 64), (63, 65), (63, 66), (63, 67), (63, 68), (61, 69), (62, 69)): q[x - X, y - Y] = rgb("151b1b")
-    dark, main, light = tie
-    for y, xs in {61: (67, 68, 69), 62: (67, 68, 69), 63: (68, 69), 64: (68, 69), 65: (68, 69), 66: (68, 69, 70), 67: (69, 70), 68: (69, 70), 69: (69, 70), 70: (70, 71), 71: (70, 71), 72: (71,), 73: (71,)}.items():
-        for n, x in enumerate(xs): q[x - X, y - Y] = rgb(light if n == 0 and y in (61, 62, 65, 66, 67) else dark if n == len(xs) - 1 or y == 63 else main)
-    return im
-BLACK = ("0c0e12", "181b22", "343a47")
-PIC["01"], PIC["02"], PIC["08"] = head_of(PIC["01"]), chest_of(PIC["02"], BLACK), rank(PIC["08"])
+PIC["01"], PIC["08"] = head_of(PIC["01"]), rank(PIC["08"])
 def new(): return Image.new("RGBA", (W, H), (0, 0, 0, 0))
 def layer(p): o = new(); o.alpha_composite(PIC[p], AT[p]); return o
 def under(top, bottom): o = bottom.copy(); o.alpha_composite(top); return o

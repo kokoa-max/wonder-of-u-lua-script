@@ -6,7 +6,7 @@ IMG = {k: Image.open(T + k + '.png').convert('RGBA') for k in P}
 def rot(v, a): c, s = math.cos(a), math.sin(a); return (v[0] * c + v[1] * s, -v[0] * s + v[1] * c)      # + a turns what hangs down towards +x (forward)
 def add(a, b): return (a[0] + b[0], a[1] + b[1])
 def sub(a, b): return (a[0] - b[0], a[1] - b[1])
-ZERO = dict(x=0, y=0, waist=0, belly=0, chest=0, head=0, arm=0, fore=0, hand=0, farm=0, ffore=0, fhand=0, thigh=0, shin=0, foot=0, fthigh=0, fshin=0, ffoot=0)
+ZERO = dict(depth=0, x=0, y=0, waist=0, belly=0, chest=0, head=0, arm=0, fore=0, hand=0, farm=0, ffore=0, fhand=0, thigh=0, shin=0, foot=0, fthigh=0, fshin=0, ffoot=0)
 def solve(pose):
     """gives for every part: where its own joint is (picture pixels, y down) and its angle"""
     p = dict(ZERO); p.update(pose); r = math.radians; o = {}
@@ -17,7 +17,7 @@ def solve(pose):
     neck = up('chest', 'neck', chest, a3); o['head'] = (neck, a3 + r(p['head']))
     sh = up('chest', 'shoulder', chest, a3)
     for f, s in (('', ''), ('f', '_far')):
-        b = r(p[f + 'arm']) if f + 'arm' in p else 0; b = r(p['arm' if not f else 'farm']); s0 = sh if not f else add(sh, rot((5, 0), a3))
+        b = r(p[f + 'arm']) if f + 'arm' in p else 0; b = r(p['arm' if not f else 'farm']); s0 = sh if not f else add(sh, rot((p['depth'], 0), a3))
         o['arm' + s] = (s0, b); el = up('shoulder', 'elbow', s0, b); b2 = b + r(p[f + 'fore']); o['fore' + s] = (el, b2); wr = up('elbow', 'wrist', el, b2); o['hand' + s] = (wr, b2 + r(p[f + 'hand']))
         c = r(p[f + 'thigh']); o['thigh' + s] = (hip, c); kn = up('hip', 'knee', hip, c); c2 = c + r(p[f + 'shin']); o['shin' + s] = (kn, c2); an = up('knee', 'ankle', kn, c2); o['foot' + s] = (an, r(p[f + 'foot']))
     return o
@@ -27,7 +27,7 @@ def ground(pose):
     p = dict(pose); p['y'] = 0; o = solve(p); low = max(o[f][0][1] + (6 * abs(math.sin(o[f][1])) if o[f][1] < 0 else 16 * abs(math.sin(o[f][1]))) for f in ('foot', 'foot_far')); p['y'] = (J['ankle'][1] - J['hip'][1]) - low + pose.get('y', 0); return p
 def feet(drop, front, back, **rest):
     """a pose with both feet where they shall stand: drop = how far his hip sinks, front/back = (steps to the side, angle of the shoe, how high over the ground), in his pixels"""
-    p = dict(rest); p['y'] = drop; L = lambda a, b: math.hypot(J[b][0] - J[a][0], J[b][1] - J[a][1]); T = lambda a, b: math.atan2(J[b][0] - J[a][0], J[b][1] - J[a][1])
+    p = dict(depth=5); p.update(rest); p['y'] = drop; L = lambda a, b: math.hypot(J[b][0] - J[a][0], J[b][1] - J[a][1]); T = lambda a, b: math.atan2(J[b][0] - J[a][0], J[b][1] - J[a][1])
     l1, l2 = L('hip', 'knee'), L('knee', 'ankle')
     for f, (dx, ang, up) in (('', front), ('f', back)):
         r = math.radians(ang); low = max(rot(v, r)[1] for v in ((22, 10), (-6, 10))); x, y = J['ankle'][0] - J['hip'][0] + dx, J['ankle'][1] - J['hip'][1] - drop - (low - 10) - up
