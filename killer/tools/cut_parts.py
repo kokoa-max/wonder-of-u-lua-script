@@ -1,6 +1,6 @@
 """Cuts the killer's jointed parts out of the user's pictures (your_pictures/, numbered in the order they were sent).
 Every part was found pixel for pixel in the whole pictures 12 and 13, so all of them are placed in that frame (84 x 262).
-Everything is the user's own drawing; the head and the upper arm are their second versions (pictures 14 and 15).
+Everything is the user's own drawing; HEAD and ARM say which of their versions he wears.
 Only what nobody can see while he stands is added: round elbows, knees and shoulders, so no gap opens when a limb bends.
 usage: python cut_parts.py <your_pictures> <textures> <shapes.json>"""
 import sys, os, glob, json
@@ -9,14 +9,16 @@ from PIL import Image, ImageDraw
 SRC, OUT, SHP = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
 W, H, BIG = 84, 262, 2
-AT = {"01": (53, 25), "02": (47, 50), "03": (49, 80), "04": (51, 97), "05": (53, 113), "06": (52, 151), "07": (52, 220), "08": (49, 58), "09": (50, 91), "10": (53, 130), "14": (53, 25), "15": (49, 58)}
+HEAD, ARM = "14", "18"                             # number of the picture he wears
+AT = {"01": (53, 25), "02": (47, 50), "03": (49, 80), "04": (51, 97), "05": (53, 113), "06": (52, 151), "07": (52, 220), "08": (49, 58), "09": (50, 91), "10": (53, 130)}
+AT[HEAD], AT[ARM] = AT["01"], AT["08"]             # (all versions have the size of the first one)
 GROUND = 232                                        # the row under his soles
 JOINT = {"neck": (62, 50), "chest": (62, 81), "belly": (62, 98), "hip": (62, 112), "knee": (59, 171), "ankle": (58, 221), "shoulder": (57, 65), "elbow": (57, 92), "wrist": (58, 130), "grip": (60, 138)}
 CLOTH = (21, 27, 27)
 PIC = {}
 for f in glob.glob(os.path.join(SRC, "*.png")):
     im = Image.open(f).convert("RGBA"); PIC[os.path.basename(f)[:2]] = im.crop(im.getbbox())
-PIC["14"].putpixel((19, 15), (0, 0, 0, 0))   # the one white pixel that floated beside his face
+if HEAD == "14": PIC[HEAD].putpixel((19, 15), (0, 0, 0, 0))   # the one white pixel that floated beside his face
 def new(): return Image.new("RGBA", (W, H), (0, 0, 0, 0))
 def layer(p): o = new(); o.alpha_composite(PIC[p], AT[p]); return o
 def under(top, bottom): o = bottom.copy(); o.alpha_composite(top); return o
@@ -43,21 +45,24 @@ def save(name, o, pad=2, **joints):
 def far(im, k=0.62):
     """the arm and the leg on the far side: the same drawing, darker"""
     a = np.array(im).astype(float); a[..., :3] *= k; return Image.fromarray(np.round(a).astype(np.uint8), "RGBA")
+def plain(im):
+    """the sleeve without its badge: of the far arm one sees the inner side"""
+    a = np.array(im); c = a.astype(int); gold = (a[..., 3] > 0) & ((c[..., 0] - c[..., 2] > 20) | (c[..., 0] > 144)); a[gold, :3] = CLOTH; return Image.fromarray(a, "RGBA")
 # ---------------------------------------------------------------- the leg: the user's two pieces are one straight leg; it is cut at the height of a real knee instead of right under the hip
 leg = under(layer("05"), layer("06"))
 K = disc(JOINT["knee"], 7)
 thigh = under(rows(leg, 113, 172), under(under(inside(leg, K), K), disc((62, 114), 8)))
 shin = under(rows(leg, 170, 221), under(inside(leg, K), K))
 foot = under(layer("07"), disc(JOINT["ankle"], 6, (20, 22, 26)))        # (a dark sock, so no gap opens between shoe and trousers)
-E = inside(disc(JOINT["elbow"], 7), under(layer("15"), layer("09")))     # (the elbow filler never sticks out of his own sleeve)
-arm = under(layer("15"), under(inside(layer("09"), E), E)); fore = under(layer("09"), under(inside(layer("15"), E), E)); hand = layer("10")
-save("head", layer("14"), at="neck")
+E = inside(disc(JOINT["elbow"], 7), under(layer(ARM), layer("09")))     # (the elbow filler never sticks out of his own sleeve)
+arm = under(layer(ARM), under(inside(layer("09"), E), E)); fore = under(layer("09"), under(inside(layer(ARM), E), E)); hand = layer("10")
+save("head", layer(HEAD), at="neck")
 save("chest", layer("02"), at="chest", neck="neck", shoulder="shoulder")
 save("belly", layer("03"), at="belly", chest="chest")
 save("waist", layer("04"), at="hip", belly="belly")
 for side, f in (("", lambda i: i), ("_far", far)):
     save("thigh" + side, f(thigh), at="hip", knee="knee"); save("shin" + side, f(shin), at="knee", ankle="ankle"); save("foot" + side, f(foot), at="ankle")
-    save("arm" + side, f(arm), at="shoulder", elbow="elbow"); save("fore" + side, f(fore), at="elbow", wrist="wrist")
+    save("arm" + side, f(plain(arm)) if side else arm, at="shoulder", elbow="elbow"); save("fore" + side, f(fore), at="elbow", wrist="wrist")
     save("hand" + side, far(hand, 0.8) if side else hand, at="wrist", grip="grip")
 json.dump({"ground": GROUND, "joint": JOINT, "parts": SHAPES}, open(SHP, "w"), indent=0)
 print(len(SHAPES), "parts,", {k: (v["w"], v["h"]) for k, v in SHAPES.items()})

@@ -7,6 +7,10 @@ def rot(v, a): c, s = math.cos(a), math.sin(a); return (v[0] * c + v[1] * s, -v[
 def add(a, b): return (a[0] + b[0], a[1] + b[1])
 def sub(a, b): return (a[0] - b[0], a[1] - b[1])
 ZERO = dict(depth=0, x=0, y=0, waist=0, belly=0, chest=0, head=0, arm=0, fore=0, hand=0, farm=0, ffore=0, fhand=0, thigh=0, shin=0, foot=0, fthigh=0, fshin=0, ffoot=0)
+FREE = dict(fore=6, back=4, up=5)      # how far the shoulder slides on the chest, in his pixels: forward when he reaches out, back when he swings back, up when he lifts the arm. 0 = nailed to the chest
+def shoulder(rel):
+    """rel = angle of the arm against the chest (0 = it hangs down). Nothing moves while the arm hangs, so standing he looks exactly like the drawing"""
+    s = math.sin(rel); return (s * (FREE['fore'] if s > 0 else FREE['back']), -FREE['up'] * (1 - math.cos(rel)) / 2 * (1 if s > 0 else .5))
 def solve(pose):
     """gives for every part: where its own joint is (picture pixels, y down) and its angle"""
     p = dict(ZERO); p.update(pose); r = math.radians; o = {}
@@ -17,7 +21,7 @@ def solve(pose):
     neck = up('chest', 'neck', chest, a3); o['head'] = (neck, a3 + r(p['head']))
     sh = up('chest', 'shoulder', chest, a3)
     for f, s in (('', ''), ('f', '_far')):
-        b = r(p[f + 'arm']) if f + 'arm' in p else 0; b = r(p['arm' if not f else 'farm']); s0 = sh if not f else add(sh, rot((p['depth'], 0), a3))
+        b = r(p[f + 'arm']) if f + 'arm' in p else 0; b = r(p['arm' if not f else 'farm']); s0 = add(sh, rot(add(shoulder(b - a3), (p['depth'] if f else 0, 0)), a3))
         o['arm' + s] = (s0, b); el = up('shoulder', 'elbow', s0, b); b2 = b + r(p[f + 'fore']); o['fore' + s] = (el, b2); wr = up('elbow', 'wrist', el, b2); o['hand' + s] = (wr, b2 + r(p[f + 'hand']))
         c = r(p[f + 'thigh']); o['thigh' + s] = (hip, c); kn = up('hip', 'knee', hip, c); c2 = c + r(p[f + 'shin']); o['shin' + s] = (kn, c2); an = up('knee', 'ankle', kn, c2); o['foot' + s] = (an, r(p[f + 'foot']))
     return o

@@ -70,5 +70,5 @@ Combos get longer: two weapons, then three, then four.
 
 ## What is drawn so far
 
-- His body is the user's own drawing: black hair, golden eye, a bloody wound on his forehead, black suit, white shirt, white gloves, a plain gold shield over two stripes on the sleeve. `tools/cut_parts.py` cuts it into jointed parts and adds only round joints that show when he bends.
-- `tools/rig.py` puts him together and poses him, `tools/preview.py` makes the preview picture.
+- His body is the user's own drawing: black hair, golden eye, a bloody wound on his forehead, black suit, white shirt, white gloves, a gold V-shaped badge over two stripes on the sleeve. `tools/cut_parts.py` cuts it into jointed parts and adds only round joints that show when he bends.
+- `tools/rig.py` puts him together and poses him (his shoulders are free: they slide up to 6 pixels forward, 4 back and 5 up with the arm, `FREE`), `tools/preview.py` makes the preview picture.
