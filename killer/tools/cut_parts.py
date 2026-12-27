@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 SRC, OUT, SHP = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
 W, H, BIG = 84, 262, 2
-HEAD, ARM = "21", "18"                             # number of the picture he wears
+HEAD, ARM = "22", "18"                             # number of the picture he wears
 AT = {"01": (53, 25), "02": (47, 50), "03": (49, 80), "04": (51, 97), "05": (53, 113), "06": (52, 151), "07": (52, 220), "08": (49, 58), "09": (50, 91), "10": (53, 130)}
 AT[HEAD], AT[ARM] = AT["01"], AT["08"]             # (all versions have the size of the first one)
 GROUND = 232                                        # the row under his soles
@@ -18,9 +18,6 @@ CLOTH = (21, 27, 27)
 PIC = {}
 for f in glob.glob(os.path.join(SRC, "*.png")):
     im = Image.open(f).convert("RGBA"); PIC[os.path.basename(f)[:2]] = im.crop(im.getbbox())
-# his forehead: the wound of picture 14 in the head of picture 21 (without the white pixel that floated beside his face)
-for y, xs in {7: (16, 17, 18), 8: (14, 16, 17, 18), 9: (14, 16, 17, 18), 10: (16, 17, 18), 11: (16, 17, 18), 12: (16, 18), 13: (18, 19), 14: (18, 19), 15: (18, 19), 16: (18, 19)}.items():
-    for x in xs: PIC[HEAD].putpixel((x, y), (0, 0, 0, 0) if (x, y) == (19, 15) else PIC["14"].getpixel((x, y)))
 def new(): return Image.new("RGBA", (W, H), (0, 0, 0, 0))
 def layer(p): o = new(); o.alpha_composite(PIC[p], AT[p]); return o
 def under(top, bottom): o = bottom.copy(); o.alpha_composite(top); return o
