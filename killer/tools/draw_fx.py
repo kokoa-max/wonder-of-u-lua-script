@@ -84,9 +84,8 @@ def giant():
     ink = 46 * env ** .42 * np.clip(table(64, 1, 15)(np.where(up, 0.0, 30.0), lean) * 1.5 - .42, .03, 1) * np.where(up, 1, .78) + 3.5 * env ** .3; fr = table(63, 7, 60)(y, lean); on = (abs(y) < ink) & (fr > .16 + .30 * (abs(y) / np.maximum(ink, 1)) ** 2); t[on] = 0; t[on & (fr > .72)] = 1
     T = 7.5 * env ** .55; v = np.abs(y + (n(y * 0 + 40, x) - .5) * 2.4) / np.maximum(T, .3); L = (v < 1) & (q < 1); t[L] = 3; t[L & (v < .86)] = 4; t[L & (v < .70)] = 5; t[L & (v < .52)] = 6; rng = np.random.default_rng(9)
     for i in range(10): y0 = rng.uniform(9, 40) * (1 if i % 2 else -1); b = rng.uniform(-.8, .3); e = b + rng.uniform(.3, .7); xx2 = x / 252; m = (abs(y - y0) < .8 * np.clip((xx2 - b) / .08, 0, 1) * np.clip((e - xx2) / .08, 0, 1)) & (xx2 > b) & (xx2 < min(e, .96)); t[m] = int(rng.choice((3, 4, 5)))
-    t = t[k // 2::k, k // 2::k]; X, Y = x[k // 2::k, k // 2::k], y[k // 2::k, k // 2::k]
-    # the outer edge of the ink catches the light: one unbroken line, one pixel wide (found in the finished pixels: in the finer drawing it fell apart into dots)
-    dark = (t == 0) | (t == 1); none = t < 0; out = np.where(Y < 0, np.roll(none, 1, 0), np.roll(none, -1, 0)); edge = dark & out; far = np.abs(X) / 252 + (table(65, 9, 20)(Y * 0 + 5, X) - .5) * .5; t[edge & (far < .97)] = 2; t[edge & (far < .74)] = 3
+    t = t[k // 2::k, k // 2::k]
+    # (no line of light along the ink here: at this size a thin slanting line falls apart into a string of beads)
     t2, at = crop(clean(t), (W / 2, H / 2)); save("giant", colour(t2, LIGHT), at=at, long=504)
 # ------------------------------------------------------------------------------------------------ ink
 def ink(s, name, seed, **meta): a = shine.wet(s.body, None, s.lines, s.o, seed=seed); im = Image.fromarray(a, "RGBA"); b = im.getbbox(); return save(name, im.crop((b[0] - 1, b[1] - 1, b[2] + 1, b[3] + 1)), **meta)
