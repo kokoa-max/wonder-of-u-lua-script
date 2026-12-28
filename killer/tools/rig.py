@@ -6,11 +6,22 @@ IMG = {k: Image.open(T + k + '.png').convert('RGBA') for k in P}
 def rot(v, a): c, s = math.cos(a), math.sin(a); return (v[0] * c + v[1] * s, -v[0] * s + v[1] * c)      # + a turns what hangs down towards +x (forward)
 def add(a, b): return (a[0] + b[0], a[1] + b[1])
 def sub(a, b): return (a[0] - b[0], a[1] - b[1])
-ZERO = dict(depth=0, x=0, y=0, waist=0, belly=0, chest=0, head=0, arm=0, fore=0, hand=0, farm=0, ffore=0, fhand=0, thigh=0, shin=0, foot=0, fthigh=0, fshin=0, ffoot=0)
+ZERO = dict(over=0, behind=0, depth=0, x=0, y=0, waist=0, belly=0, chest=0, head=0, arm=0, fore=0, hand=0, farm=0, ffore=0, fhand=0, thigh=0, shin=0, foot=0, fthigh=0, fshin=0, ffoot=0)
 FREE = dict(fore=6, back=4, up=5)      # how far the shoulder slides on the chest, in his pixels: forward when he reaches out, back when he swings back, up when he lifts the arm. 0 = nailed to the chest
 def shoulder(rel):
     """rel = angle of the arm against the chest (0 = it hangs down). Nothing moves while the arm hangs, so standing he looks exactly like the drawing"""
     s = math.sin(rel); return (s * (FREE['fore'] if s > 0 else FREE['back']), -FREE['up'] * (1 - math.cos(rel)) / 2 * (1 if s > 0 else .5))
+BENT = 24      # degrees: from here on a bend gets its sharp corner (below that the fillers inside the joint are enough)
+def corner(P, a1, a2, side, edge, most):
+    """the sharp corner of a bent joint: the outer edges of both pieces run on until they meet. a1, a2 = angles of the upper and the lower piece, side = 1: outside is in front (knee), -1: behind (elbow).
+    gives the tip, the angle of the piece of cloth and its half width and height, or nothing while the joint is nearly straight"""
+    b = (a1 - a2) * side
+    if b < math.radians(BENT): return None
+    n = lambda a: (side * math.cos(a), -side * math.sin(a)); t = lambda a: (math.sin(a), math.cos(a)); h1, h2 = edge; n1, n2, t1, t2 = n(a1), n(a2), t(a1), t(a2)
+    k = (h2 - h1 * math.cos(b)) / math.sin(b); m = (h1 * n1[0] + k * t1[0], h1 * n1[1] + k * t1[1]); d = math.hypot(*m); q = min(1, most / d); m = (m[0] * q, m[1] * q)
+    A, B = (h1 * n1[0], h1 * n1[1]), (h2 * n2[0], h2 * n2[1]); unit = lambda v: (v[0] / max(1e-6, math.hypot(*v)), v[1] / max(1e-6, math.hypot(*v)))
+    u1 = unit(sub(A, m)) if k > .2 else (-t1[0], -t1[1]); u2 = unit(sub(B, m)); ax = unit(add(u1, u2)); c = max(.05, u1[0] * ax[0] + u1[1] * ax[1]); g = math.sqrt(max(0, 1 - c * c)) / c
+    H = -(m[0] * ax[0] + m[1] * ax[1]) + 1; H = min(H, 16 * c); return (add(P, m), math.atan2(ax[0], ax[1]), H * g, H)
 def solve(pose):
     """gives for every part: where its own joint is (picture pixels, y down) and its angle"""
     p = dict(ZERO); p.update(pose); r = math.radians; o = {}
@@ -23,31 +34,43 @@ def solve(pose):
     for f, s in (('', ''), ('f', '_far')):
         b = r(p[f + 'arm']) if f + 'arm' in p else 0; b = r(p['arm' if not f else 'farm']); s0 = add(sh, rot(add(shoulder(b - a3), (p['depth'] if f else 0, 0)), a3))
         o['arm' + s] = (s0, b); el = up('shoulder', 'elbow', s0, b); b2 = b + r(p[f + 'fore']); o['fore' + s] = (el, b2); wr = up('elbow', 'wrist', el, b2); o['hand' + s] = (wr, b2 + r(p[f + 'hand']))
-        c = r(p[f + 'thigh']); o['thigh' + s] = (hip, c); kn = up('hip', 'knee', hip, c); c2 = c + r(p[f + 'shin']); o['shin' + s] = (kn, c2); an = up('knee', 'ankle', kn, c2); o['foot' + s] = (an, r(p[f + 'foot']))
+        c = r(p[f + 'thigh']); root = up('hip', 'leg', hip, a); o['thigh' + s] = (root, c); kn = up('leg', 'knee', root, c); c2 = c + r(p[f + 'shin']); o['shin' + s] = (kn, c2); an = up('knee', 'ankle', kn, c2); o['foot' + s] = (an, r(p[f + 'foot']))
+        for name, j, one, two, way in (('elbow', el, b, b2, -1), ('knee', kn, c, c2, 1)):
+            z = corner(j, one, two, way, P[name + s]['edge'], P[name + s]['most'])
+            if z: o[name + s] = z
     return o
-ORDER = ['hand_far', 'fore_far', 'arm_far', 'foot_far', 'shin_far', 'thigh_far', 'foot', 'shin', 'thigh', 'waist', 'belly', 'head', 'chest', 'hand', 'fore', 'arm']
+ORDER = ['hand_far', 'elbow_far', 'fore_far', 'arm_far', 'foot_far', 'knee_far', 'shin_far', 'thigh_far', 'foot', 'knee', 'shin', 'thigh', 'waist', 'belly', 'head', 'chest', 'hand', 'elbow', 'fore', 'arm']
+OVER = ['arm_far', 'foot_far', 'knee_far', 'shin_far', 'thigh_far', 'foot', 'knee', 'shin', 'thigh', 'waist', 'belly', 'head', 'chest', 'hand_far', 'elbow_far', 'fore_far', 'hand', 'elbow', 'fore', 'arm']      # poses with over = 1: forearm and hand of the far side are in front of his chest and face
 def ground(pose):
     """the same pose with his hip so high that the lower one of both feet stands on the ground"""
     p = dict(pose); p['y'] = 0; o = solve(p); low = max(o[f][0][1] + (6 * abs(math.sin(o[f][1])) if o[f][1] < 0 else 16 * abs(math.sin(o[f][1]))) for f in ('foot', 'foot_far')); p['y'] = (J['ankle'][1] - J['hip'][1]) - low + pose.get('y', 0); return p
 def feet(drop, front, back, **rest):
     """a pose with both feet where they shall stand: drop = how far his hip sinks, front/back = (steps to the side, angle of the shoe, how high over the ground), in his pixels"""
     p = dict(depth=5); p.update(rest); p['y'] = drop; L = lambda a, b: math.hypot(J[b][0] - J[a][0], J[b][1] - J[a][1]); T = lambda a, b: math.atan2(J[b][0] - J[a][0], J[b][1] - J[a][1])
-    l1, l2 = L('hip', 'knee'), L('knee', 'ankle')
+    l1, l2 = L('leg', 'knee'), L('knee', 'ankle'); whole = L('leg', 'ankle'); root = rot(sub(J['leg'], J['hip']), math.radians(p.get('waist', 0)))
     for f, (dx, ang, up) in (('', front), ('f', back)):
-        r = math.radians(ang); low = max(rot(v, r)[1] for v in ((22, 10), (-6, 10))); x, y = J['ankle'][0] - J['hip'][0] + dx, J['ankle'][1] - J['hip'][1] - drop - (low - 10) - up
-        D = min(math.hypot(x, y), l1 + l2 - .01); q = math.atan2(x, y); a = q + math.acos(max(-1, min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D)))); kx, ky = l1 * math.sin(a), l1 * math.cos(a)
-        b = math.atan2(D * math.sin(q) - kx, D * math.cos(q) - ky); t = a - T('hip', 'knee'); p[f + 'thigh'] = math.degrees(t); p[f + 'shin'] = math.degrees(b - T('knee', 'ankle') - t); p[f + 'foot'] = ang
+        r = math.radians(ang); low = max(rot(v, r)[1] for v in ((22, 10), (-6, 10))); x, y = J['ankle'][0] - J['hip'][0] + dx - root[0], J['ankle'][1] - J['hip'][1] - drop - (low - 10) - up - root[1]
+        D = min(math.hypot(x, y), l1 + l2 - .01); q = math.atan2(x, y)
+        if D > whole - 1.5: p[f + 'thigh'] = math.degrees(q - T('leg', 'ankle')); p[f + 'shin'] = 0; p[f + 'foot'] = ang; continue      # nearly stretched: then the leg is exactly the straight one of the picture (the foot moves by a pixel at most)
+        a = q + math.acos(max(-1, min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D)))); kx, ky = l1 * math.sin(a), l1 * math.cos(a)
+        b = math.atan2(D * math.sin(q) - kx, D * math.cos(q) - ky); t = a - T('leg', 'knee'); p[f + 'thigh'] = math.degrees(t); p[f + 'shin'] = math.degrees(b - T('knee', 'ankle') - t); p[f + 'foot'] = ang
     return p
-def draw(canvas, pose, at, z, flip=False, order=ORDER, extra=None, tint=None, alpha=1.0, look=None):
+def draw(canvas, pose, at, z, flip=False, order=None, extra=None, tint=None, alpha=1.0, look=None):
     """at = where the middle of his soles stands on the canvas (when his hip is at its usual height); z = canvas pixels for one of his pixels"""
-    o = solve(pose); stand = J['hip'][1] - S['ground']
+    o = solve(pose); stand = J['hip'][1] - S['ground']; order = order or (OVER if pose.get('over') else ORDER)
     for n in order:
         if extra and n in extra: extra[n](canvas, o, at, z, flip)
         if n not in o: continue
+        if len(o[n]) == 4:                                           # a sharp corner: the triangle is stretched to the size it needs
+            (jx, jy), a, wide, high = o[n]; q = P[n]; im = IMG[n]; s = -1 if flip else 1; X, Y = at[0] + s * jx * z, at[1] + (jy + stand) * z; c, sn = math.cos(a), math.sin(a); kx, ky = BIG * q['tri'][0] / (2 * wide * z), BIG * q['tri'][1] / (high * z); px, py = q['at'][0] * BIG, q['at'][1] * BIG
+            t = im.transform(canvas.size, Image.AFFINE, (c * kx * s, -sn * kx, px - c * kx * s * X + sn * kx * Y, sn * ky * s, c * ky, py - sn * ky * s * X - c * ky * Y), Image.NEAREST)
+            if alpha < 1: t.putalpha(t.getchannel('A').point(lambda v: int(v * alpha)))
+            canvas.alpha_composite(t); continue
         (jx, jy), a = o[n]; n = (look or {}).get(n, n); q = P[n]; im = IMG[n]; s = -1 if flip else 1
         # canvas -> picture
         ox, oy = at[0] + s * jx * z, at[1] + (jy + stand) * z; c, sn = math.cos(a), math.sin(a); k = BIG / z; px, py = (q['at'][0]) * BIG, (q['at'][1]) * BIG
         m = (c * k * s, -sn * k, px - c * k * s * ox + sn * k * oy, sn * k * s, c * k, py - sn * k * s * ox - c * k * oy)
+        if n == 'head' and pose.get('behind'): m = (-m[0], -m[1], 2 * px - m[2], m[3], m[4], m[5])      # behind = 1: he looks back over his shoulder (the same head, turned round on his neck)
         t = im.transform(canvas.size, Image.AFFINE, m, Image.NEAREST)
         if alpha < 1: t.putalpha(t.getchannel('A').point(lambda v: int(v * alpha)))
         canvas.alpha_composite(t)

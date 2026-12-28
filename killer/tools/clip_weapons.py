@@ -1,7 +1,7 @@
 """Films how the liquid comes out of the handle and forms all nine weapons. usage: python clip_weapons.py <folder for the frames> <first weapon> <weapon after the last>  (places in ORDER, 0-9; 9 = the end)"""
 import sys, os, math, random; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
-import rig, hold, liquid, weapons
+import rig, hold, poses, liquid, weapons
 from PIL import Image, ImageDraw
 OUT, A, B = (sys.argv[1], int(sys.argv[2]), int(sys.argv[3])) if __name__ == "__main__" else ("", 0, 9); FPS, Z, W, H, FLOOR = 30, 3, 440, 330, 14
 ORDER = [6, 1, 4, 3, 8, 2, 5, 9, 7]; PLACE = {0: 214, 1: 200, 2: 226, 3: 128, 4: 212, 5: 160, 6: 250, 7: 224, 8: 220, 9: 232}
@@ -20,8 +20,8 @@ soft = lambda t: t * t * (3 - 2 * t)
 def snap(t): return 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2 if t < 1 else 1                                       # fast, a little too far, back
 def state(t):
     """-> number of the weapon, how far it is formed, pose, place, seconds since the weapon was drawn"""
-    if t < START or t >= START + STEP * 9: k = -1 if t < START else 9; prev = hold.POSES[ORDER[8]] if k == 9 else hold.POSES[0]; u = min(1, (t - START - STEP * 9) / .45) if k == 9 else 1; x = PLACE[ORDER[8]] + (PLACE[0] - PLACE[ORDER[8]]) * soft(u) if k == 9 else PLACE[0]; return 0, 0, hold.mix(prev, hold.POSES[0], soft(u)), x, 0, k
-    k = int((t - START) / STEP); s = (t - START) - k * STEP; n = ORDER[k]; m = ORDER[k - 1] if k else 0; u = min(1, s / .30); q = s / FORM if s < FORM else 1 if s < FORM + KEEP else max(0, 1 - (s - FORM - KEEP) / BACK); p = hold.mix(hold.POSES[m], hold.POSES[n], snap(u)); x = PLACE[m] + (PLACE[n] - PLACE[m]) * soft(u)
+    if t < START or t >= START + STEP * 9: k = -1 if t < START else 9; prev = poses.SHOW[ORDER[8]] if k == 9 else poses.SHOW[0]; u = min(1, (t - START - STEP * 9) / .45) if k == 9 else 1; x = PLACE[ORDER[8]] + (PLACE[0] - PLACE[ORDER[8]]) * soft(u) if k == 9 else PLACE[0]; return 0, 0, hold.mix(prev, poses.SHOW[0], soft(u)), x, 0, k
+    k = int((t - START) / STEP); s = (t - START) - k * STEP; n = ORDER[k]; m = ORDER[k - 1] if k else 0; u = min(1, s / .30); q = s / FORM if s < FORM else 1 if s < FORM + KEEP else max(0, 1 - (s - FORM - KEEP) / BACK); p = hold.mix(poses.SHOW[m], poses.SHOW[n], snap(u)); x = PLACE[m] + (PLACE[n] - PLACE[m]) * soft(u)
     b = math.sin((s - .3) * 3.2) * (1 if s > .3 else 0); p["drop"] += .8 * b; p["grip"] = (p["grip"][0], p["grip"][1] + .9 * b); return n, q, p, x, s, k
 def spot(p, x, a, b):
     """weapon coordinates -> place in the picture (his pixels)"""
@@ -57,7 +57,7 @@ def paint(im, t, D):
 def frame(i, D):
     t = i / FPS; n, q, p, x, s, k = state(t); im = Image.new("RGBA", (W * Z, H * Z), BG); ImageDraw.Draw(im).rectangle((0, (H - FLOOR) * Z, W * Z, H * Z), fill=GROUND); paint(im, t, D)
     back = n and s > FORM + KEEP; flow = math.floor(s * 12) * 2.5 if n and q == 1 else 0; qq = round(q * 40) / 40 if q < 1 else 1
-    hold.show(im, hold.make(p), (x * Z, (H - FLOOR) * Z), Z, n, qq, layer=hold.POSES[n].get("layer", "hand"), seed=3 if back else 0, flow=flow)
+    hold.show(im, hold.make(p), (x * Z, (H - FLOOR) * Z), Z, n, qq, layer=poses.SHOW[n].get("layer", "hand"), seed=3 if back else 0, flow=flow)
     # the number: it rolls and stops on the weapon he gets
     nx = ORDER[k + 1] if -1 <= k < 8 else 0; roll = nx and ((k < 0 and t > START - .42) or (k >= 0 and s > STEP - .30)); show = random.Random(i // 2).randint(1, 9) if roll else n
     if show: g = digit(show, 4 if not roll and s < .10 else 3); g = g.resize((g.width * Z, g.height * Z), 0); im.alpha_composite(g, (30 * Z - g.width // 2, 32 * Z - g.height // 2))

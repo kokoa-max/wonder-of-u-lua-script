@@ -1,7 +1,9 @@
 """Cuts the killer's jointed parts out of the user's pictures (your_pictures/, numbered in the order they were sent).
 Every part was found pixel for pixel in the whole pictures 12 and 13, so all of them are placed in that frame (84 x 262).
-Everything is the user's own drawing; HEAD and ARM say which of their versions he wears.
-Only what nobody can see while he stands is added: round elbows, knees and a round back, so no gap opens when he bends.
+Everything is the user's own drawing; HEAD, CHEST, MIDDLE, ARM, THIGH, SHIN and FOOT say which of their versions he wears.
+Only what nobody can see while he stands is added: fillers inside elbows, knees and back, so no gap opens when he bends, and
+four small pieces of cloth ("knee", "elbow" and the far ones) that end in a point: the script puts them where the outer edges
+of a bent leg or arm meet, so every bend has a sharp corner.
 His weapon is the golden handle (picture 23), half as large as drawn so that it fits into his fist: 1 drawn pixel = 1 texture pixel.
 usage: python cut_parts.py <your_pictures> <textures> <shapes.json>"""
 import sys, os, glob, json
@@ -11,11 +13,13 @@ SRC, OUT, SHP = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
 W, H, BIG = 84, 262, 2
 HEAD, CHEST, MIDDLE, ARM, HANDLE = "24", "25", "26", "18", "23"       # numbers of the pictures he wears
+THIGH, SHIN, FOOT = "31", "32", "33"                # his redrawn leg: the thigh is 5 pixels longer than the first one, the shin 3 shorter
 STRANDS = "22"                                      # the light strands in the hair of picture 24 are dark: there he has the hair of this picture (also the user's own drawing)
 AT = {"01": (53, 25), "02": (47, 50), "03": (49, 80), "04": (51, 97), "05": (53, 113), "06": (52, 151), "07": (52, 220), "08": (49, 58), "09": (50, 91), "10": (53, 130)}
 AT.update({"22": AT["01"], "18": AT["08"], "24": (52, 25), "25": (46, 49), "26": (48, 81)})        # 24 to 26: found pixel for pixel in the new whole picture 27
-GROUND = 232                                        # the row under his soles
-JOINT = {"neck": (62, 50), "chest": (62, 81), "belly": (62, 98), "hip": (62, 112), "knee": (59, 171), "ankle": (58, 221), "shoulder": (57, 65), "elbow": (57, 92), "wrist": (58, 130), "grip": (60, 138)}
+AT.update({"31": (53, 113), "32": (52, 155), "33": (52, 221)})      # the new leg: found pixel for pixel in the whole picture 30
+GROUND = 233                                        # the row under his soles
+JOINT = {"neck": (62, 50), "chest": (62, 81), "belly": (62, 98), "hip": (62, 112), "leg": (62, 104), "knee": (60, 155), "ankle": (58, 222), "shoulder": (57, 65), "elbow": (57, 92), "wrist": (58, 130), "grip": (60, 138)}
 CLOTH = (21, 27, 27)
 PIC = {}
 for f in glob.glob(os.path.join(SRC, "*.png")):
@@ -55,12 +59,16 @@ def far(im, k=0.62):
 def plain(im):
     """the sleeve without its badge: of the far arm one sees the inner side"""
     a = np.array(im); c = a.astype(int); gold = (a[..., 3] > 0) & ((c[..., 0] - c[..., 2] > 20) | (c[..., 0] > 144)); a[gold, :3] = CLOTH; return Image.fromarray(a, "RGBA")
-# ---------------------------------------------------------------- the leg: the user's two pieces are one straight leg; it is cut at the height of a real knee instead of right under the hip
-leg = under(layer("05"), layer("06"))
+# ---------------------------------------------------------------- the leg, in the user's own two pieces: his knee is where they meet (picture 30 shows it). The leg hangs from a point under the jacket, so the thigh goes on up there: nobody sees that
+leg = under(layer(THIGH), layer(SHIN))
 K = disc(JOINT["knee"], 7)
-thigh = under(rows(leg, 113, 172), under(under(inside(leg, K), K), disc((62, 114), 8)))
-shin = under(rows(leg, 170, 221), under(inside(leg, K), K))
-foot = under(layer("07"), disc(JOINT["ankle"], 6, (20, 22, 26)))        # (a dark sock, so no gap opens between shoe and trousers)
+top = disc(JOINT["leg"], 9); ImageDraw.Draw(top).rectangle((53, JOINT["leg"][1], 70, 113), fill=CLOTH + (255,))
+def only(im, m, y1):
+    """nothing of the round knee may show above the end of his thigh where the thigh itself is not drawn"""
+    a = np.array(im); a[(np.arange(H)[:, None] < y1) & (np.array(m)[..., 3] == 0)] = 0; return Image.fromarray(a, "RGBA")
+round_knee = only(under(inside(leg, K), K), layer(THIGH), JOINT["knee"][1])
+thigh = under(layer(THIGH), under(round_knee, top)); shin = under(layer(SHIN), round_knee)
+foot = under(layer(FOOT), disc(JOINT["ankle"], 6, (20, 22, 26)))        # (a dark sock, so no gap opens between shoe and trousers)
 E = inside(disc(JOINT["elbow"], 7), under(layer(ARM), layer("09")))     # (the elbow filler never sticks out of his own sleeve)
 arm = under(layer(ARM), under(inside(layer("09"), E), E)); fore = under(layer("09"), under(inside(layer(ARM), E), E)); hand = layer("10")
 save("head", quiet(layer(HEAD), layer(STRANDS)), at="neck")
@@ -68,9 +76,26 @@ save("chest", layer(CHEST), at="chest", neck="neck", shoulder="shoulder")
 save("belly", under(layer(MIDDLE), turn(layer(CHEST), "chest")), at="belly", chest="chest")
 save("waist", under(layer("04"), turn(layer(MIDDLE), "belly")), at="hip", belly="belly")
 for side, f in (("", lambda i: i), ("_far", far)):
-    save("thigh" + side, f(thigh), at="hip", knee="knee"); save("shin" + side, f(shin), at="knee", ankle="ankle"); save("foot" + side, f(foot), at="ankle")
+    save("thigh" + side, f(thigh), at="leg", knee="knee"); save("shin" + side, f(shin), at="knee", ankle="ankle"); save("foot" + side, f(foot), at="ankle")
     save("arm" + side, f(plain(arm)) if side else arm, at="shoulder", elbow="elbow"); save("fore" + side, f(fore), at="elbow", wrist="wrist")
     save("hand" + side, far(hand, 0.8) if side else hand, at="wrist", grip="grip")
+# ---------------------------------------------------------------- the sharp corners of a bent knee and elbow: triangles of his own cloth, point on top. "edge" = how far the outer edge of the upper and of the lower piece is from the joint, "far" = how far the point may go
+def corner(inner, spots=()):
+    w, h, rim = 40, 24, 2; a = np.zeros(((h + 2 * rim) * BIG, (w + 2 * rim) * BIG, 4), np.uint8); r = rim * BIG
+    for y in range(h * BIG):
+        half = (y + .5) * w / (2 * h)
+        for x in range(w * BIG):
+            d = half - abs(x + .5 - w * BIG / 2)
+            if d < 0: continue
+            col = CLOTH if d < 5 else inner                               # a dark line along both edges, inside the colour of his folds
+            a[y + r, x + r] = (*col, 255)
+    im = Image.fromarray(a, "RGBA"); d = ImageDraw.Draw(im)
+    for (x, y, ww, hh, c) in spots: d.rectangle((r + x, r + y, r + x + ww - 1, r + y + hh - 1), fill=c + (255,))
+    b = np.array(im).astype(float); b = np.array(bleed(im, 6)); return Image.fromarray(b, "RGBA")
+LIGHT, MIDTONE, BLACK = (68, 74, 74), (53, 59, 59), (2, 3, 3)
+CORNER = {"knee": (corner(CLOTH), (9, 7), 14.5), "elbow": (corner(LIGHT, ((34, 34, 12, 3, MIDTONE), (30, 41, 22, 3, CLOTH), (40, 28, 5, 3, MIDTONE))), (7, 7), 12.0)}
+for n, (im, edge, most) in CORNER.items():
+    for side in ("", "_far"): (far(im) if side else im).save(os.path.join(OUT, n + side + ".png")); SHAPES[n + side] = {"w": 44, "h": 28, "tri": (40, 24), "edge": edge, "most": most, "at": (22, 2)}
 # ---------------------------------------------------------------- the handle: turned round, so that the chain lies over his knuckles; the middle of its tube is where he holds it, the opening is on top
 g = ImageOps.mirror(PIC[HANDLE]); c = Image.new("RGBA", (g.width + 8, g.height + 8), (0, 0, 0, 0)); c.alpha_composite(g, (4, 4)); bleed(c).save(os.path.join(OUT, "handle.png")); SHAPES["handle"] = {"w": c.width / 2, "h": c.height / 2, "grip": (4, 11.5), "open": 9.5}
 json.dump({"ground": GROUND, "joint": JOINT, "parts": SHAPES}, open(SHP, "w"), indent=0)

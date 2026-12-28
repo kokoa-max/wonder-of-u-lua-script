@@ -4,12 +4,17 @@ import heapq, math, functools
 import numpy as np, cv2
 import weapons, shine
 from weapons import SS
+num = lambda n: int(str(n).strip("e")) + (30 if str(n).endswith("e") else 0)
 G = 2                                                                               # cells per pixel for finding the way through the shape
 @functools.lru_cache(None)
 def plan(n):
     """for weapon n: the finished shape, and for every ball its way from the opening to its place"""
-    s = weapons.MAKE[n](); B = np.asarray(s.body) > 127; k = SS // G; h, w = B.shape[0] // k, B.shape[1] // k; M = B[:h * k, :w * k].reshape(h, k, w, k).mean((1, 3)) >= .5; dep = cv2.distanceTransform(M.astype(np.uint8), cv2.DIST_L2, 5) / G
-    y0, x0 = int((0 - s.o[1]) * G), int((1 - s.o[0]) * G); D = np.full(M.shape, np.inf); prev = {}; D[y0, x0] = 0; Q = [(0.0, y0, x0)]
+    s = weapons.make(n); B = np.asarray(s.body) > 127; k = SS // G; h, w = B.shape[0] // k, B.shape[1] // k; M = B[:h * k, :w * k].reshape(h, k, w, k).mean((1, 3)) >= .5; dep = cv2.distanceTransform(M.astype(np.uint8), cv2.DIST_L2, 5) / G
+    D = np.full(M.shape, np.inf); prev = {}; Q = []; cy, cx = np.nonzero(M); wx, wy = cx / G + s.o[0], cy / G + s.o[1]
+    for px, side in ((1, wx >= 0), (weapons.REAR - .5, wx < weapons.REAR + 1)):     # it starts at the first bit of the shape in front of the opening; the smaller part comes out of the other end of the handle
+        if not side.any(): continue
+        i = int(np.argmin(np.where(side, np.hypot(wx - px, wy), 1e9)))
+        if math.hypot(wx[i] - px, wy[i]) < 6: D[cy[i], cx[i]] = 0; Q.append((0.0, int(cy[i]), int(cx[i])))
     while Q:
         d, y, x = heapq.heappop(Q)
         if d > D[y, x]: continue
@@ -18,7 +23,7 @@ def plan(n):
             if 0 <= v < h and 0 <= u < w and M[v, u]:
                 e = d + c * (1 + .8 / (dep[v, u] + .3)) / 1.5                       # it likes to run in the middle
                 if e < D[v, u]: D[v, u] = e; prev[(v, u)] = (y, x); heapq.heappush(Q, (e, v, u))
-    ok = np.isfinite(D); r = np.random.default_rng(n); ys, xs = np.nonzero(ok); o = r.permutation(len(ys)); T = []; cell = {}
+    ok = np.isfinite(D); r = np.random.default_rng(num(n)); ys, xs = np.nonzero(ok); o = r.permutation(len(ys)); T = []; cell = {}
     for i in o:                                                                     # places for the balls: close together where the shape is thin
         y, x = ys[i], xs[i]; sp = float(np.clip(dep[y, x] * .95, 1.1, 3.0)) * G; c = (int(y // 6), int(x // 6))
         if any((y - a) ** 2 + (x - b) ** 2 < sp * sp for dy in (-1, 0, 1) for dx in (-1, 0, 1) for a, b in cell.get((c[0] + dy, c[1] + dx), ())): continue
@@ -35,6 +40,7 @@ PAD = 16
 def form(n, q, seed=0, edge=None, flow=0.0):
     """q = how far it is. Up to .62 the balls are on their way, then the shape settles and the edge gets sharp"""
     s, P, Lmax = plan(n); x0, y0 = s.o[0] - PAD, s.o[1] - PAD; W, H = s.w + 2 * PAD, s.h + 2 * PAD; k = 4; F = np.zeros((H * k, W * k), np.float32); free = max(0.0, 1 - q / .74) ** 1.25
+    if q >= 1 and s.pic is not None: a = np.zeros((H, W, 4), np.uint8); a[PAD:PAD + s.h, PAD:PAD + s.w] = s.pic; return a, (x0, y0)      # the user's own picture, just as it was drawn
     full = np.zeros((H * SS, W * SS), np.uint8); full[PAD * SS:(PAD + s.h) * SS, PAD * SS:(PAD + s.w) * SS] = np.asarray(s.body)
     sharp = np.zeros_like(full); sharp[PAD * SS:(PAD + s.h) * SS, PAD * SS:(PAD + s.w) * SS] = np.asarray(s.sharp)
     if q < 1:
@@ -56,5 +62,5 @@ def form(n, q, seed=0, edge=None, flow=0.0):
             m = min(1.0, (q - .46) / .34); m = m * m * (3 - 2 * m); body = away(body) * (1 - m) + away(full2) * m > 0
         body = body.astype(np.uint8) * 255
     else: body = full
-    show = (q > .80) if edge is None else edge; a = shine.wet(body, sharp if show else None, s.lines if q > .7 else (), (x0, y0), seed=n, flow=flow)
+    show = (q > .80) if edge is None else edge; a = shine.wet(body, sharp if show else None, s.lines if q > .7 else (), (x0, y0), seed=num(n), flow=flow)
     return a, (x0, y0)

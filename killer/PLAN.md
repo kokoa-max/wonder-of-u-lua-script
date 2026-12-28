@@ -1,4 +1,4 @@
-# Outis, the killer (plan and drawings, script in the making)
+# Outis, the killer
 
 "Outis" is Greek for "nobody". He knows every weapon. His suit hides his traces, his white gloves hide his scent.
 
@@ -24,24 +24,38 @@ He has his own look and his own weapons. Only the way of fighting comes from the
 
 ## The nine weapons
 
-| No. | Weapon | Move | From the start to the hit |
-| --- | --- | --- | --- |
-| 1 | Hand axe | upward swing from low behind to over his head, he ends with his back turned | 0.65 s |
-| 2 | Short broad blade | vanishes in a flat spinning ink disc, stands behind the target and cuts backhanded, arms spread | 0.3 s |
-| 3 | Lance | straight thrust with long beams and two upright shock rings, throws the target far back | 0.25 s |
-| 4 | Needle sword | very quick straight stab, thin lines of light far past the target, other hand at the belt | 0.5 s |
-| 5 | Rapier, two waves break round his hand as a guard | drawn back at the hip, then a dash straight through the target, holds the stretched pose in the dark | 0.6 s |
-| 6 | Greatsword, longer than he is tall | rests on his shoulder with the other hand in his pocket, then one huge overhead swing | 1.15 s |
-| 7 | Scythe, its shaft is two strands of liquid wound round each other | appears behind the target, wide flat cut all around himself | 0.5 s |
-| 8 | Straight sword | violet lightning round his legs, dashes through with a low sweeping cut, blade stretched out behind him | 0.3 s |
-| 9 | Longsword in both hands | raised behind his head, turns and drops on one knee with a big round cut | 0.5 s |
+| No. | Weapon | Move |
+| --- | --- | --- |
+| 1 | Lance | straight thrust with long beams and two upright shock rings, throws the target far back |
+| 2 | Hatchet | upward swing from low behind to over his head, he ends with his back turned. Second move: vanishes in a flat spinning ink disc, stands behind the target and cuts backhanded, looking over his shoulder |
+| 3 | Stiletto | stands on one leg with the blade over his head, one very quick stab, thin lines of light far past the target; then he shows the blade like a bullfighter |
+| 4 | Bastard sword | both hands, raised behind his head, then a deep step and one big round cut down to the ground. Second move: violet lightning round his legs, dashes low through the target and cuts from below up over his head |
+| 5 | Rapier | one hand before his eyes, draws it back like a bow, then a dash straight through the target; holds the stretched pose |
+| 6 | Hammer | leaps and slams it down; everybody close by is thrown up |
+| 7 | Greatsword, longer than he is tall | rests on his shoulder with the other hand in his pocket, then one huge overhead swing |
+| 8 | Whip | snaps out straight, catches the target and pulls it to him |
+| 9 | Scythe | appears behind the target, cuts once all the way round himself, ends with the scythe raised behind his back |
+
+While a weapon moves it stretches along its way and gets thinner or wider across, and springs back at the end (`K.stretch` and `PULL` in `src/5_body.lua` and `src/9a_moves.lua`, `STRETCH` in the settings). When he stands still it is exactly the drawing again.
 
 Combos get longer: two weapons, then three, then four.
+
+## How he holds them
+
+What the study of a professional with one handle and many weapons taught me, and what Outis does with it in his own poses (`tools/poses.py`, one picture of all: `tools/sheet_poses.py`):
+
+1. One hand on the weapon. The other hand always says something: in the pocket, before his eyes, a fist stretched out in front, flat at the belt, or stretched far out behind him as a counterweight. Both hands only for the bastard sword, the hammer, the scythe before its big cut, and the finisher.
+2. Legs like a wide A, both straight, 25 to 40 degrees out. For the deep steps (rapier, bastard sword, hammer) the front thigh is nearly level and the rear leg is one straight line behind him.
+3. His body stays upright, his chin up, his eyes on the target, even over his shoulder. He bends forward only at the end of the scythe, the hammer and the bastard sword.
+4. Arms and weapon make one long line.
+5. He snaps. From the ready pose to the end of the strike it takes one to three pictures; the light of the cut shows the way of the blade. Then he stands dead still in the last pose for 0.4 to 1 second. That stillness is what makes him look sure of himself.
+6. He glides the last metres in his pose, without running legs. A pale copy of him stays where he started.
+7. While a weapon forms, a flat whirl of black ink turns round his waist for about 0.2 seconds and then flies apart.
 
 ## Whom he goes for
 
 - One target carries his mark. Alone or in a small group he goes straight for that one and stays on it for the whole combo.
-- Whoever hits him becomes the target at once: he staggers, stands up calmly and answers with three strong hits (greatsword, lance, longsword).
+- Whoever hits him becomes the target at once: he staggers, stands up calmly and answers with three strong hits (greatsword, lance, bastard sword). He also follows a target that is still flying.
 - In the golden mode he jumps into the middle of a group and hits everybody else first. The marked one is kept for the finisher.
 
 ## Golden mode and finisher
@@ -60,19 +74,25 @@ Combos get longer: two weapons, then three, then four.
 | Rim | blue-violet (100, 127, 190) | deep blue (63, 93, 195) |
 | Tail that turns to ink | (47, 57, 82) to black | dark blue (42, 56, 113) to (34, 42, 80), then black |
 
-## Rules for the draw (suggestion)
+## Rules for the draw
 
 - Never the same weapon twice in a row.
-- The scythe finisher is not part of the draw.
+- The numbers are drawn like cards from a pack: all of them come up before one comes again.
+- The finisher with the scythe is not part of the draw.
 
-## Still open
+## The save
 
-- The nine weapon pictures. The user draws them; until then he fights with nine placeholders of liquid (`tools/weapons.py`).
+- `src/` is the script in parts, `tools/join.sh` joins and compiles it (`outis.lua`, not in the repository), `tools/build_outis_save.py <script> <textures> <save>` builds the save.
+- A joystick to walk and six buttons: ATTACK (again and again: the next weapon, up to four in a row), GOLDEN, MARK (the next living), RUN, JUMP, AUTO (he hunts by himself; touch the joystick and he is yours again).
+- 1000 health; at 0 he falls on his back and lies in a pool of ink, any button brings him back. All of it can be set at the top of `src/1_config.lua`.
+- 122 picture holders at 61 ticks a second. In the game's Lua engine he needs about a third of the time Yoru needs.
+- Tested in a simulated world only, not yet in the real game.
 
 ## What is drawn so far
 
-- His body is the user's own drawing: black hair, golden eye, a bloody wound on his forehead, black suit, white shirt, white gloves, a gold V-shaped badge over two stripes on the sleeve. `tools/cut_parts.py` cuts it into jointed parts and adds only round joints that show when he bends.
+- His body is the user's own drawing: black hair, golden eye, a bloody wound on his forehead, black suit, white shirt, white gloves, a gold V-shaped badge over two stripes on the sleeve. `tools/cut_parts.py` cuts it into jointed parts. Only what nobody sees while he stands is added: fillers inside the joints, and four small pieces of his own cloth that turn every bent knee and elbow into a sharp corner (`corner()` in `tools/rig.py`).
 - His weapon is the user's own drawing too: the golden handle with the chain, half as large as drawn so that it fits into his fist.
 - `tools/rig.py` puts him together and poses him (his shoulders are free: they slide up to 6 pixels forward, 4 back and 5 up with the arm, `FREE`), `tools/preview.py` makes the preview picture.
-- `tools/weapons.py` holds the shapes of the nine placeholders, `tools/shine.py` makes them wet, black and shining, `tools/liquid.py` lets hundreds of small balls of liquid run out of the handle until they have become the weapon.
-- `tools/hold.py` puts handle and weapon into his hand (one pose for each weapon, his arms bend by themselves), `tools/sheet_weapons.py` draws all nine, `tools/clip_weapons.py` films them.
+- Seven of the nine weapons are the user's own drawings (`tools/cut_weapons.py` cuts them and puts them on the handle with one pixel of space on both sides); the hammer and the whip are drawn by `tools/weapons.py`. `tools/liquid.py` lets hundreds of small balls of liquid run out of the handle until they have become the weapon, `tools/shine.py` makes them wet, black and shining.
+- `tools/draw_fx.py` draws his cuts, stars, ink, flames, the blue flower that marks his target and the numbers, `tools/draw_buttons.py` the six buttons and the picture of the save, `tools/bake_script.py` puts sizes and poses into the script.
+- `tools/hold.py` puts handle and weapon into his hand (his arms bend by themselves), `tools/poses.py` holds all his poses, `tools/sheet_poses.py` draws them, `tools/sheet_weapons.py` draws all nine weapons, `tools/clip_weapons.py` films them.
