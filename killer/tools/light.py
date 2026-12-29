@@ -201,15 +201,9 @@ def whirl(save):
                 j = int(rng.integers(12, 80)); a = math.degrees(math.atan2(front * B * math.cos(ts[j]), -A * math.sin(ts[j]))) + rng.choice((-1, 1)) * rng.uniform(16, 52); m |= spike(x, y, X[j], Y[j], a, rng.uniform(12, 32), rng.uniform(1.6, 3.4), .8, 3) > 0
             if i % 3 == 0: veil |= (np.abs(np.hypot(x / A, (y - lift) / B) - .88) < .13) & (y * front > lift * front) & (np.degrees(np.arctan2((y - lift) * front, x)) > s) & (np.degrees(np.arctan2((y - lift) * front, x)) < e)
         M, V = clean(small(m), 6), small(veil & (table(seed + 1, 9, 26)(y, x) > .42)); p = Picture(W, H); p.over((26, 26, 34), V * .42); p.over(INK, M * .97); hi = M & ~np.roll(M, 1, 0); p.over((58, 58, 78), (hi & (table(seed + 2, 12, 30)(y, x)[K // 2::K, K // 2::K] > .62)) * .97); cut_out(p, (W / 2, H / 2), save, name, r=146)
-def base(save):
-    """the pale blue fire round his feet in the golden phase: a low crown of small flames, white where it touches the ground"""
-    W, H = 220, 90; y0 = 66; x, y = grid(W, H, W / 2, y0); R = 78; q = np.clip(1 - (x / R) ** 2, 0, 1); n, n2 = table(95, 15, 13), table(96, 9, 7); low = 9 * np.sqrt(q); tall = 40 * q ** .42 * (.32 + 1.25 * np.clip(n(y * 0 + 5, x + y * .10) - .18, 0, 1)) + 7 * (n2(y * .5, x) - .5); v = (low - y) / np.maximum(low + tall, 1); on = (q > 0) & (v > 0) & (v < 1); hole = np.clip(1 - ((y - 1) / 6.5) ** 2 - (x / 52) ** 2, 0, 1) > .25
-    M = clean(small(on), 10); V = v[K // 2::K, K // 2::K]; Hm = small(on & hole); p = Picture(W, H).glow(M, 16, .46, (150, 156, 255), (84, 70, 240), 6); p.over((122, 104, 246), M * .62)
-    for lim, c, a in ((.80, (150, 158, 255), .66), (.60, (186, 206, 255), .74), (.40, (226, 238, 255), .84), (.24, WHITE, .92)): p.over(c, (M & (V < lim)) * a)
-    p.over((170, 186, 255), Hm * .55); cut_out(p, (W / 2, y0), save, "base", r=R)
 def giant(save):
     """the last cut: a beam from edge to edge, white in the middle and pale blue outside, with splinters along its edges"""
     W, H = 512, 170; x, y = grid(W, H, W / 2, H / 2); rng = np.random.default_rng(9); q = np.abs(x) / 254; env = np.clip(1 - q, 0, 1); n = table(61, 12, 70); wide = (np.abs(y + (n(y * 0, x) - .5) * 4) < 7 + 13 * env ** .8) & (q < 1); core = (np.abs(y + (n(y * 0 + 30, x) - .5) * 3) < 3 + 9.5 * env ** .9) & (q < 1)
     for i in range(34): s = 1 if i % 2 else -1; X = rng.normal(0, 92); l = rng.uniform(60, 170); o = 6 + 20 * math.exp(-(X / 100) ** 2) * rng.uniform(.4, 1.1); g = spindle(x, y, X, s * o, s * rng.uniform(-5, 5) * np.sign(X or 1), l, rng.uniform(2, 5.5), .5 + .2 * np.sign(X), .8) > 0; wide |= g; core |= g & (i % 3 == 0)
     B, L = small(wide), small(core); p = Picture(W, H).glow(B, 40, .60, (120, 196, 255), (44, 84, 250)); p.light(B, 1.2, CYAN[2], CYAN[0], CYAN[1]).light(L, 1.2, WHITE, CYAN[3], PALE); cut_out(p, (W / 2, H / 2), save, "giant", mid=True, long=508)
-ALL = dict(cuts=cuts, rings=rings, thrust=thrust, needle=needle, star=star, shock=shock, plasma=plasma, chips=chips, blast=blast, embers=embers, whirl=whirl, base=base, giant=giant)
+ALL = dict(cuts=cuts, rings=rings, thrust=thrust, needle=needle, star=star, shock=shock, plasma=plasma, chips=chips, blast=blast, embers=embers, whirl=whirl, giant=giant)

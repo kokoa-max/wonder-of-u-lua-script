@@ -349,7 +349,7 @@ do
             if e then if K.isHot(e) then K.onFire(e, "the chip") elseif hot then cool(e) end end
         elseif k % 10 == 5 or (hot and k % 5 == 2) then
             if not REST then
-                REST = { "cnt1", CONFIG.PAD_INPUT, "cnt2", "living_trigger", "all_trigger" }
+                REST = { "cnt1", CONFIG.PAD_INPUT, "cnt2", "living_trigger", "all_trigger", CONFIG.LAMP_INPUT }
                 for i = 1, seqLen(CONFIG.SYNTH_INPUTS) do REST[seqLen(REST) + 1] = CONFIG.SYNTH_INPUTS[i] end
             end
             F.j = F.j % (seqLen(REST) + 1) + 1

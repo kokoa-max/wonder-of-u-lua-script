@@ -447,6 +447,7 @@ function K.turnStep()
         -- HE SPINS: once all the way round, the same way a card turns; at its end he looks where he looked before
         local q = (S.t - S.spin.t0) / S.spin.T
         if q >= 1 then S.spin = nil; S.fs = want
+        elseif S.spin.half then S.fs = want * lerp(1, SLIM, easeIO(q))              -- (a quarter turn: he gets narrow, as narrow as he is from the side. Then that side is shown)
         else
             local c = cos(2 * pi * lerp(q, 1 - (1 - q) ^ 2, 0.5) * (S.spin.n or 1))
             S.fs = ((c < 0) and min(c, -SLIM) or max(c, SLIM)) * want
@@ -577,20 +578,38 @@ do
     end
     local ALL = { "knee", "knee_far", "elbow", "elbow_far" }
     -- HIS HEAD: which side of his face is seen depends on where he looks on the screen (behind: he looks back over his shoulder, the same head turned round on his neck)
+    -- In his golden form (S.aged: already behind the smoke on the way there, and still when he lies on the ground afterwards) the burn on it is worse and his hair gets grey
+    local HEADS = { head = true, head_m = true, head2 = true, head2_m = true }
     local function drawHead(x, y, rot, wide, high)
         local back = T.behind and -1 or 1
-        local left = (S.fs < 0) ~= (back < 0)
-        put(left and "head_m" or "head", x, y, rot * back, back, wide, high)
-        putOff(left and "head" or "head_m")
+        local left, aged = (S.fs < 0) ~= (back < 0), (S.gold or S.aged) and true or false
+        local name = left and (aged and "head2_m" or "head_m") or (aged and "head2" or "head")
+        for n in pairs(HEADS) do if n ~= name then putOff(n) end end
+        put(name, x, y, rot * back, back, wide, high)
     end
     -- THE RUN: all of him but his head is one picture. His head is stretched only half as much
+    local function only(name)
+        if S.still == name then return end
+        for n, Q in pairs(PIECE) do if Q.c and n ~= name and not HEADS[n] then sprHide(Q.c) end end
+        S.still = name
+    end
     local function drawRun(F)
-        if not S.isRun then
-            for n, Q in pairs(PIECE) do if Q.c and n ~= "run" and n ~= "head" and n ~= "head_m" then sprHide(Q.c) end end
-            S.isRun = true
-        end
+        only("run")
         put("run", F.x, 0, 0, 1, F.k, F.high)
         drawHead(F.x + J.nx * F.k, J.ny * F.high, J.headA, 0.5 + 0.5 * F.k, F.high)
+        drawWeapon()
+    end
+    -- FROM BEHIND: at the end of his last attack his back is turned to you; all of him but his head and the scythe is one picture. The scythe lies on the ground on its flat side, its shaft goes
+    -- past him on the other side, so it is behind him
+    local BH = SHAPE.behind
+    local function drawBack()
+        only("back")
+        put("back", 0, 0, 0); put("back_low", 0, 0, 0)
+        drawHead(BH.head[1], BH.head[2], -BH.nod, 1, 1)
+        local a = BH.aim * D2R
+        P.aim = BH.aim
+        J.dx, J.dy, J.gx, J.gy = sin(a), -cos(a), BH.grip[1], BH.grip[2]
+        J.ox, J.oy = J.gx + J.dx * SHAPE.open, J.gy + J.dy * SHAPE.open
         drawWeapon()
     end
     function K.drawBody()
@@ -605,8 +624,13 @@ do
             return
         end
         S.isHidden = false
+        if S.behind then drawBack(); return end
         if S.runF then drawRun(S.runF); return end
-        if S.isRun then S.isRun = false; putOff("run") end
+        if S.still then
+            putOff(S.still)
+            if S.still == "back" then putOff("back_low") end
+            S.still = nil
+        end
         put("thigh_far", J.rx, J.ry, J.L2.a); put("shin_far", J.L2.kx, J.L2.ky, J.L2.b); put("foot_far", J.L2.x, J.L2.y, J.fp2)
         put("thigh", J.rx, J.ry, J.L1.a); put("shin", J.L1.kx, J.L1.ky, J.L1.b); put("foot", J.L1.x, J.L1.y, J.fp1)
         put("waist", J.hx, J.hy, J.wr); put("belly", J.bx, J.by, J.br)
@@ -625,7 +649,8 @@ do
         order(PIECE.hand.c, T.pocket); order(PIECE.arm.c, T.reach)
         put("arm", A.sx, A.sy, A.a); put("fore", A.ex, A.ey, A.f, 1, 1, 1 - P.nshort); put("hand", A.wx, A.wy, A.h)
         for i = 1, 4 do putCorner(ALL[i]) end
-        if S.out then put("handle", J.gx, J.gy, P.aim - 180, T.turn and -1 or 1) else putOff("handle") end
+        local up = S.slide or 0                         -- (so far it is pushed up out of his fist: he looks at it)
+        if S.out then put("handle", J.gx + J.dx * up, J.gy + J.dy * up, P.aim - 180, T.turn and -1 or 1) else putOff("handle") end
         drawWeapon()
     end
     -- red for a moment when he was hurt; thin air while he shoots through somebody
@@ -636,7 +661,13 @@ do
         local k = clamp(1 - (S.t - S.hurtT) / CONFIG.HURT_FLASH, 0, 1)
         k = floor(k * 3 + 0.99) / 3
         local al = floor(clamp(S.body or 1, 0, 1) * 8 + 0.5) / 8
-        local sh = floor(clamp(S.shade or 1, 0, 1) * 6 + 0.5) / 6       -- (in the dark before the last cut only his outline is left)
+        -- (in his golden form he is a dark shape before his own light while he strikes; then the light comes back to him)
+        local dark = 1
+        if S.duskT then
+            local q = S.t - S.duskT
+            if q < 0 then dark = CONFIG.GOLDEN_SHADE elseif q < 0.16 then dark = lerp(CONFIG.GOLDEN_SHADE, 1, q / 0.16) else S.duskT = nil end
+        end
+        local sh = floor(clamp(min(S.shade or 1, dark), 0, 1) * 6 + 0.5) / 6
         if k == N.k and al == N.al and sh == N.sh then return end
         N.k, N.al, N.sh = k, al, sh
         local R = CONFIG.HURT_RED

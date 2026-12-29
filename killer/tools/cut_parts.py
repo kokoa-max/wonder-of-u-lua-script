@@ -12,14 +12,17 @@ from PIL import Image, ImageDraw, ImageOps
 SRC, OUT, SHP = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
 W, H, BIG = 84, 262, 2
-HEAD, MIRRORED, CHEST, POCKET, MIDDLE, ARM, OPEN, HANDLE = "35", "36", "25", "37", "26", "18", "38", "23"      # numbers of the pictures he wears: his head, the other side of it (when he looks to the left),
-# his chest, the same with the golden handle in its pocket, his middle, his arm, his open hand, the handle
+HEAD, MIRRORED, CHEST, POCKET, MIDDLE, ARM, OPEN, BACK, HANDLE = "35", "36", "25", "37", "26", "18", "38", "43", "23"      # numbers of the pictures he wears: his head, the other side of it (when he looks to the left),
+# his chest, the same with the golden handle in its pocket, his middle, his arm, his open hand, his back hand (closed, seen from its inner side), the handle
 FINE = 3                                            # his heads and the chest with the handle are drawn three times as fine as the rest
 THIGH, SHIN, FOOT = "31", "32", "33"                # his redrawn leg: the thigh is 5 pixels longer than the first one, the shin 3 shorter
 STRANDS = "22"                                      # the light strands in the hair of picture 24 are dark: there he has the hair of this picture (also the user's own drawing)
 AT = {"01": (53, 25), "02": (47, 50), "03": (49, 80), "04": (51, 97), "05": (53, 113), "06": (52, 151), "07": (52, 220), "08": (49, 58), "09": (50, 91), "10": (53, 130)}
 AT.update({"22": AT["01"], "18": AT["08"], "24": (52, 25), "25": (46, 49), "26": (48, 81)})        # 24 to 26: found pixel for pixel in the new whole picture 27
 AT.update({"35": AT["24"], "36": AT["24"], "37": (47, 50)})          # found pixel for pixel on the pictures they take the place of
+NEW_OTHER, NEW_BURNT = "48", "47"                  # his heads in the golden form: the burn is worse and burns, his hair is getting grey. They are worn exactly as the user drew them
+AT.update({NEW_OTHER: AT["24"], NEW_BURNT: AT["24"]})     # the same size and place as the heads before them
+AT["43"] = AT["10"]                                  # his back hand has the same outline as the front one, so it lies in the same place
 AT.update({"31": (53, 113), "32": (52, 155), "33": (52, 221)})      # the new leg: found pixel for pixel in the whole picture 30
 GROUND = 233                                        # the row under his soles
 JOINT = {"neck": (62, 50), "chest": (62, 81), "belly": (62, 98), "hip": (62, 112), "leg": (62, 104), "knee": (60, 155), "ankle": (58, 222), "shoulder": (57, 65), "elbow": (57, 92), "wrist": (58, 130), "grip": (60, 138)}
@@ -90,6 +93,7 @@ foot = under(layer(FOOT), disc(JOINT["ankle"], 6, (20, 22, 26)))        # (a dar
 E = inside(disc(JOINT["elbow"], 7), under(layer(ARM), layer("09")))     # (the elbow filler never sticks out of his own sleeve)
 arm = under(layer(ARM), under(inside(layer("09"), E), E)); fore = under(layer("09"), under(inside(layer(ARM), E), E)); hand = layer("10")
 save3("head", dark(layer3(HEAD)), at="neck"); save3("head_m", dark(layer3(MIRRORED), False), at="neck")
+for name, n in (("head2", NEW_OTHER), ("head2_m", NEW_BURNT)): save3(name, layer3(n), at="neck")
 save("chest", layer(CHEST), at="chest", neck="neck", shoulder="shoulder")
 save3("chest_in", under(layer3(POCKET), fine(layer(CHEST))), at="chest", neck="neck", shoulder="shoulder")     # (one column and one row of the chest are missing in the new picture: there the first one is behind it)
 g = PIC[OPEN].rotate(180); c = Image.new("RGBA", (g.width + 4, g.height + 4), (0, 0, 0, 0)); c.alpha_composite(g, (2, 2)); c = bleed(c); c.resize((c.width * BIG, c.height * BIG), Image.NEAREST).save(os.path.join(OUT, "palm.png"))
@@ -99,7 +103,7 @@ save("waist", under(layer("04"), turn(layer(MIDDLE), "belly")), at="hip", belly=
 for side, f in (("", lambda i: i), ("_far", far)):
     save("thigh" + side, f(thigh), at="leg", knee="knee"); save("shin" + side, f(shin), at="knee", ankle="ankle"); save("foot" + side, f(foot), at="ankle")
     save("arm" + side, f(plain(arm)) if side else arm, at="shoulder", elbow="elbow"); save("fore" + side, f(fore), at="elbow", wrist="wrist")
-    save("hand" + side, far(hand, 0.8) if side else hand, at="wrist", grip="grip")
+    save("hand" + side, layer(BACK) if side else hand, at="wrist", grip="grip")
 # ---------------------------------------------------------------- the sharp corners of a bent knee and elbow: triangles of his own cloth, point on top. "edge" = how far the outer edge of the upper and of the lower piece is from the joint, "far" = how far the point may go
 def corner(inner):
     w, h, rim = 40, 24, 2; a = np.zeros(((h + 2 * rim) * BIG, (w + 2 * rim) * BIG, 4), np.uint8); r = rim * BIG

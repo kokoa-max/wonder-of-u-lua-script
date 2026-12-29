@@ -2,6 +2,8 @@
 local SHAPE = {
     head = { w = 26, h = 30, at = { 12, 27 }, fine = 3 },
     head_m = { w = 26, h = 30, at = { 12, 27 }, fine = 3 },
+    head2 = { w = 26, h = 30, at = { 12, 27 }, fine = 3 },
+    head2_m = { w = 26, h = 30, at = { 12, 27 }, fine = 3 },
     chest = { w = 33, h = 36, at = { 18, 34 } },
     chest_in = { w = 33, h = 36, at = { 18, 34 }, fine = 3 },
     palm = { w = 17, h = 28, at = { 6, 3 } },
@@ -25,6 +27,10 @@ local SHAPE = {
     elbow_far = { w = 44, h = 28, at = { 22, 2 }, tri = { 40, 24 }, edge = { 7, 7 }, most = 12 },
     handle = { w = 14, h = 23, at = { 4, 11.5 } },
     run = { w = 159, h = 164, at = { 104, 166 }, fine = 3 },
+    back = { w = 89, h = 93, at = { 45, 184 }, fine = 3 },
+    back_low = { w = 89, h = 92, at = { 45, 92 }, fine = 3 },
+    -- seen from behind: where his hand holds the handle and where his neck is (from the floor under his hips, y up), how far his head bends, where the scythe points, how wide it still looks (it lies on its flat side)
+    behind = { grip = { 33.9, 95.9 }, head = { 2.5, 182.5 }, nod = 4, aim = 70, flat = 0.32 },
     -- his skeleton as he stands in the picture: the hip above the ground, and every joint from the hip (forward, up)
     rest = { hip = 121, belly = { 0, 14 }, chest = { 0, 31 }, neck = { 0, 62 }, shoulder = { -5, 47 }, elbow = { -5, 20 }, wrist = { -4, -18 }, grip = { -2, -26 }, leg = { 0, 8 }, knee = { -2, -43 }, ankle = { -4, -110 } },
     toe = { 22, -10 }, heel = { -6, -10 },      -- the lowest points of his shoe, from the ankle
@@ -59,8 +65,10 @@ local POSE = {
     coil = { drop = 30, lean = 24, look = 0.8, arm = -54.9, fore = 31.9, farm = -74.6, ffore = 89.6, aim = -77, f1x = 56, f2x = -85.8, f2p = -40 },
     high = { drop = 25, lean = -4, look = 0.3, arm = 183.5, fore = 0.6, farm = 143.7, ffore = 47.7, aim = 240, f1x = 76.3, f2x = -73.6, f2p = -12, turn = true, low = true },
     hop = { drop = 8, lean = -6, look = 0.6, arm = -110.5, fore = 46.7, farm = 65.1, ffore = 22.6, aim = 300, f1x = 24, f1p = -26, f1y = 26, f2x = -34, f2p = -46, f2y = 10, open = 1 },
-    knee = { drop = 67, lean = 32, look = -0.35, arm = -36.4, fore = 103.7, farm = 38, ffore = 214, fhand = 5, aim = 0, f1x = 46, f2x = -62, f2p = -80, f2y = 2, fshort = 0.56, over = true, open = -1 },
+    watch = { drop = 0.9, lean = 3, arm = 14, fore = 118, hand = -20, farm = -39.8, ffore = 66.9, aim = 190, f1x = 16.6, f2x = -18.6, f2p = -4, nshort = 0.3 },
+    scorch = { drop = 1.8, lean = -4, look = 0.4, arm = 20, fore = 92, hand = -6, farm = -34.4, ffore = 65.7, aim = 152, f1x = 23.3, f2x = -28.4, f2p = -8, nshort = 0.34 },
     rise = { drop = 11.9, lean = -9, look = 0.1, arm = -41, fore = 0.6, farm = 39, ffore = 0.7, aim = 8, f1x = 55.3, f2x = -55.4, f2p = -12, open = 1 },
+    finish = { drop = 4, look = 0.85, arm = -7.3, fore = 49.2, farm = -37.4, ffore = 66.3, aim = 70, f1x = 33.8, f2x = -34.4, f2p = -7, low = true },
     {      -- lance
       carry = { drop = 19, lean = -3, look = 0.9, arm = -75.3, fore = 0.6, farm = 93.5, ffore = 0.7, aim = 84, f1x = 67.9, f2x = -67.1, f2p = -14, open = 1 },
       wind = { drop = 23.8, lean = 5, look = 0.85, arm = -62.8, fore = 154.2, farm = 90.3, ffore = 0.7, aim = 88, f1x = 74.7, f2x = -72.9, f2p = -14, open = 1 },

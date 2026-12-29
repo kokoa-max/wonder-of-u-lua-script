@@ -38,8 +38,10 @@ TAKE = dict(lean=2, look=.9, narm=(25, 170, 10, .43), aim=180, reach=1, inside=1
 PULL = dict(lean=2, look=.9, narm=(25, 162, 10, .41), aim=168, reach=1)
 RUNIN = dict(drop=29, front=(12, -30, 22), back=(-89, -58, 0), lean=35, look=.9, grip=reach(35, 190, r=62), aim=-62, other=reach(35, 184, True, 58))
 HURT = dict(A(17, -14), lean=-15, look=-.8, grip=(-30, 16), aim=10, other=(-3, -70), over=1)
-# his health is gone for the first time: he is down on one knee, a hand on the pocket the ink runs out of. Then the golden fire comes out of him: his chest forward, his arms spread low
-KNEE = dict(drop=67, front=(46, 0, 0), back=(-62, -80, 2), lean=32, look=-.35, grip=(44, -8), aim=0, farm=(38, 214, 5, .56), over=1, open=-1, inside=1)
+# his health is gone for the first time: he stands there and checks the golden handle like a pocket watch, the other hand in his trouser pocket. Then the burn on his face flares up and his hand closes round the
+# handle; then the golden fire comes out of him: his chest forward, his arms spread low
+WATCH = dict(A(7, -4), lean=3, look=0, narm=(14, 118, -20, .30), aim=190, other=POCKET)
+SCORCH = dict(A(10, -8), lean=-4, look=.4, narm=(20, 92, -6, .34), aim=152, other=POCKET)
 RISE = dict(A(26, -12), lean=-9, look=.1, grip=reach(-9, 230, r=80), aim=8, other=reach(-9, -46, True, 80), open=1, inside=1)
 def ready(deg=36, lean=8, up=-35, aim=65, r=70): return dict(A(deg, -14), lean=lean, look=.75, grip=reach(lean, up, r=r), aim=aim, other=reach(lean, 176, True, 80))      # wide A, a little bent, the weapon low before him, the other arm stretched out straight behind him
 HOP = dict(drop=8, front=(24, -26, 26), back=(-34, -46, 10), lean=-6, look=.6, grip=reach(-6, 190, r=70), aim=300, other=reach(-6, -6, True, 76))      # the little hop back, away from the target: one knee drawn up, both arms out for balance
@@ -87,6 +89,7 @@ MOVES = {
 }
 def weapon(move): return int(str(move).strip("b"))      # "2b" = the second move of weapon 2
 HIGH = dict(A(38, -12), lean=-4, look=.3, grip=reach(-4, 96), aim=240, turn=1, on=-34, layer="head")      # the finisher: the scythe high over his head, in both hands
+FINISH = dict(A(15, -7), grip=(24, 12), aim=70, other=POCKET, layer="head")      # it is over. He is seen from behind then (tools/back_view.py is his picture); of this pose only the place of his body and the way the scythe points are needed
 COIL = dict(lunge(30, 56, -40), lean=24, look=.8, grip=reach(24, 236, r=70), aim=-77, on=-40)      # right before it: bent over the shaft, both hands low at his hip
 SHOW = {0: STAND, 1: MOVES[1]["hit"], 2: MOVES[2]["hit"], 3: MOVES[3]["hit"], 4: MOVES[4]["wind"], 5: MOVES[5]["carry"], 6: MOVES[6]["hit"], 7: MOVES[7]["carry"], 8: MOVES[8]["wind"], 9: MOVES[9]["wind"]}      # the pose in which each weapon looks best
 def polar(d, key):

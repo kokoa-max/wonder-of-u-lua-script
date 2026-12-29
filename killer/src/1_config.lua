@@ -2,7 +2,7 @@
     OUTIS, a killer for Melon Sandbox (Lua chip)
 
     Nobody (that is what his name means) wears a black suit so that he leaves no traces, and white gloves so that he leaves no scent. His only weapon is a golden handle with a chain. For every
-    attack a number from 1 to 9 rolls above his head, and a black liquid pours out of the handle and takes the shape of that weapon:
+    attack a black liquid pours out of it and takes the shape of one of nine weapons, drawn by chance:
 
         1  lance             drawn back until his elbow stands out behind him, then one straight thrust in a deep step that throws you far away
         2  hatchet           up from below while he already turns his back to you; or he is gone, stands behind you, and the axe comes over his head and down
@@ -14,17 +14,23 @@
         8  whip              it catches you from far away and pulls you to him
         9  scythe            he is behind you, the scythe over his head, and once all the way round him
 
-    HOW HE FIGHTS: the number rolls while he comes. He hops back, the ink whirls round him and takes its shape; for a moment he stands completely still; then he snaps through you, and the whole
+    HE COUNTS THEM IN FRENCH, white letters on a black strip above his head: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. The word tells you how many of his nine weapons he has used now;
+    at Neuf the red skill is ready. In the red skill he counts from Un to Neuf once more.
+
+    HOW HE FIGHTS: he says the next number and hops back, the ink whirls round him and takes its shape; for a moment he stands completely still; then he snaps through you, and the whole
     cut is there at once: white light, a needle through the one he hit, a flash of fire; it falls apart into black ink.
 
     WHO HE GOES FOR: exactly one living carries his mark, and he stays on that one. Whoever hits him gets an answer: greatsword, lance, bastard sword.
-    HIS GOLDEN FORM: the first time his health is at 0 he drops to one knee, and the ink runs out of his pocket. Then golden fire bursts out of him and he stands up again. From now on it burns
-    behind him: 3000 new health, blue cuts, everything he does is quicker and harder. The red skill is bigger in it: eight quick attacks into the whole group (the one with the mark is kept for
-    the end), then the scythe and one last cut across the whole screen. When that health is gone too, he falls for good; any button brings him back as he was in the beginning.
+    HIS GOLDEN FORM: the first time his health is at 0 he does not fall. He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch; it ticks. Then
+    a curtain of smoke closes over his face, and when it lifts the burn is worse and his hair has got grey. Golden fire bursts out of him and from now on burns behind him: 3000 new health, a dark
+    world around him, blue cuts, everything he does is quicker and harder. The red skill is bigger in it: eight quick attacks into the whole group (the one with the mark is kept for the end), then the
+    scythe, a moment of silence, and one last cut across the whole screen, after which he stands there with his back to you, one hand in his pocket. When that health is gone too, he falls for good;
+    any button brings him back as he was in the beginning.
 
     HIS FOUR SKILLS: one press, and he uses several weapons one after the other, each of them drawn by chance:
         green 2 weapons  -  dark blue 3 weapons  -  light blue 4 weapons  -  red all nine weapons, each one once
     Press the next skill while he is still at it: he goes straight on with it as soon as he is through.
+    THE RED ONE HAS TO BE EARNED: its button is gray until he has used every one of his nine weapons. Then a black aura bursts out of his back and stays until you use it.
 
     YOUR BUTTONS: joystick (he walks calmly) - the four skills - MARK (the next living) - RUN - JUMP - AUTO (he fights on his own; touch the joystick and you have control again).
 
@@ -68,7 +74,7 @@ local CONFIG = {
     PUT_TIME        = { 0.20, 0.20 },   -- ...so long it goes to the pocket, and so long his empty hand sinks again
 
     -- HIS WEAPONS --------------------------------------------------
-    WEAPONS         = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },        -- which numbers can come (never the same one twice in a row)
+    WEAPONS         = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },        -- which of his weapons can come (never the same one twice in a row)
     MOVES           = { { 1 }, { 2, 10 }, { 3 }, { 4, 11 }, { 5 }, { 6 }, { 7 }, { 8 }, { 9 } },     -- the hatchet and the bastard sword have two moves each; one of them is taken by chance
     --                  lance hatch. stil. bast. rapier hammer great. whip  scythe  hatchet 2, bastard sword 2
     DAMAGE          = { 85,   70,   60,   110,  80,   130,  150,  65,   90,   75,   85 },
@@ -81,14 +87,17 @@ local CONFIG = {
     WHIP_HOLDS      = 0.45,             -- the whip keeps who it caught for so long, while it pulls
     THROW_LOW       = 4.4,              -- while another weapon follows he throws nobody up faster than this...
     WAIT_FALL       = 0.60,             -- ...and if his target is still high up in the air he waits for it, so long at most
-    ROLL_TIME       = 0.34,             -- the number rolls for so long before the first attack...
-    ROLL_TAKEN      = 0.20,             -- ...(only so long once he has taken the handle out: it rolls all the while he does that)
-    ROLL_NEXT       = 0.15,             -- ...and before each further one
-    NUMBER_STAYS    = 0.75,             -- then it stays above his head
+    COUNT_TIME      = 0.34,             -- he says the number, and so long later the ink pours out for the first attack...
+    COUNT_TAKEN     = 0.20,             -- ...(only so long once he has taken the handle out: he says it while he does that)
+    COUNT_NEXT      = 0.15,             -- ...and for each further one
+    WORD_STAYS      = 0.95,             -- the word (Un, Deux ... Neuf) stays above his head for so long, or until the next one comes
+    WORD_SIZE       = 1.0,              -- how big it is on your screen (1.5 = half as big again; 0 = he doesn't count)
     FORM_TIME       = 0.20,             -- the liquid needs so long to take the shape of the weapon
     MELT_TIME       = 0.22,             -- ...and to flow back into the handle
     STRETCH         = 1.0,              -- how much his weapons are drawn out while they move (0 = never, 1 = as I made it, 1.5 = more). Standing still they always look exactly as they are drawn
     SKILLS          = { green = 2, darkblue = 3, lightblue = 4, red = 9 },      -- HIS FOUR SKILLS: so many weapons in a row, each drawn by chance (9 = every one of WEAPONS once)
+    RED_LOCKED      = true,             -- THE RED SKILL HAS TO BE EARNED: its button is gray until he has used every one of WEAPONS (true), or it can always be used (false)
+    START_READY     = false,            -- true: the red skill is ready from the start
     SPEED           = 1.0,              -- everything he does with a weapon, quicker or slower
     SEEK            = 16,               -- so far he looks for a target
     COOLDOWN        = 0.25,             -- after the last attack of a row
@@ -106,22 +115,34 @@ local CONFIG = {
     GOLDEN_FORM     = true,             -- false: there is none, he falls the first time
     START_GOLDEN    = false,            -- he is in it from the start
     HEALTH_GOLDEN   = 3000,             -- his health in it
-    CHANGE          = { 0.42, 1.35, 0.75, 0.55 },       -- his knees give way, he kneels, the fire bursts out of him, he lowers his arms (seconds)
+    CHANGE          = { 0.38, 1.30, 1.60, 0.75, 0.55 }, -- on the way there he bends under the last hit, looks at the golden handle like at a watch, his face changes behind a curtain of smoke, the fire bursts out of him, he lowers his arms (seconds)
+    CHANGE_NEAR     = { 1.02, 0.72 },           -- how near the camera comes meanwhile (half the height it shows, in metres): while he looks at the handle, while his face changes
     CHANGE_PUSH     = { 3.4, 5.0, 3.2 },        -- whoever is so near when the fire bursts out is thrown back: how far off, how fast away from him, how fast up
     GOLDEN_SPEED    = 1.30,             -- he attacks so much quicker in it
     GOLDEN_DAMAGE   = 1.25,             -- everything hurts so much more
     -- the red skill in it
     GOLDEN_HITS     = 8,                -- so many quick attacks...
     GOLDEN_RUSH     = 1.55,             -- ...this quick
+    LAST_STANDS     = 1.35,             -- after the last cut he stands there with his back to it: so many seconds
     GOLDEN_FLURRY   = 5,                -- then the scythe goes round so many times
     GOLDEN_LAST     = 420,              -- the damage of the last cut
     GOLDEN_WIDE     = 9,                -- so far to both sides the last cut goes
-    GOLDEN_BLUE     = { 0.55, 0.78, 1.0 },      -- the colour of all cuts in it
+    GOLDEN_BLUE     = { 0.74, 0.94, 1.0 },      -- the colour of all cuts in it: so they flash up...
+    GOLDEN_DEEP     = { 0.20, 0.42, 1.0 },      -- ...and so they go out
     WEAPON_BLUE     = { 0.72, 0.86, 1.25 },     -- ...and of the liquid
     GOLDEN_FAR      = 9,                -- how far around his target the others may be
+    -- HIS TWO AURAS. Gold: always in his golden form. Black: only while the red skill is ready
+    FLAMES          = 1.0,              -- how high the golden light rises (0 = none)
+    BLACK           = 1.0,              -- how strong the black aura is (0 = none)
+    GOLDEN_NIGHT    = 0.88,             -- in his golden form the world round him is dark, so that his light shines: how dark (0 = as bright as always, 1 = black)
+    GOLDEN_SHADE    = 0.30,             -- while he strikes in it he stands as a dark shape before his own light: how much of his colours is left (1 = all)
+    GLOW_LIGHT      = 0.35,             -- one of the game's own lamps, hidden in him, lights up what is near him in his golden form (0 = off)
+    GLOW_COLOR      = { 1.00, 0.67, 0.36 },     -- its colour. (Both are stored in the save itself when it is built: changing them here alone does nothing)
+    GLOW_SHAKE      = 0.02,             -- ...and trembles a little
     -- HOW HIS HITS LOOK
     DARK            = 0.50,             -- while he attacks the map behind everybody gets dark, so that the light of his weapons stands out (0 = never, 1 = black)
     DARK_ORDER      = -30,
+    WHOLE_ORDER     = 6450,             -- the picture over the whole screen (the black and the white of his last cut): in front of all his other ones
     PUNCH           = 1.0,              -- at every hit the camera jumps nearer and glides back (0 = never, 0.5 = half as much, 1 = as I made it)
     PUNCH_NEAR      = { 1.22, 1.42, 1.14 },     -- ...so much nearer: a usual hit, a hard one, the quick ones of the red skill in his golden form
     PUNCH_BACK      = 0.26,             -- ...and back in so many seconds
@@ -205,9 +226,8 @@ local CONFIG = {
     CAMERA          = true,             -- the camera goes nearer for the last cut (false: it stays where you have it)
     CAMERA_ALONG    = 0.95,             -- a skill can carry him far away: when he is further from the middle of your screen than this (1 = half the height of the screen) your camera goes after him.
                                         -- Only while he attacks and only if you were watching him; when you move it yourself it is yours again (0 = it never goes along)
-    FLAMES          = 1.0,              -- how high the golden flames are (0 = none)
 
-    -- SOUND: hidden synthesizers. Struck and torn steel, the hiss of the air, the gurgle of the liquid, dry ticks for the number
+    -- SOUND: hidden synthesizers. Struck and torn steel, the hiss of the air, the gurgle of the liquid, a dry knock for every number he says
     SOUND_ON        = true,
     SOUND_VOLUME    = 1.0,              -- everything louder or quieter (0.5 = half)
     SOUND_BOOST     = 4,                -- played so many times louder; the chip asks the game once at the start. If the game does not take it, everything stays at 100 %
@@ -221,7 +241,7 @@ local CONFIG = {
         step2    = { "noise",    4,                    49, 0.001, 0.018, 0.050 },
         heel     = { "square",   { 0.90, 0.68 },       34, 0.001, 0.008, 0.030 },
         thud     = { "square",   { 0.56, 0.56, 0.48 }, 90, 0.001, 0.030, 0.070 },
-        -- the number rolls (dry ticks), and stands
+        -- a dry tick (your buttons); the next number: a knock and a small golden ring
         tick     = { "square",   { 2.30, 1.70 },       62, 0.001, 0.007, 0.020 },
         tock     = { "square",   { 2.99, 2.24, 1.50 }, 95, 0.001, 0.014, 0.070 },
         coin     = { "square",   { 2.99, 2.67 },       60, 0.001, 0.040, 0.420, 0.03, 0, 0, 0.02 },
@@ -278,10 +298,19 @@ local CONFIG = {
         gold     = { "square",   { 2.99, 2.24, 1.50 }, 78, 0.020, 0.080, 0.900, 0.05, 0, 0, 0.02 },
         hum      = { "triangle", { 2.99, 2.83, 2.69 }, 26, 0.250, 0.300, 0.070 },
         void     = { "triangle", { 0.40, 0.42, 0.60 }, 90, 0.060, 0.500, 0.300, 0, 0.30, 9 },
+        -- the golden handle ticks like a watch; the smoke
+        clock1   = { "square",   { 2.67, 2.00, 1.33 }, 100, 0.001, 0.008, 0.045 },
+        clock2   = { "noise",    3,                   90, 0.001, 0.006, 0.024 },
+        clock3   = { "square",   { 2.00, 1.50, 1.00 }, 100, 0.001, 0.008, 0.055 },
+        sizzle   = { "noise",    3,                   90, 0.004, 0.120, 0.360, 0, 0.90, 170 },
+        hiss     = { "noise",    6,                   90, 0.150, 0.220, 0.500, 0, 0.30, 13 },
+        hiss2    = { "noise",    5,                   70, 0.120, 0.120, 0.800, 0, 0.25, 9 },
     },
     CUE_JITTER   = 0.05,                -- every time a little lower, by up to this much
     CUE_STEP     = { "step", "heel" }, CUE_RUN = { "step2" }, CUE_JUMP = { "swish" }, CUE_LAND = { "thud", "step2" },
-    CUE_TICK     = { "tick" }, CUE_NUMBER = { "tock", "coin" },
+    CUE_COUNT    = { "tock", "coin" },                                          -- the next number
+    CUE_WATCH    = { { "clock1", "clock2" }, { "clock3", "clock2" } }, CUE_OPEN = { "clink", "chain", "coin" },        -- the handle ticks like a watch: tick, tock; and he holds it up
+    CUE_SMOKE    = { "sizzle", "hiss", "weight2" }, CUE_LIFT = { "hiss2" },            -- the smoke closes over his face; it lifts again
     CUE_REACH    = { "cloth" }, CUE_TAKE = { "clink", "chain", "chain2" }, CUE_PUT = { "chain", "cloth", "clink" },      -- the golden handle: his hand at the pocket, out of it, back into it
     CUE_POUR     = { "gurgle", "slosh", "chain" }, CUE_TIGHT = { "tight", "chain2" }, CUE_MELT = { "gulp" },
     CUE_GO       = { "close", "swish2" }, CUE_GONE = { "close", "gulp" }, CUE_THERE = { "snap", "snap2" },
@@ -294,9 +323,10 @@ local CONFIG = {
     CUE_BOLT     = { "bolt", "bolt2" },
     CUE_HURT     = { "weight", "rip", "crack" }, CUE_ANSWER = { "heart", "heart2", "chain" },
     CUE_WAKE     = { "gather", "gold", "heart", "heart2" }, CUE_FLARE = { "roar", "long1", "weight2" }, CUE_ROUND = { "shred4", "steel2", "swish" },
-    CUE_HIGH     = { "ring", "hum" }, CUE_DARK = { "void" }, CUE_LAST = { "long1", "shred3", "shred4", "weight", "hack", "tail" }, CUE_AFTER = { "quake", "spray", "tail" },
+    CUE_HIGH     = { "ring", "hum" }, CUE_DARK = { "void" }, CUE_LAST = { "long1", "shred3", "shred4", "weight", "hack", "tail" },
     CUE_DOWN     = { "weight", "rip", "crack", "spray", "heart2" }, CUE_KNEE = { "weight", "thud" }, CUE_FALL = { "weight2", "weight", "hack", "thud", "rip", "tail" }, CUE_BACK = { "snap", "gold" },
-    CUE_BUTTON   = { "tick", "chain" },
+    CUE_BUTTON   = { "tick", "chain" }, CUE_LOCKED = { "heel", "cloth" },       -- (locked: the gray button)
+    CUE_READY    = { "gather", "void", "heart", "heart2" }, CUE_SHOT = { "close", "swish2" }, CUE_WHITE = { "quake", "weight2", "tail" },          -- the black aura bursts out of him; the end of the last attack
 
     -- HIS PICTURES in the save: { piece, picture, drawing order }. The higher the number, the further in front
     -- (a second number: his far forearm in front of his chest, his upper arm behind his hand when that one is at his breast pocket, or a weapon behind his head)
@@ -305,23 +335,33 @@ local CONFIG = {
         { "hand_far", "hand_far", 5700, 5820 }, { "palm", "palm", 5701, 5821 }, { "elbow_far", "elbow_far", 5702, 5822 }, { "fore_far", "fore_far", 5705, 5825 }, { "arm_far", "arm_far", 5710 },
         { "foot_far", "foot_far", 5715 }, { "knee_far", "knee_far", 5717 }, { "shin_far", "shin_far", 5720 }, { "thigh_far", "thigh_far", 5725 },
         { "foot", "foot", 5730 }, { "knee", "knee", 5732 }, { "shin", "shin", 5735 }, { "thigh", "thigh", 5740 }, { "waist", "waist", 5745 }, { "belly", "belly", 5750 },
-        { "head", "head", 5770 }, { "head_m", "head_m", 5771 }, { "chest_in", "chest_in", 5774 }, { "chest", "chest", 5775 }, { "handle", "handle", 5850 }, { "hand", "hand", 5855, 5728 }, { "elbow", "elbow", 5857 }, { "fore", "fore", 5860 }, { "arm", "arm", 5865, 5845 },
-        { "run", "run", 5776 },         -- (all of him but his head as one picture: the run)
+        { "chest_in", "chest_in", 5776 }, { "chest", "chest", 5777 }, { "handle", "handle", 5850 }, { "hand", "hand", 5855, 5728 }, { "elbow", "elbow", 5857 }, { "fore", "fore", 5860 }, { "arm", "arm", 5865, 5845 },
+        { "run", "run", 5778 },                                   -- (all of him but his head as one picture: the run)
+        { "back", "back", 5779 }, { "back_low", "back_low", 5775 },      -- (...and seen from behind at the end of his last attack; in two halves, because it is too high for one holder)
+        -- his head, and the burnt side of it (when he looks to the left); in his golden form the burn is worse and his hair gets grey (head2, head2_m)
+        { "head", "head", 5767 }, { "head2", "head2", 5768 }, { "head_m", "head_m", 5769 }, { "head2_m", "head2_m", 5770 },
     },
     -- the effects: { name, picture, drawing order of the first one (each further one 10 more), how many }
     FX = {
         { "night", "night", 5400, 1 }, { "floor", "night", 5401, 1 }, { "disc", "disc", 5410, 1 }, { "ringB", "ringB", 5420, 1 }, { "smoke", "smoke", 5430, 2 },
-        { "flame1", "flame1", 5451, 1 }, { "flame2", "flame2", 5452, 1 }, { "flame3", "flame3", 5453, 1 }, { "flame4", "flame4", 5454, 1 },
-        { "c_run", "c_run", 5460, 2 }, { "c_stand", "c_stand", 5490, 1 }, { "feather", "feather", 5500, 1 }, { "whirlB", "whirlB", 5510, 1 }, { "pain", "pain", 5520, 1 },
-        { "cutK", "cutK", 5530, 1 }, { "rib1", "rib1", 6000, 1 }, { "base", "base", 6010, 1 }, { "whirlF", "whirlF", 6020, 1 }, { "flakes", "flakes", 6030, 2 },
+        -- his two auras, all of them behind him: the dark world, the ink on the ground, the black ribbons, needles and rays, the fourteen moments of the golden light, the light at his feet
+        { "dusk", "dusk", 5398, 1 }, { "under", "under", 5399, 1 }, { "creep1", "creep1", 5402, 1 }, { "creep2", "creep2", 5403, 1 }, { "silk1", "silk1", 5404, 3 }, { "silk2", "silk2", 5405, 3 }, { "silk3", "silk3", 5406, 3 },
+        { "thorn", "thorn", 5407, 1 }, { "rays", "rays", 5441, 1 },
+        { "aura1", "aura1", 5442, 1 }, { "aura2", "aura2", 5443, 1 }, { "aura3", "aura3", 5444, 1 }, { "aura4", "aura4", 5445, 1 }, { "aura5", "aura5", 5446, 1 }, { "aura6", "aura6", 5447, 1 }, { "aura7", "aura7", 5448, 1 },
+        { "aura8", "aura8", 5449, 1 }, { "aura9", "aura9", 5451, 1 }, { "aura10", "aura10", 5452, 1 }, { "aura11", "aura11", 5453, 1 }, { "aura12", "aura12", 5454, 1 }, { "aura13", "aura13", 5455, 1 }, { "aura14", "aura14", 5456, 1 },
+        { "foot1", "foot1", 5457, 1 }, { "foot2", "foot2", 5458, 1 }, { "foot3", "foot3", 5459, 1 },
+        { "c_run", "c_run", 5460, 2 }, { "c_stand", "c_stand", 5490, 1 }, { "whirlB", "whirlB", 5510, 1 }, { "pain", "pain", 5520, 1 },
+        { "cutK", "cutK", 5530, 1 }, { "rib1", "rib1", 6000, 1 }, { "whirlF", "whirlF", 6020, 1 }, { "flakes", "flakes", 6030, 2 },
         { "blood", "blood", 6050, 7 }, { "gore1", "gore1", 6131, 1 }, { "gore2", "gore2", 6132, 1 }, { "gore3", "gore3", 6133, 1 }, { "gore4", "gore4", 6134, 1 },
+        { "veil1", "veil1", 5991, 1 }, { "veil2", "veil2", 5990, 1 }, { "veil3", "veil3", 5989, 1 }, { "veil4", "veil4", 5988, 1 }, { "veil5", "veil5", 5987, 1 }, { "veil6", "veil6", 5986, 1 },         -- (the curtain of smoke, in front of him)
+        { "veil7", "veil7", 5985, 1 }, { "veil8", "veil8", 5984, 1 }, { "veil9", "veil9", 5983, 1 }, { "veil10", "veil10", 5982, 1 }, { "veil11", "veil11", 5981, 1 }, { "veil12", "veil12", 5980, 1 },
         { "ringF", "ringF", 6140, 1 }, { "shock", "shock", 6150, 2 },
         -- (the big lights and the chips of light lie behind him and his weapon, so that both stand out dark against them)
         { "cutM", "cutM", 5550, 1 }, { "blast", "blast", 5570, 1 }, { "split", "split", 5580, 1 }, { "thrust", "thrust", 5590, 2 }, { "cutA", "cutA", 5610, 2 }, { "cutB", "cutB", 5630, 1 },
         { "bolt", "bolt", 5640, 2 }, { "sparks", "sparks", 6220, 2 }, { "glow", "glow", 5475, 2 }, { "needle", "needle", 6260, 2 }, { "star", "star", 6280, 2 },
         { "mark", "mark", 6300, 1 }, { "giant", "giant", 6310, 1 },
-        { "n1", "n1", 6320, 1 }, { "n2", "n2", 6330, 1 }, { "n3", "n3", 6340, 1 }, { "n4", "n4", 6350, 1 }, { "n5", "n5", 6360, 1 }, { "n6", "n6", 6370, 1 }, { "n7", "n7", 6380, 1 }, { "n8", "n8", 6390, 1 },
-        { "n9", "n9", 6400, 1 },
+        { "say1", "say1", 6320, 1 }, { "say2", "say2", 6330, 1 }, { "say3", "say3", 6340, 1 }, { "say4", "say4", 6350, 1 }, { "say5", "say5", 6360, 1 }, { "say6", "say6", 6370, 1 }, { "say7", "say7", 6380, 1 }, { "say8", "say8", 6390, 1 },
+        { "say9", "say9", 6400, 1 },
         -- the liquid weapons: three moments in which each one takes its shape, and the finished one (w8e = the whip stretched out). They lie in front of his body, behind the handle and his fingers
         { "w1a", "w1a", 5780, 1 }, { "w1b", "w1b", 5781, 1 }, { "w1c", "w1c", 5782, 1 }, { "w1d", "w1d", 5783, 1 },
         { "w2a", "w2a", 5784, 1 }, { "w2b", "w2b", 5785, 1 }, { "w2c", "w2c", 5786, 1 }, { "w2d", "w2d", 5787, 1 },
@@ -335,7 +375,7 @@ local CONFIG = {
     },
 
     -- THE BLOCKS he consists of for the game (hidden)
-    WALKER_INPUT    = "walker", SPARE_INPUT = "spare", CHIP_INPUT = "self_chip", PAD_INPUT = "pad",
+    WALKER_INPUT    = "walker", SPARE_INPUT = "spare", CHIP_INPUT = "self_chip", PAD_INPUT = "pad", LAMP_INPUT = "lamp",
     WALKER_SIZE     = { 0.42, 0.26 },
     STUCK_STEP      = 1.7, STUCK_TRIES = 2,     -- something low is in his way and he does not get on: a push upwards, so often at most
     FALL_LIMIT      = 400,
@@ -348,8 +388,8 @@ local CONFIG = {
     HB_LEAST        = 0.15, HB_RISING = 2.0,
     DASH_DROP       = 2.5,              -- no ground where he shot to: he is put back when he has fallen so far
     FIRE_PROOF      = 14, FIRE_HOT = 25, FIRE_WATCH = 2, BODY_TEMP = 22,
-    BUTTONS         = { "green", "darkblue", "lightblue", "red", "mark", "run", "jump", "auto" },
-    BUTTON_NAMES    = { green = "GREEN", darkblue = "DARK BLUE", lightblue = "LIGHT BLUE", red = "RED", mark = "MARK", run = "RUN", jump = "JUMP", auto = "AUTO" },
+    BUTTONS         = { "green", "darkblue", "lightblue", "red", "gray", "mark", "run", "jump", "auto" },
+    BUTTON_NAMES    = { green = "GREEN", darkblue = "DARK BLUE", lightblue = "LIGHT BLUE", red = "RED", gray = "GRAY", mark = "MARK", run = "RUN", jump = "JUMP", auto = "AUTO" },
     -- WHAT IS AROUND HIM
     TRIG_LIVING     = { 40, 18, 1 }, TRIG_ALL = { 14, 10, 3 },
     SCAN_EVERY      = 0.25, TRIG_LIST_MAX = 200, TRIG_WIGGLE = 0.04, KEEP_FAR = 45, MAP_EVERY = 3, WHOLE_PARTS = 4,

@@ -171,6 +171,12 @@ do
         local mx, my = cos(ang * D2R), sin(ang * D2R)
         K.hurtBody(R, dmg * S.F.dmg, not heavy)
         if push then throw(R, dir * push[1], push[2]) end
+        if S.clean then                                     -- (the very last cut is all light: only a few drops)
+            if nth <= 2 then K.bleed(x, y, 2, (mx >= 0) and 1 or -1, 1.3); K.bladeFire(x - mx, y - my, x, y, true, CONFIG.BLADE) end
+            if R == S.mark then S.markHit = S.t end
+            S.n.cuts = S.n.cuts + 1
+            return
+        end
         K.bleed(x, y, heavy and 2 or 1, (mx >= 0) and 1 or -1, heavy and 1.6 or 0.8)
         K.gore(x, y, heavy and rand(1.1, 1.25) or rand(0.95, 1.1), ang)
         if heavy then K.gore(x, y, rand(0.9, 1.0), ang + ((mx >= 0) and -1 or 1) * rand(24, 40), 0.07) end
@@ -254,25 +260,26 @@ do
         K.faceTo(R.x)
         log("[Outis] MARK: the next one carries his flower now")
     end
-    -- THE RED SKILL IN HIS GOLDEN FORM: somebody else than the marked one, and not the same one twice in a row
-    local L = {}
-    function K.other(last)
-        local n, M = 0, S.mark
+    -- THE RED SKILL IN HIS GOLDEN FORM: somebody else than the marked one. It is the turn of the one he has left alone for the longest time, so nobody is forgotten (among equals: by chance)
+    function K.other()
+        local n, M, best, bt = 0, S.mark, nil, 1e18
         local cx = M and M.x or S.A.x
         for _, R in pairs(S.life.roots) do
-            if good(R) and R ~= M and not R.dead and not R.piece and abs(R.x - cx) < CONFIG.GOLDEN_FAR and abs(R.y - S.A.y - 1) < 3 then n = n + 1; L[n] = R end
+            if good(R) and R ~= M and not R.dead and not R.piece and abs(R.x - cx) < CONFIG.GOLDEN_FAR and abs(R.y - S.A.y - 1) < 3 then
+                local t = R.turnT or 0
+                if t < bt then best, bt, n = R, t, 1
+                elseif t == bt then n = n + 1; if math.random(n) == 1 then best = R end end
+            end
         end
-        if n == 0 then return M end
-        local R = L[math.random(n)]
-        if R == last and n > 1 then for i = 1, n do if L[i] ~= last then R = L[i]; break end end end
-        for i = 1, n do L[i] = nil end
-        return R
+        if not best then return M end
+        best.turnT = S.t
+        return best
     end
 end
 
 ---------------------------------------------------------------------
--- 24. HIS ATTACKS. One attack: the number rolls and the liquid takes its shape while he hops back from his target (draw), he stands dead still, a step away from it (wind), he is with it in
---     a blink (go), strikes (swing), stands like a statue in the last pose (stay), and either the next number rolls or the liquid flows back into the handle (back)
+-- 24. HIS ATTACKS. One attack: he says the next number and the liquid takes its shape while he hops back from his target (draw), he stands dead still, a step away from it (wind), he is with it in
+--     a blink (go), strikes (swing), stands like a statue in the last pose (stay), and either the next number comes or the liquid flows back into the handle (back)
 ---------------------------------------------------------------------
 do
     -- wind: he stands ready for so long; swing: so long the strike takes; bite: when in it it hits (0..1); stay: so long he holds the last pose; stop: everything stands still for so long.
@@ -298,35 +305,57 @@ do
     READY[6], READY[11] = POSE[4].carry, POSE[2].carry
     for m = 1, 11 do HOLD[m] = READY[m] end
     HOLD[5], HOLD[8] = POSE[5].wind, POSE[8].wind
-    local STILL = { arm = 24, fore = 58, aim = 108 }        -- (while the number rolls he holds the handle out in front of him)
+    local STILL = { arm = 24, fore = 58, aim = 108 }        -- (while he says the number he holds the handle out in front of him)
 
     local function phase(A, p) A.p, A.p0, A.did = p, S.t, 0 end
     -- does another weapon follow this one? (Also when the next skill was pressed while he was still at it)
-    local function great(name) local n = CONFIG.SKILLS[name]; return S.gold ~= nil and fin(n) and n >= 9 end        -- (the red one in his golden form: that is a move of its own, see 26)
-    local function pressed(A) local n = S.next; return n ~= nil and not A.gold and not A.list and CONFIG.SKILLS[n] ~= nil and not great(n) end
+    local function big(name) local n = name and CONFIG.SKILLS[name]; return fin(n) and n >= 9 end                  -- (the red one: all of his weapons)
+    local function great(name) return S.gold ~= nil and big(name) end                                               -- (the red one in his golden form: that is a move of its own, see 26)
+    -- THE RED SKILL HAS TO BE EARNED: it is locked, and its button is gray, until he has used every one of his weapons. Then the black aura bursts out of him (19g). As soon as he uses it, it is locked again
+    local USED = {}
+    function K.lock(ready) for i = 1, 9 do USED[i] = false end; S.ready = ready or not CONFIG.RED_LOCKED end
+    function K.locked(name) return big(name) and not S.ready end
+    function K.isBig(name) return big(name) end
+    function K.used()                                       -- how many of his weapons he has used, how many there are
+        local W, k, n = CONFIG.WEAPONS, 0, 0
+        for i = 1, seqLen(W) do if WEAPON[W[i]] then n = n + 1; if USED[W[i]] then k = k + 1 end end end
+        return k, n
+    end
+    -- he strikes with it: it has been used. (What he does in the red skill itself doesn't count)
+    local function use(A)
+        if A.red or A.gold or S.ready then return end
+        USED[A.n] = true
+        local k, n = K.used()
+        if k >= n then S.ready, S.readyT = true, S.t; log("[Outis] all of his weapons have been used: RED is ready") end
+    end
+    local function pressed(A) local n = S.next; return n ~= nil and not A.gold and not A.list and CONFIG.SKILLS[n] ~= nil and not great(n) and not K.locked(n) end
     local function goesOn(A) return A.gold or A.count < A.most or pressed(A) end
-    -- THE DRAW: any of his weapons. It works like a pack of cards: a weapon that was drawn stays out until all the others had their turn, and none comes twice in the same row.
+    -- THE DRAW: any of his weapons, but as long as there are some he has not used yet it is one of those (so five short skills at most, and the red one is ready). After that it works like a
+    -- pack of cards: a weapon that was drawn stays out until all the others had their turn, and none comes twice in the same row.
     -- (A.gold: the red skill in his golden form. There the scythe is kept for the end, so its eight attacks show the eight other weapons)
     local last, OUT, ROW = 0, {}, {}
     function K.newPack() for i = 1, 9 do OUT[i] = false end end
     local function newRow() for i = 1, 9 do ROW[i] = false end end
-    local function free(w, not9, twice) return WEAPON[w] and not OUT[w] and w ~= last and not (not9 and w == 9) and (twice or not ROW[w]) end
-    local function draw(not9, twice)
+    local function free(w, not9, twice, new)
+        if new then return WEAPON[w] and not USED[w] and not ROW[w] end
+        return WEAPON[w] and not OUT[w] and w ~= last and not (not9 and w == 9) and (twice or not ROW[w])
+    end
+    local function draw(not9, twice, new)
         local W, k = CONFIG.WEAPONS, 0
         local n = seqLen(W)
-        for i = 1, n do if free(W[i], not9, twice) then k = k + 1 end end
+        for i = 1, n do if free(W[i], not9, twice, new) then k = k + 1 end end
         if k == 0 then return nil end
         k = math.random(k)
         for i = 1, n do
-            if free(W[i], not9, twice) then
+            if free(W[i], not9, twice, new) then
                 k = k - 1
                 if k == 0 then return W[i] end
             end
         end
         return nil
     end
-    function K.pickWeapon(not9)
-        local w = draw(not9)
+    function K.pickWeapon(not9, all)                        -- (all: the red skill, which shows every one of them)
+        local w = not (all or S.ready) and draw(false, false, true) or draw(not9)
         if not w then K.newPack(); w = draw(not9) or draw(not9, true) or last end
         if not WEAPON[w] then w = 1 end
         OUT[w], ROW[w], last = true, true, w
@@ -336,31 +365,42 @@ do
     local function rowOf(name)
         local n, W, all = CONFIG.SKILLS[name], CONFIG.WEAPONS, 0
         n = fin(n) and max(1, floor(n)) or 1
-        if n < 9 then return n end
+        if not big(name) then return n end
         K.newPack()
         for i = 1, seqLen(W) do if WEAPON[W[i]] then all = all + 1 end end
         return max(1, all)
     end
     -- (while he fights, the map behind everybody is dark)
     local function dim() if CONFIG.DARK > 0 then K.night(CONFIG.DARK, 6, "black", 0.22, 0.55) end end
-    -- T: so long the number rolls; first: so long he still needs to take the handle out of his pocket (it rolls meanwhile)
+    -- HE COUNTS: in the red skill his weapons from Un to Neuf; else how many of the nine he has used with this one (so at Neuf the red skill is ready). While it is ready he starts at Un again
+    local said = 0
+    local function count(A)
+        local n
+        if A.red or A.gold then n = A.count - (A.from or 0)
+        elseif S.ready then n = said % 9 + 1
+        elseif USED[A.n] then return                        -- (his answer can come with one he has used before: that one doesn't count)
+        else n = K.used() + 1 end
+        said = n
+        K.say(n)
+    end
+    -- T: so long it takes until the ink pours out; first: so long he still needs to take the handle out of his pocket (he says the number at once)
     local function nextWeapon(A, T, first)
         first = first or 0
         A.count, A.old = A.count + 1, (S.wp.st > 0) and S.wp.n or nil
-        A.n = A.list and A.list[A.count] or K.pickWeapon(A.gold)
+        A.n = A.list and A.list[A.count] or K.pickWeapon(A.gold, A.gold or A.red)
         if not WEAPON[A.n] then A.n = 1 end
         last = A.n
         local L = CONFIG.MOVES[A.n]
         A.m = L and L[math.random(max(1, seqLen(L)))] or A.n
         if not MOVE[A.m] then A.m = A.n end
         A.T, A.placed, A.pourT, A.backT = T, false, nil, nil
-        if A.gold then A.R = K.other(A.R) else if not A.R or A.R.gone or A.R.dead or (A.R ~= S.mark and not A.list) then A.R = K.target() end end
+        if A.gold then A.R = K.other() else if not A.R or A.R.gone or A.R.dead or (A.R ~= S.mark and not A.list) then A.R = K.target() end end
         if A.R and A.R.x and not A.R.gone then S.face = (A.R.x >= S.A.x) and 1 or -1 end
         S.wantFace = S.face
         S.up = 0
         phase(A, "draw")
         A.p0 = S.t + first
-        K.roll(A.n, first + T / S.F.pace)
+        count(A)
         if not A.gold then dim() end
         S.n.attacks = S.n.attacks + 1
     end
@@ -372,24 +412,32 @@ do
         S.usedT = S.t
         return ONE
     end
-    -- list: these weapons in this order (his answer); most: so many attacks in a row
-    function K.startAttack(R, list, most)
+    -- list: these weapons in this order (his answer); most: so many attacks in a row; red: it is the red skill
+    function K.startAttack(R, list, most, red)
         local A = newAct("attack", R)
         newRow()
-        A.list, A.most = list, most or 1
+        A.list, A.most, A.red = list, most or 1, red or false
         local first = K.takeOut()
-        nextWeapon(A, (first > 0) and CONFIG.ROLL_TAKEN or CONFIG.ROLL_TIME, first)
+        nextWeapon(A, (first > 0) and CONFIG.COUNT_TAKEN or CONFIG.COUNT_TIME, first)
     end
     -- ONE OF HIS FOUR SKILLS (name = the button)
-    function K.startSkill(name, R) if great(name) then K.startFinale(R) else K.startAttack(R, nil, rowOf(name)) end end
+    function K.startSkill(name, R)
+        if K.locked(name) then return end
+        local n, red = rowOf(name), big(name)
+        if red then K.lock(false) end                       -- (used: from now on it has to be earned again)
+        if great(name) then K.startFinale(R) else K.startAttack(R, nil, n, red) end
+    end
     -- it was pressed while he was still at the one before: he does not stop in between
     local function goOn(A)
-        A.most = A.count + rowOf(S.next)
+        A.from, A.most, A.red = A.count, A.count + rowOf(S.next), big(S.next)
+        if A.red then K.lock(false) end
         S.next = nil
         newRow()
     end
     function K.endAct()
         S.act, S.hidden, S.up, S.body, S.shade, S.spin = nil, false, 0, 1, 1, nil
+        S.behind, S.blank, S.clean = false, false, false
+        S.aged, S.slide = nil, nil
         S.wp.st = 0
         K.stretch(0, 0)
         S.usedT = S.t
@@ -515,7 +563,7 @@ do
         playCues(CONFIG.CUE_GO)
         K.rushTo(x1, T, true)
     end
-    -- FROM FAR AWAY he runs in while the number still rolls
+    -- FROM FAR AWAY he runs in while he says the number
     local function runIn(A)
         local R, m = A.R, A.m
         if not R or R.gone or m == 9 or m == 10 then return end
@@ -615,7 +663,7 @@ do
             local wait = q < pour or (S.rush and not A.placed)
             if S.hidden and not S.rush then there(A, (A.count == 1 and wait) and POSE.stand or READY[m]) end
             if wait then
-                -- the number rolls; what is left of the last weapon flows back
+                -- he says the number; what is left of the last weapon flows back
                 if A.old then melt(q / min(pour, 0.09)) end
                 if A.did == 0 and q >= 0 then               -- (before that he takes the handle out)
                     A.did = 1
@@ -683,8 +731,9 @@ do
             if A.did == 0 then
                 A.did, A.TT = 1, TT
                 A.x0, A.x1 = S.A.x, (m == 6) and A.x1 or S.A.x
+                use(A)
+                if S.gold then S.duskT = S.t + TT / fast + 0.24 end        -- (in his golden form he is only a dark shape before his own light as long as the cut stands)
                 playCues(CONFIG.CUE_SWING[m])
-                K.rollOut()
                 if m == 5 or m == 11 then
                     -- right through it, to the other side
                     local R = A.R
@@ -726,7 +775,7 @@ do
             if (A.gold and A.count < A.most) or (not A.gold and goesOn(A)) then
                 if q > (A.gold and 0.20 or 0.26) then
                     if A.count >= A.most and pressed(A) then goOn(A) end
-                    nextWeapon(A, CONFIG.ROLL_NEXT)
+                    nextWeapon(A, CONFIG.COUNT_NEXT)
                 end
             elseif A.gold and q > 0.24 then K.lastAct(A)
             elseif q > M.stay then
@@ -778,8 +827,9 @@ do
     end
 
     ---------------------------------------------------------------------
-    -- 26. HIS GOLDEN FORM. The first time his health is at 0 he drops to one knee, a hand on the pocket that the ink runs out of, and it gets dark. Then golden fire bursts out of him, whoever is
-    --     near is thrown back, and he stands up. It burns behind him from now on, until that health is gone too (28)
+    -- 26. HIS GOLDEN FORM. The first time his health is at 0 he bends under the last hit, and then he does not fall: he turns the burnt side of his face to you, takes the golden handle out and looks
+    --     at it like at a pocket watch. It ticks. Then a curtain of smoke closes over his face, and when it lifts the burn is worse and burns, and his hair has got grey. Golden fire bursts out of
+    --     him, whoever is near is thrown back, and he puts the handle away. It burns behind him from now on, until that health is gone too (28)
     ---------------------------------------------------------------------
     local Gold = { fire = 0 }
     function K.fullHealth() return (S.form == 2) and CONFIG.HEALTH_GOLDEN or CONFIG.HEALTH end
@@ -792,7 +842,8 @@ do
     function K.startChange()
         K.breakOff(); K.letAllGo()                          -- (whatever he was doing: it is over)
         local A = newAct("change")
-        phase(A, "fall")
+        phase(A, "hit")
+        S.aged, S.slide = nil, 0
         S.wantVx = 0
         S.n.golden = S.n.golden + 1
         local x, y = K.W(6, 150)
@@ -805,12 +856,14 @@ do
         K.setForm(2)
         S.hp = K.fullHealth()
         local x, y, G = S.A.x, S.A.y, CONFIG.CHANGE_PUSH
-        K.feathersAt(x, y + 1.05, 2.9, 0.62)
+        Gold.fire = 1.9
+        K.flakesAt(x, y + 1.05, 3.4, 0.7)
         K.ring(x, y + 0.05, 2.6, 0.6, 0, 0.12, 0.32, 0.14)
         K.boltAt(1.4, 0.36)
         K.glowAt(x, y + 1.1, 3.4, 0.9)
         K.dustAt(x, y, 2, 1.3)
-        K.shake(0.16, 0.45); K.kick(0, 0.18); K.punch(x, y + 1.1, CONFIG.PUNCH_NEAR[2], 0.22)
+        K.shake(0.16, 0.45); K.kick(0, 0.18)
+        if A.cam then K.camGlide(x, y + 1.25, min(A.cam.z, 2.7), 0.16) else K.punch(x, y + 1.1, CONFIG.PUNCH_NEAR[2], 0.22) end
         playCues(CONFIG.CUE_FLARE)
         for _, R in pairs(S.life.roots) do
             if R.x and not (R.gone or R.piece) and abs(R.x - x) < G[1] and abs(R.y - y - 1) < 3 then
@@ -824,44 +877,83 @@ do
         local q, C = S.t - A.p0, CONFIG.CHANGE
         T.quick = 4
         S.usedT = S.t
-        if A.p == "fall" then
-            -- his knees give way
+        -- (the burnt side of his face is the one you see when he looks to the left)
+        if A.p ~= "hit" and A.p ~= "calm" then
+            S.wantFace = -1
+            if S.face ~= -1 and S.t - S.turnT > 0.12 then S.face, S.turnT = -1, S.t end
+        end
+        if A.p == "hit" then
+            -- that one was too much: he bends back and holds his face
             if S.air then A.p0 = S.t; T.lean = T.lean - 12; return end           -- (he comes down first)
-            local k = clamp(q / C[1], 0, 1)
-            K.pose(POSE.knee, easeIO(k))
-            T.fshort = min(0.84, T.fshort + 0.5 * sin(k * pi))                   -- (his hand comes up close in front of his chest)
-            if A.did == 0 and k > 0.8 then
-                A.did = 1
-                K.dustAt(S.A.x - S.face * 0.15, S.A.y, 2, 0.9); K.shake(0.06, 0.16); K.kick(0, -0.06)
-                playCues(CONFIG.CUE_KNEE)
+            K.pose(POSE.hurt); T.quick = 7
+            if A.did == 0 then A.did = 1; K.painAt(C[1], 0.26) end
+            if q >= C[1] then
+                phase(A, "take")
+                K.takeOut()
+                if CONFIG.DARK > 0 then K.night(min(0.9, CONFIG.DARK * 1.2), 40, "black", 0.5) end
+                A.cam = K.camTake(12)
+                if A.cam then K.camGlide(S.A.x - 0.10, S.A.y + 1.30, min(A.cam.z, CONFIG.CHANGE_NEAR[1]), 0.60, true) end
             end
-            if k >= 1 then phase(A, "kneel"); if CONFIG.DARK > 0 then K.night(min(0.9, CONFIG.DARK * 1.2), 40, "black", 0.6) end end
-        elseif A.p == "kneel" then
-            -- quite still, only his breath. The ink runs out between his fingers
-            K.pose(POSE.knee)
-            T.lean, T.nod = T.lean + 1.4 * sin(q * 5), 3 * sin(q * 5 - 0.7)
-            if q > 0.12 + 0.20 * A.did then
-                A.did = A.did + 1
-                local x, y = K.W(S.out and (J.ox or 0) or (J.px or 0) + 3, (S.out and J.oy or J.py or 60) - 3)
-                K.bleed(x, y, 1, S.face, -0.5, 0.06, K.INK)
+        elseif A.p == "take" then
+            -- ...and then he stands there quite calmly, and takes something out of his breast pocket
+            K.pose(POSE.watch, easeIO(clamp(q / 0.24, 0, 1)))
+            if (S.out and S.reach == 0 and q > 0.26) or q > 1.2 then
+                S.out, S.reach = true, 0
+                phase(A, "watch")
+                playCues(CONFIG.CUE_OPEN)
             end
-            if not A.woke and q > C[2] - 0.55 then A.woke = true; playCues(CONFIG.CUE_WAKE) end
-            if q > C[2] then burst(A) end
+        elseif A.p == "watch" then
+            -- HE LOOKS AT THE GOLDEN HANDLE LIKE AT A WATCH. It ticks; with every tick it swings a little on its chain and glints
+            K.pose(POSE.watch)
+            local k = easeIO(clamp(q / 0.20, 0, 1))
+            S.slide = 9 * k
+            T.nod = -15 * k
+            if q > 0.24 + 0.40 * A.did and q < C[2] - 0.08 then
+                A.did, A.tick = A.did + 1, S.t
+                playCues(CONFIG.CUE_WATCH[A.did % 2 + 1])
+                local x, y = K.W(J.gx + J.dx * (S.slide + 8), J.gy + J.dy * (S.slide + 8))
+                K.star(x, y, 0.10, 0.13)
+            end
+            if A.tick then
+                local u = clamp((S.t - A.tick) / 0.24, 0, 1)
+                T.aim = T.aim + ((A.did % 2 == 0) and 7 or -7) * sin(u * pi) * (1 - 0.4 * u)
+                T.nod = T.nod - 2.5 * sin(u * pi)
+            end
+            if q > C[2] then phase(A, "smoke"); A.tick = nil end
+        elseif A.p == "smoke" then
+            -- HIS FACE CHANGES. The burn hurts again: his hand closes round the handle and his head goes up. Smoke wells up from his collar and closes over his face; when it lifts he is another one
+            K.pose(POSE.scorch)
+            if A.did == 0 then
+                A.did = 1; T.quick = 9
+                local x, y = K.W(J.nx + 1, J.ny + 13)
+                K.veil(x, y, S.face)
+                playCues(CONFIG.CUE_SMOKE)
+                if A.cam then K.camGlide(S.A.x - 0.12, S.A.y + 1.47, min(A.cam.z, CONFIG.CHANGE_NEAR[2]), 0.36) end
+            end
+            if not S.aged and q > 0.40 then S.aged = true end                                   -- (it is closed: nobody sees it)
+            if A.did == 1 and q > 0.58 then A.did = 2; playCues(CONFIG.CUE_LIFT) end
+            S.slide = 9 * (1 - easeIO(clamp(q / 0.16, 0, 1)))
+            T.nod = lerp(12, 1, easeIO(clamp((q - 0.10) / 0.50, 0, 1)))
+            if q < 0.5 then T.hx = ((S.pic % 4 < 2) and 0.7 or -0.7) * (1 - q / 0.5) end         -- (he trembles)
+            if not A.woke and q > C[3] - 0.50 then A.woke = true; playCues(CONFIG.CUE_WAKE) end
+            if q > C[3] then S.slide = nil; burst(A) end
         elseif A.p == "burst" then
             K.pose(POSE.rise); T.quick = 6
-            Gold.fire = 1 + 0.3 * (1 - clamp(q / C[3], 0, 1))                    -- (it shoots up, and then it burns calmly)
-            if q > C[3] then Gold.fire = 1; phase(A, "calm"); K.night(0, 0, nil, nil, 0.6) end
+            local k = clamp(q / C[4], 0, 1)
+            Gold.fire = 1 + 0.9 * (1 - k) ^ 2               -- (it shoots up, and then it burns calmly)
+            if q > C[4] then Gold.fire = 1; phase(A, "calm"); K.night(0, 0, nil, nil, 0.6); K.camBack(0.7) end
         else
             -- he lowers his arms and stands there as if nothing had happened
             T.quick = 1.2
             if q > 0.25 then A.still, A.free = false, true end
-            if q > C[4] then K.endAct() end
+            if q > C[5] then K.endAct() end
         end
     end
 
     ---------------------------------------------------------------------
-    -- 26b. THE RED SKILL IN HIS GOLDEN FORM. Eight quick attacks at the others, then the scythe goes round and round the one with the mark, he holds it high over his head, everything turns black,
-    --      and one last cut goes across the whole screen
+    -- 26b. THE RED SKILL IN HIS GOLDEN FORM. Eight quick attacks at the others, then the scythe goes round and round the one with the mark. Light bursts out of his hands and is gone, and for a
+    --      moment there is not a sound: he stands there with the scythe high over his head, a dark shape in his golden light. The camera shoots over to the others, everything is black, and one
+    --      last cut goes across the whole screen. White; then he stands on the far side with his back to it (and to you), one hand in his pocket, the scythe low in the other one
     ---------------------------------------------------------------------
     function K.startFinale(R)
         local A = newAct("attack", R)
@@ -870,7 +962,7 @@ do
         K.newPack(); newRow()
         if CONFIG.DARK > 0 then K.night(min(0.9, CONFIG.DARK * 1.2), 40, "black", 0.25) end
         local first = K.takeOut()
-        nextWeapon(A, (first > 0) and CONFIG.ROLL_TAKEN or CONFIG.ROLL_TIME, first)
+        nextWeapon(A, (first > 0) and CONFIG.COUNT_TAKEN or CONFIG.COUNT_TIME, first)
     end
     -- after the eighth attack: the scythe
     function K.lastAct(A)
@@ -880,9 +972,9 @@ do
         if not (R and R.x and not R.gone) then R = K.target(CONFIG.GOLDEN_FAR + 8) end
         A.R = R
         phase(A, "call")
-        K.roll(9, 0.16)
     end
     local function away(A) return (A.R and not A.R.gone) and K.aimAt(A.R) or nil end
+    local BLADE_AT = { { 76, 81 }, { 151, 53 }, { 236, 22 } }          -- (three places along the scythe as it lies there at the end, from the floor under his hips)
     -- the scythe goes round once: every time its light lies differently in the air: under him, over him, flat all about him
     local function round(A, r, share)
         local x, y, n_ = S.A.x, S.A.y, A.round
@@ -922,6 +1014,7 @@ do
                 end
                 A.dir = d
                 K.turnNow(d)
+                S.duskT = S.t + 0.24
                 S.spin = { t0 = S.t, T = 0.16, n = 1 }
                 K.stretch(0.20, 0.14)
                 playCues(CONFIG.CUE_ROUND)
@@ -944,6 +1037,7 @@ do
             if A.did == 0 then
                 A.did = 1
                 local sx, sy = K.W(J.sx, J.sy)
+                S.duskT = S.t + 0.20
                 K.slash(sx, sy, A.dir, -62, 214, 0.05, 2.9, false, 0.12, 1)
                 playCues(CONFIG.CUE_SWING[7])
                 K.stretch(0.34, 0.20)
@@ -958,78 +1052,124 @@ do
             end
             if q > 0.52 then
                 phase(A, "high")
-                A.cam = K.camTake(6)
-                K.night(CONFIG.NIGHT, 3, "black", 0.35)
+                A.cam = K.camTake(8)
+                K.night(CONFIG.NIGHT, 4, "black", 0.10)
                 playCues(CONFIG.CUE_HIGH)
             end
         elseif A.p == "high" then
-            -- the scythe over his head: light bursts out of his hands and stands there as two crossed needles, a ring of it turns round them, the camera comes near
+            -- the scythe over his head: light bursts out of his hands with two long needles that cross in it, and is gone. Then nothing moves but his golden light, and there is not a sound
             K.pose(POSE.high); T.quick = 6
             local hx, hy = K.W(J.gx or 0, J.gy or 240)
             if A.did == 0 then
                 A.did = 1
-                K.ring(hx, hy, 1.0, 1.25, 0, 0.62, 0.10, 0.10, true)
-                K.glowAt(hx, hy, 2.6, 0.9)
-                K.star(hx, hy, 1.7, 0.22)
-                K.needle(hx, hy, 10 * A.dir, 5.0, 0.62, 0.05, 0.9); K.needle(hx, hy, -60 * A.dir, 3.2, 0.62, 0.05, 0.8)
+                K.clearFx("cutA"); K.clearFx("cutB")
+                K.star(hx, hy, 2.1, 0.20)
+                K.glowAt(hx, hy, 2.6, 0.8)
+                K.needle(hx, hy, 12 * A.dir, 5.6, 0.36, 0.02, 0.9); K.needle(hx, hy, -58 * A.dir, 3.8, 0.36, 0.02, 0.9)
+                K.shake(0.05, 0.12)
+                if A.cam then K.camGlide(S.A.x, S.A.y + 1.75, min(A.cam.z, 2.3), 0.42, true) end
             end
-            if A.cam then
-                local C, k = A.cam, easeIO(q / 0.45)
-                K.camTo(lerp(C.x, hx, k), lerp(C.y, hy - 0.25, k), lerp(C.z, min(C.z, 1.7), k))
+            if A.did == 1 and q > 0.14 then A.did = 2; K.say(min(9, A.count + 1), true) end       -- (in the silence, the last number: Neuf)
+            S.shade = lerp(1, 0.10, clamp((q - 0.06) / 0.28, 0, 1))
+            if q > 0.80 then
+                phase(A, "shot")
+                K.hush()
+                local x = away(A)
+                if A.cam then K.camGlide(x or S.A.x - A.dir * 2, S.A.y + 1.2, min(A.cam.z, 1.7), 0.08) end
+                playCues(CONFIG.CUE_SHOT)
             end
-            S.shade = lerp(1, 0.25, clamp(q / 0.5, 0, 1))
-            if A.did == 1 and q > 0.52 then A.did = 2; K.star(hx, hy, 3.0, 0.24); K.shake(0.05, 0.12) end
-            if q > 0.74 then
+        elseif A.p == "shot" then
+            -- the camera shoots over to them
+            K.pose(POSE.high)
+            S.shade = 0.10
+            if q > 0.07 then
                 phase(A, "dark")
-                K.night(1, 2, "black", 0.02, nil, true)
+                S.hidden, S.blank = true, true
+                K.night(1, 2, "black", 0.012, nil, 2)
+                K.clearFx()
                 playCues(CONFIG.CUE_DARK)
-                K.clearFx("ringF"); K.clearFx("ringB")
             end
         elseif A.p == "dark" then
-            -- nothing to be seen but black; meanwhile he goes through all of them
-            K.pose(POSE[9].hit); T.snap = true
-            S.shade = 0
+            -- nothing to be seen but black; meanwhile he goes right through all of them, and nobody moves any more
             if A.did == 0 then
                 A.did = 1
-                local x = away(A)
-                if x then K.rushTo(K.freeSpot(x + A.dir * 2.2, A.dir), 0.05) end
-                if A.cam then
-                    local C = A.cam
-                    K.camTo(x or C.x, S.A.y + 1.5, max(3.4, C.z))
+                local x, y = away(A), nil
+                A.cx, A.cy = x or S.A.x + A.dir * 2, S.A.y + 1.15
+                if x then K.rushTo(K.freeSpot(x + A.dir * 2.6, A.dir), 0.05) else A.dir = -A.dir end
+                for _, R in pairs(S.life.roots) do
+                    if R.x and not (R.gone or R.piece) and abs(R.x - A.cx) < CONFIG.GOLDEN_WIDE + 1 and abs(R.y - S.A.y - 1) < 6 then K.hold(R, 1.3) end
                 end
             end
-            if q > 0.20 then
+            if q > 0.15 then
                 phase(A, "last")
-                local x, y = A.R and A.R.x or S.A.x - A.dir * 2, S.A.y + 1.1
-                A.cx, A.cy = x, y
-                K.giantAt(x, y, CONFIG.LAST_TURNED * A.dir, 26, 2.3, 0.55, 0.30)          -- (it stands there while everything stands still)
-                K.star(x, y, 4.6, 0.62)
-                K.glowAt(x, y, 4.0, 1.2)
+                local R, x, y = A.R, A.cx, A.cy
+                if R and R.x and not R.gone then x, y = R.x, clamp(R.y, S.A.y + 0.8, S.A.y + 1.7); A.cx, A.cy = x, y end
+                -- THE CUT, from very near; then the camera gets away from it
+                K.night(CONFIG.NIGHT, 3, "black", 0.01, 0.08)
+                K.giantAt(x, y, CONFIG.LAST_TURNED * A.dir, 26, 2.4, 0.60, 0.10)
+                K.star(x, y, 4.6, 0.74)
+                K.glowAt(x, y, 4.6, 1.2); K.flakesAt(x, y, 4.2, 1.1)
+                K.needle(x, y, (CONFIG.LAST_TURNED + 96) * A.dir, 5.0, 0.5, 0.02, 0.7)
+                if A.cam then K.camTo(x + 0.35 * A.dir, y + 0.05, min(A.cam.z, 0.85)) end
+                K.shake(0.16, 0.30); K.kick(A.dir * 0.25, 0.25)
                 playCues(CONFIG.CUE_LAST)
-                local d, w = A.dir, CONFIG.GOLDEN_WIDE
-                local n = K.mow(x - w, x + w, d, x, 1.1, CONFIG.GOLDEN_LAST, CONFIG.LAST_TURNED, { 3.5, 4.5 }, true, nil)
-                K.hitStop(0.42)
-                K.shake(0.22, 0.5); K.kick(d * 0.4, 0.2)
-                if n > 0 then log("[Outis] the last cut: " .. n .. ((n == 1) and " living" or " livings")) end
             end
         elseif A.p == "last" then
-            -- a dark red flash, blood; then the light comes back and he stands beside it as if nothing had happened
-            K.pose(POSE[9].hit); T.snap = true
-            if A.did == 0 then A.did = 1; K.night(1, 0.20, "red", 0.01, 0.7, true); playCues(CONFIG.CUE_AFTER); K.flakesAt(A.cx, A.cy, 4.5, 0.9); K.gore(A.cx, A.cy, 1.5, 70); K.gore(A.cx, A.cy, 1.4, 118, 0.05) end
-            S.shade = clamp((q - 0.10) / 0.35, 0, 1)
-            if A.did == 1 and q > 0.45 then A.did = 2; K.camBack(0.7) end
-            if q > 0.60 then
+            -- it stands there, and nothing else moves
+            if A.did == 0 and q > 0.07 then A.did = 1; if A.cam then K.camGlide(A.cx, S.A.y + 1.45, 2.6, 0.17) end end
+            if A.did == 1 and q > 0.26 then A.did = 2; if A.cam then K.camGlide(A.cx, S.A.y + 1.5, 2.9, 0.5) end end
+            if q > 0.66 then
+                phase(A, "white")
+                K.night(1, 1, "white", 0.012, nil, 2)
+                playCues(CONFIG.CUE_WHITE)
+            end
+        elseif A.p == "white" then
+            -- all white: only now they are cut
+            if A.did == 0 and q > 0.03 then
+                A.did = 1
+                K.clearFx()
+                local w = CONFIG.GOLDEN_WIDE
+                S.clean = true
+                local n = K.mow(A.cx - w, A.cx + w, A.dir, S.A.x, 1.1, CONFIG.GOLDEN_LAST, CONFIG.LAST_TURNED, { 3.0, 4.2 }, true, nil, 7)        -- (however high up they are; away from him to both sides)
+                S.clean = false
+                K.letAllGo()                                -- (whoever stood just outside of it may move again too)
+                if n > 0 then log("[Outis] the last cut: " .. n .. ((n == 1) and " living" or " livings")) end
+            end
+            if q > 0.11 then
+                phase(A, "stand")
+                local B, W_ = SHAPE.behind, S.wp
+                S.hidden, S.blank, S.behind, S.shade, S.rush = false, false, true, 1, nil
+                S.wp.n, S.wp.st, S.wp.al = 9, 4, 1
+                W_.ax, W_.ay, W_.t0 = 0, B.flat - 1, 1e9           -- (it lies on its flat side)
+                S.wantFace = A.dir; K.turnNow(A.dir)
+                K.pose(POSE.finish); T.snap = true
+                K.night(1, 0.03, "white", 0.001, 0.22, 1)              -- (now the white is behind him, and it goes)
+                K.shake(0.05, 0.25)
+                -- ink is still tearing off the scythe
+                local d = A.dir
+                for i = 1, 2 do local x, y = K.W(BLADE_AT[i][1], BLADE_AT[i][2]); K.flakesAt(x, y, 1.5 + 0.4 * i, 0.85 + 0.2 * i, -d * 0.7) end
+                K.smoke(S.A.x + d * BLADE_AT[3][1] * PXM, S.A.y + 0.10, 1.7, 0.9, -d * 0.5, nil, 0.55, 0.40, 0.12)
+                if A.cam then
+                    K.camTo(S.A.x + d * 0.10, S.A.y + 0.95, 1.25)
+                    K.camGlide(S.A.x + d * 0.35, S.A.y + 1.15, 1.95, 0.22)
+                end
+            end
+        elseif A.p == "stand" then
+            -- IT IS OVER. He stands there with his back to them
+            K.pose(POSE.finish)
+            if A.did == 0 and q > 0.23 then A.did = 1; if A.cam then K.camGlide(S.A.x + A.dir * 0.35, S.A.y + 1.3, 2.35, 1.4) end end
+            if q > CONFIG.LAST_STANDS then
                 phase(A, "calm")
-                K.night(0, 0, nil, nil, 0.5)
                 playCues(CONFIG.CUE_MELT)
-                local hx, hy = K.W(J.gx or 0, J.gy or 100)
-                K.bleed(hx, hy, 2, nil, -0.4, 0.07, K.INK)
+                K.camBack(0.8)
             end
         elseif A.p == "calm" then
-            melt(q / CONFIG.MELT_TIME)
+            -- the scythe is ink again and runs back into the handle; then he turns round
             T.quick = 1.0
-            if q > 0.35 then A.still, A.free = false, true end
-            if q > 0.5 then S.cd.attack = S.t + CONFIG.COOLDOWN; K.endAct() end
+            if W.st > 0 then melt(q / CONFIG.MELT_TIME) end
+            if A.did == 0 and q > CONFIG.MELT_TIME then A.did = 1; S.spin = { t0 = S.t, T = 0.13, half = true }
+            elseif A.did == 1 and not S.spin then A.did = 2; S.behind = false; T.snap = true; A.still, A.free = false, true end
+            if q > CONFIG.MELT_TIME + 0.26 then S.cd.attack = S.t + CONFIG.COOLDOWN; K.endAct() end
         else K.endAct() end
     end
     -- whatever he was doing: it is over
@@ -1037,7 +1177,7 @@ do
         local A = S.act
         if A and A.kind == "change" and S.form ~= 2 then K.setForm(2); S.hp = K.fullHealth() end        -- (something went wrong on the way into his golden form: he is in it all the same)
         if A then K.endAct() end
-        K.night(0, 0, nil, nil, 0.3); K.rollOff(); K.camBack(0.3)
+        K.night(0, 0, nil, nil, 0.3); K.hush(); K.camBack(0.3)
         S.next, S.answerAt, S.rush = nil, nil, nil
     end
 end

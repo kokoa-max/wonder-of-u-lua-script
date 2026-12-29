@@ -31,7 +31,7 @@ def free(d):
     return d.get("open", 1 if "other" in d and not ("on" in d or "pic" in d or d.get("fist") or tuple(d["other"]) == (6, 13)) else 0)
 def make(d):
     """d = one entry of POSES -> all angles"""
-    l = d.get("lean", 0); spine = dict(waist=-l * .62, belly=-l * .22, chest=-l * .16, head=l * d.get("look", .85))        # lean = degrees he bends forward; his head keeps looking ahead
+    l = d.get("lean", 0); spine = dict(waist=-l * .62, belly=-l * .22, chest=-l * .16, head=l * d.get("look", .85) + d.get("nod", 0))        # lean = degrees he bends forward; his head keeps looking ahead
     p = rig.feet(d["drop"], d["front"], d["back"], **spine) if "front" in d else dict(depth=0 if d.get("far") is None else 5, **spine)
     if "grip" in d: p = bend(p, d["grip"], False, d.get("hand", 0))
     if "on" in d: a = to(d["aim"]); g = d["grip"]; p = bend(p, (g[0] + a[0] * (REACH + d["on"]), g[1] + a[1] * (REACH + d["on"])), True, d.get("fhand", 0))

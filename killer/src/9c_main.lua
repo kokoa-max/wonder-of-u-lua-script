@@ -63,7 +63,7 @@ end
 local function tick()
     local real = newPicture()
     if not real then return end
-    if not S.key then S.key = tostring(math.random(1, 1e9)); S.real = real - 1 / 60; S.t, S.halfT = S.real, S.real; K.setForm((CONFIG.GOLDEN_FORM and CONFIG.START_GOLDEN) and 2 or 1); S.hp = K.fullHealth() end
+    if not S.key then S.key = tostring(math.random(1, 1e9)); S.real = real - 1 / 60; S.t, S.halfT = S.real, S.real; K.setForm((CONFIG.GOLDEN_FORM and CONFIG.START_GOLDEN) and 2 or 1); S.hp = K.fullHealth(); K.lock(CONFIG.START_READY) end
     local dt = real - S.real
     if dt <= 0 or dt > 0.25 then dt = 1 / 60 end        -- (the clock was set back, or the game stood still for a while)
     S.real = real
@@ -81,7 +81,8 @@ local function tick()
             S.dt = min(dt, 0.05)
             run("light", K.lightStep)
             run("camera", K.shakeStep)
-            run("flames", K.flameStep, S.dt)
+            run("word", K.sayStep, S.dt)
+            run("auras", K.auraStep, S.dt)
             return
         end
         S.stop = nil
@@ -130,7 +131,7 @@ local function tick()
     run("colour", K.tintStep)
     run("held", K.heldStep)
     run("effects", K.effectsStep)
-    run("flames", K.flameStep, dt)
+    run("auras", K.auraStep, dt)
 end
 
 function OnInit() log("[Outis] " .. CONFIG.NAME .. " loaded") end
@@ -141,6 +142,7 @@ function OnSpawned(requestId, entities, reason)
     if not ok then log("[Outis][error] OnSpawned: " .. tostring(err)) end
 end
 function OnTick()
+    pcall(K.showButtons)
     local ok, err = pcall(tick)
     if not ok then log("[Outis][error] tick: " .. tostring(err)) end
 end

@@ -6,7 +6,7 @@ do
     local function safe()
         if S.down or S.hidden or S.rush or S.t < (S.safeT or -9) then return true end
         local A = S.act
-        return A and (A.kind == "change" or (A.kind == "golden" and (A.p == "high" or A.p == "dark" or A.p == "last"))) or false
+        return A and (A.kind == "change" or (A.kind == "golden" and A.p ~= "call" and A.p ~= "flurry" and A.p ~= "coil" and A.p ~= "calm")) or false
     end
     -- a hit on block i; x = where it came from, when he knows
     function K.hurtSelf(dmg, i, x)
@@ -80,7 +80,10 @@ do
     local function fan(x, y, size, up, late) K.gore(x, y, size, (S.face > 0) and up or 180 - up, late) end
     function K.die()
         if S.down then return end
+        local aged = S.gold and true or nil
         K.breakOff(); K.letAllGo(); K.setForm(1)                -- (whatever he was doing: it is over, the fire goes out, and the light comes back)
+        S.aged = aged                                           -- (his face stays as it is until he comes back)
+        K.lock(CONFIG.START_READY)                              -- (and the red skill has to be earned anew)
         S.down, S.downT, S.backT, S.fell = true, S.t, nil, false
         Q.q, Q.hit, Q.n, Q.drip = 0, nil, 0, 0
         D.a, D.c, D.s, D.dx, D.dy = 0, 1, 0, 0, 0
@@ -111,7 +114,7 @@ do
             end
             if S.fell then
                 S.fell = nil
-                S.out, S.reach = false, 0                   -- (the handle is back in his pocket)
+                S.out, S.reach, S.aged = false, 0, nil      -- (the handle is back in his pocket, and he is as he was at the start)
                 local x, y = S.A.x, S.A.y
                 K.whirl(0.20)
                 K.flakesAt(x, y + 0.9, 2.0, 0.55)
@@ -190,8 +193,14 @@ function K.actStep()
     if not A then return end
     if A.kind == "attack" then K.attackStep(A) elseif A.kind == "golden" then K.goldenStep(A) elseif A.kind == "change" then K.changeStep(A) else K.endAct() end
 end
+-- the red skill while it is still locked: a dull click, nothing more
+function K.refuse()
+    playCues(CONFIG.CUE_LOCKED)
+    if S.t - (S.lockLogT or -9) > 0.8 then S.lockLogT = S.t; local k, n = K.used(); log("[Outis] RED is still locked: " .. k .. " of his " .. n .. " weapons used") end
+end
 -- begins a skill if he is free for it; else it is kept and comes right after
 function K.ask(name)
+    if K.locked(name) then K.refuse(); return end
     local A = S.act
     if (A and not A.free) or S.air or S.rush then S.next, S.nextT = name, S.t; return end
     local wait = S.cd.attack - S.t
@@ -215,7 +224,7 @@ function K.nextStep()
 end
 
 ---------------------------------------------------------------------
--- 30. AUTO: he fights on his own. Calm: he walks up to the one with his mark, stands before it and only looks at it for a moment; then the number rolls
+-- 30. AUTO: he fights on his own. Calm: he walks up to the one with his mark, stands before it and only looks at it for a moment; then he begins to count
 ---------------------------------------------------------------------
 function K.wander()
     S.home = S.home or S.A.x
@@ -247,9 +256,16 @@ function K.aiStep()
     end
     if S.t < S.lookAt or S.air or S.t < S.cd.attack then return end
     S.lookAt, S.chaseT = nil, nil
+    -- the red skill as soon as it is ready; else the next one of AUTO_ROW that is not locked
     local L = CONFIG.AUTO_ROW
-    S.row = (S.row or 0) % max(1, seqLen(L)) + 1
-    K.startSkill(L[S.row], R)
+    local n, name = seqLen(L), nil
+    if S.ready then for i = 1, n do if K.isBig(L[i]) then name = L[i] end end end
+    for _ = 1, n do
+        if name then break end
+        S.row = (S.row or 0) % n + 1
+        if not K.locked(L[S.row]) then name = L[S.row] end
+    end
+    K.startSkill(name or "green", R)
 end
 
 ---------------------------------------------------------------------
@@ -302,6 +318,21 @@ do
             S.stickUp = jy > CONFIG.JOY_UP
             if skill then K.ask(skill) end
         end
+        if B.gray then K.refuse() end
         K.nextStep()
+    end
+    -- THE BUTTON OF THE RED SKILL exists twice: in its colours, and gray. This chip has two outputs for that, wired to "Element shown" of the two: 1 = you see it, 0 = you don't.
+    -- (The game hands out new, empty outputs each tick: so they are written in every one. As long as your finger is still on the red one it stays, or it would vanish under it)
+    local function tell(on) outputs.num.red_on = on and 1 or 0; outputs.num.red_off = on and 0 or 1 end
+    local bad = 0
+    function K.showButtons()
+        if bad >= 5 and S.frame % 60 ~= 1 then return end   -- (it did not work: from now on it only tries again once a second)
+        local on = S.ready or (S.redOn and S.buttons.red) or false
+        S.redOn = on
+        BUD.n = BUD.n + 2
+        local ok, why = pcall(tell, on)
+        if ok then bad = 0; return end
+        bad = bad + 1
+        if bad == 1 then log("[Outis] the red button cannot turn gray: " .. tostring(why)) end
     end
 end

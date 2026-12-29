@@ -32,6 +32,10 @@ for f, name, top, tip in ICONS:
     assert int((b[..., 3] > 0).sum()) == int((q[..., 3] > 0).sum()), name                       # (nothing is cut off)
     q[..., :3] *= q[..., 3:] / 255; m = int(round(2 * r * FRAME / (h + .5) / 2)) * 2; q = cv2.resize(q, (m, m), interpolation=cv2.INTER_AREA); q[..., :3] /= np.maximum(q[..., 3:], 1e-3) / 255
     im = Image.fromarray(np.clip(q + .5, 0, 255).astype(np.uint8), "RGBA"); os.makedirs(os.path.join(OUT, "buttons"), exist_ok=True); im.save(os.path.join(OUT, "buttons", name + ".png")); S.append((a, b, im)); print(name, im.size, "frame", h, "| pixels cleaned:", n)
+# the red one in gray: it is shown as long as the red skill is locked. The same picture, only without its colours and darker
+im = np.asarray(S[3][2]).astype(np.float32); v = im[..., :3].max(2) * .55 + im[..., :3] @ np.array([.30, .59, .11], np.float32) * .45; v = 24 + v * .52
+g = np.dstack([v * .97, v * .985, v * 1.03, im[..., 3]]); g[..., :3][im[..., 3] == 0] = 0
+gray = Image.fromarray(np.clip(g + .5, 0, 255).astype(np.uint8), "RGBA"); gray.save(os.path.join(OUT, "buttons", "skill_red_gray.png")); print("skill_red_gray", gray.size)
 if len(sys.argv) > 3:
     Z = 6; o = Image.new("RGB", (4 * 370, 380 + 2 * 250), (125, 123, 118))
     for k, (a, b, im) in enumerate(S): o.paste(im, (k * 370 + 3, 6), im)

@@ -36,7 +36,7 @@ do
     local DEVPINS = nil
     local function isDeviceId(id)
         if not DEVPINS then
-            DEVPINS = { "living_trigger", "all_trigger", CONFIG.WALKER_INPUT, CONFIG.SPARE_INPUT, CONFIG.CHIP_INPUT, CONFIG.PAD_INPUT }
+            DEVPINS = { "living_trigger", "all_trigger", CONFIG.WALKER_INPUT, CONFIG.SPARE_INPUT, CONFIG.CHIP_INPUT, CONFIG.PAD_INPUT, CONFIG.LAMP_INPUT }
             for i = 1, seqLen(CONFIG.SYNTH_INPUTS) do DEVPINS[seqLen(DEVPINS) + 1] = CONFIG.SYNTH_INPUTS[i] end
             for i = 1, seqLen(CONFIG.HITBOX) do
                 DEVPINS[seqLen(DEVPINS) + 1] = "hb" .. i
@@ -354,11 +354,16 @@ end
 ---------------------------------------------------------------------
 -- 13. DAMAGE AND KNOCK-BACK
 ---------------------------------------------------------------------
-local function hurt(p, dmg, light)
+-- (some mods have millions of health: that is a number like any other)
+local function health(p)
     local h = call(p, "getHealth")
+    if type(h) == "number" and h == h and h > -1e15 and h < 1e15 then return h end
+end
+local function hurt(p, dmg, light)
+    local h = health(p)
     -- (the game can report 0 for a part that is perfectly well: a light cut then leaves its health alone and lets the
     -- real blade do its work, a heavy blow is the end of it)
-    if fin(h) and (h > 0 or not light) then BUD.n = BUD.n + 1; ecall(p, "setHealth", max(0, h - dmg)) end
+    if h and (h > 0 or not light) then BUD.n = BUD.n + 1; ecall(p, "setHealth", max(0, h - dmg)) end
     S.hits = S.hits + 1
 end
 -- a living is cut: its trunk takes the damage, its head half of it
@@ -388,8 +393,8 @@ end
 -- a thing: its health (if it has any) goes down; it is thrown
 function K.hurtObj(O, dmg)
     for i = 1, min(seqLen(O.parts), 2) do
-        local h = call(O.parts[i], "getHealth")
-        if fin(h) and h > 0 then BUD.n = BUD.n + 1; ecall(O.parts[i], "setHealth", max(0, h - dmg)) end
+        local h = health(O.parts[i])
+        if h and h > 0 then BUD.n = BUD.n + 1; ecall(O.parts[i], "setHealth", max(0, h - dmg)) end
     end
     S.hits = S.hits + 1
 end
@@ -637,7 +642,7 @@ do
         local z = ask("getZoom")
         if not (fin(x) and fin(y) and fin(z)) or z < 0.05 then return nil end
         x, y = x - C.ox, y - C.oy
-        C.pT, C.pS = nil, nil
+        C.pT, C.pS, C.gT = nil, nil, nil
         if not C.on then C.on, C.x0, C.y0, C.z0 = true, x, y, z end     -- (it was still on its way back: then it goes back to the same old place)
         C.x, C.y, C.z, C.ox, C.oy, C.back, C.limit = x, y, z, 0, 0, nil, S.real + most
         return { x = x, y = y, z = z }
@@ -665,7 +670,12 @@ do
         if not C.still then C.x, C.y = C.hx + (C.x0 - C.hx) / k, C.hy + (C.y0 - C.hy) / k end
         if not on and C.pk <= 0 then C.pT, C.pS, C.on, C.x, C.y, C.z = nil, nil, false, C.x0, C.y0, C.z0 end
     end
-    function K.camTo(x, y, z) if C.on and not C.back and fin(x) and fin(y) and fin(z) then C.x, C.y, C.z = x, y, clamp(z, 0.05, 60) end end
+    function K.camTo(x, y, z) if C.on and not C.back and fin(x) and fin(y) and fin(z) then C.gT = nil; C.x, C.y, C.z = x, y, clamp(z, 0.05, 60) end end
+    -- it goes there on its own within T seconds, quickly at first (soft: it also starts slowly)
+    function K.camGlide(x, y, z, T, soft)
+        if not C.on or C.back or C.pT or not (fin(x) and fin(y) and fin(z)) then return end
+        C.gT, C.gL, C.gS, C.gx, C.gy, C.gz, C.x2, C.y2, C.z2 = S.real, max(0.01, T), soft or false, C.x, C.y, C.z, x, y, clamp(z, 0.05, 60)
+    end
     function K.camBack(time)
         if not C.on or C.back or C.pT then return end
         C.back, C.bT, C.x1, C.y1, C.z1 = S.real, max(0.01, time), C.x, C.y, C.z
@@ -769,6 +779,12 @@ do
                 return
             end
             if t > C.limit then K.camBack(0.35) end         -- (he forgot it)
+            if C.gT and not C.back then
+                local k = clamp((t - C.gT) / C.gL, 0, 1)
+                k = C.gS and easeIO(k) or 1 - (1 - k) ^ 3
+                C.x, C.y, C.z = lerp(C.gx, C.x2, k), lerp(C.gy, C.y2, k), C.gz * (C.z2 / C.gz) ^ k
+                if t - C.gT >= C.gL then C.gT = nil end
+            end
             if C.back then
                 local k = easeIO((t - C.back) / C.bT)
                 C.x, C.y, C.z = lerp(C.x1, C.x0, k), lerp(C.y1, C.y0, k), C.z1 * (C.z0 / C.z1) ^ k
