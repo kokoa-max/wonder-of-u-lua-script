@@ -51,3 +51,5 @@ textures_hard/
 *.key
 venv*/
 node_modules/
+# (the pictures of the four skill buttons stay out of the public repository)
+/killer/textures/buttons/skill_*.png
