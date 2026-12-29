@@ -63,7 +63,7 @@ end
 local function tick()
     local real = newPicture()
     if not real then return end
-    if not S.key then S.key = tostring(math.random(1, 1e9)); S.real = real - 1 / 60; S.t, S.halfT = S.real, S.real end
+    if not S.key then S.key = tostring(math.random(1, 1e9)); S.real = real - 1 / 60; S.t, S.halfT = S.real, S.real; K.setForm((CONFIG.GOLDEN_FORM and CONFIG.START_GOLDEN) and 2 or 1); S.hp = K.fullHealth() end
     local dt = real - S.real
     if dt <= 0 or dt > 0.25 then dt = 1 / 60 end        -- (the clock was set back, or the game stood still for a while)
     S.real = real

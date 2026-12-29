@@ -1,4 +1,4 @@
-"""The panel's buttons (pale discs with a rim of his gold, he himself or his sign inside, the name below) and the picture of the save in the game's list: Outis in front of all nine weapons.
+"""The panel's four small buttons (MARK, RUN, JUMP, AUTO; the four skills carry the user's own pictures, see skill_buttons.py. They are pale discs with a rim of his gold, he himself or his sign inside, the name below) and the picture of the save in the game's list: Outis in front of all nine weapons.
 usage: python draw_buttons.py <textures folder>"""
 import math, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
@@ -33,10 +33,6 @@ def outline(im, c, w=2):
     """a thin line round it, so that his black suit stands out"""
     a = np.array(im); p = cv2.copyMakeBorder(a, w, w, w, w, cv2.BORDER_CONSTANT); m = cv2.dilate((p[..., 3] > 90).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * w + 1,) * 2)); o = np.zeros_like(p); o[m > 0] = (*c, 255); o = Image.fromarray(o, "RGBA"); o.alpha_composite(Image.fromarray(p, "RGBA")); return o
 B = {}
-# ATTACK: the greatsword comes down, the cut before him
-L = empty(); lay(L, size(P("cutK").rotate(6, expand=True), .50), 166, 92); lay(L, size(P("cutA"), .48), 172, 98); lay(L, size(him(poses.MOVES[4]["wind"], 1, 4), .58), 98, 106); B["attack"] = name(inside(disc(), L), "ATTACK")
-# GOLDEN: he holds the scythe high, the fire behind him
-L = empty(); lay(L, size(P("flame3"), .66), 118, 96); lay(L, size(P("flame1"), .52), 156, 118); lay(L, size(him(poses.HIGH, 1, 9), .50), 118, 108); B["golden"] = name(inside(disc((120, 92, 60), (44, 32, 30)), L), "GOLDEN")
 # MARK: the flower
 L = empty(); lay(L, P("mark"), 128, 106); B["mark"] = name(inside(disc((46, 58, 98), (18, 22, 44)), L), "MARK")
 # RUN: he and what the ink leaves of him

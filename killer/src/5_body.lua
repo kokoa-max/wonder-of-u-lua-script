@@ -78,7 +78,7 @@ do
         local v = (S.vx or 0) * S.face                  -- how quickly he goes forward
         local av = abs(v)
         local w = S.air and 0 or clamp(av / 0.55, 0, 1)
-        local r = easeIO((av - CONFIG.RUN_BLEND[1]) / (CONFIG.RUN_BLEND[2] - CONFIG.RUN_BLEND[1]))
+        local r = CONFIG.RUN_FRAME and easeIO(av / CONFIG.RUN_FROM) or easeIO((av - CONFIG.RUN_BLEND[1]) / (CONFIG.RUN_BLEND[2] - CONFIG.RUN_BLEND[1]))
         W.w = W.w + (w - W.w) * perTick(0.12, dt)
         W.q = (W.q or 0) + (r - (W.q or 0)) * perTick(0.20, dt)     -- how much he runs (0..1)
         r, w = W.q, W.w
@@ -114,7 +114,7 @@ do
             T.drop = T.drop + 24 * sin(pi * min(1, q * 1.4)) * (1 - w * 0.6)
             T.lean = T.lean + 12 * (1 - q)
         end
-        -- (running he throws himself into the pose of your picture: far forward, a hand over his face)
+        -- (he throws himself into the pose of your picture: far forward, a hand over his face)
         if CONFIG.RUN_FRAME and not S.air and r * w > 0.03 then
             local k = easeIO(min(1, r * w * 1.5))
             K.pose(POSE.run, k)
@@ -224,14 +224,17 @@ do
         if q < 0.11 then T.hx = ((S.pic % 4 < 2) and 2.4 or -2.4) * (1 - q / 0.11) end                -- (the blow goes through him)
         if S.painInk ~= S.painT then S.painInk = S.painT; K.painAt(CONFIG.HURT_TIME, 0.26) end
     end
-    -- RUNNING HE IS ONE STILL PICTURE, the pose of yours, that stretches: with every push his front shoots ahead and his rear comes after it (two springs). Forwards and backwards only
+    -- WALKING AND RUNNING HE IS ONE STILL PICTURE, the pose of yours, that gives a little: with every push his front goes ahead and his rear comes after it (two springs). Forwards and backwards
+    -- only. Walking is the same, only slower and softer
     local F = { on = false, a = 0, va = 0, b = 0, vb = 0, v = 0, f = 1, k = 1, high = 1, x = 0, next = 0, late = false, hard = 1, air = 0 }
     local REAR, FRONT = SHAPE.run.at[1] * PXM, (SHAPE.run.w - SHAPE.run.at[1]) * PXM         -- so far it reaches behind his hips and before them (metres)
     local W1, Z1, W2, Z2 = 25, 0.42, 17, 0.36               -- the two springs: how quick, how soon they are still
-    local function push(f, hard)
+    local function push(f, hard, v)
+        local run = clamp((v - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1)
+        hard = hard * lerp(CONFIG.RUN_HARD[1], CONFIG.RUN_HARD[2], run)
         F.va, F.vb = F.va + f * 8.5 * hard, F.vb - f * 4.2 * hard
-        F.late, F.hard, F.next = S.t + 0.10, hard, S.t + CONFIG.RUN_PUSH
-        K.heelAt(f, hard)
+        F.late, F.hard, F.next = S.t + 0.10, hard, S.t + lerp(CONFIG.RUN_PUSH[1], CONFIG.RUN_PUSH[2], run)
+        K.heelAt(f, hard, run)
     end
     function K.runStep()
         local dt, v, want, f = S.dt, S.vx or 0, S.wantVx or 0, S.face
@@ -250,12 +253,12 @@ do
         K.pose(POSE.run)
         T.snap = true
         if f ~= F.f then F.f = f; F.a, F.va, F.b, F.vb = F.b, F.vb, F.a, F.va end           -- (he turned round: his front is his rear now)
-        if not F.on then F.on, F.v = true, v; push(f, 1.7) end
+        if not F.on then F.on, F.v = true, v; push(f, 1.3, abs(v)) end
         -- the two weights: what is behind lags when he gets quicker, and runs on when he gets slower
         local dv = clamp(v - F.v, -4, 4); F.v = v
         if dv * f > 0 then F.vb = F.vb - 0.50 * dv else F.vb, F.va = F.vb - 0.55 * dv, F.va - 0.10 * dv end
         if F.late and S.t >= F.late then F.late = false; F.vb = F.vb + f * 6.6 * F.hard end
-        if S.t >= F.next and abs(v) > CONFIG.RUN_FROM and v * f > 0 then push(f, rand(0.9, 1.15)) end
+        if S.t >= F.next and abs(v) > CONFIG.RUN_FROM and v * f > 0 then push(f, rand(0.9, 1.15), abs(v)) end
         local n = dt > 0.02 and math.ceil(dt / 0.02) or 1
         local s = dt / n
         for _ = 1, n do
@@ -265,7 +268,8 @@ do
         -- (he is drawn out much more than he is pushed together: short at the same height he would only look thin)
         local G = CONFIG.RUN_STRETCH
         local k = 1 + G * f * (F.a - F.b) / (REAR + FRONT)
-        k = (k > 1) and min(k, 1.75) or max(0.86, 1 - 0.40 * (1 - k))
+        local most = CONFIG.RUN_MOST
+        k = (k > 1) and min(k, 1 + most) or max(1 - 0.5 * most, 1 - 0.40 * (1 - k))
         F.k, F.high = k, k ^ -CONFIG.RUN_SQUASH
         F.x = (G * F.b * f + REAR * (k - 1)) / PXM              -- (the point on the floor under his hips, in his pixels ahead of him)
         S.runF = F

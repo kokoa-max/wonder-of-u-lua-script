@@ -48,7 +48,7 @@ do
         list[seqLen(list) + 1] = q
         return q
     end
-    -- ITS COLOUR: white (blue in the golden phase). k = how far it has gone out: 0 = not at all, 0.5 = violet, 1 = nearly black
+    -- ITS COLOUR: white (blue in his golden form). k = how far it has gone out: 0 = not at all, 0.5 = violet, 1 = nearly black
     local function cool(q, k)
         local r, g, b = 1, 1, 1
         if k > 0 and k < 0.5 then k = k * 2; r, g, b = lerp(1, 0.52, k), lerp(1, 0.58, k), lerp(1, 0.95, k)
@@ -111,7 +111,7 @@ do
         b = lerp(b0, b1, 0.97) * D2R
         K.flakesAt(x + sin(b) * dir * r * 0.90, y - cos(b) * r * 0.90, 0.75 + 0.36 * r, 0.50, vx * 0.6, wait + T + hold * 0.6)
     end
-    -- THE SAME CUT LYING IN THE AIR, seen flat, turned any way (the scythe in the golden phase): (x, y) = the middle of its circle, rot = how it is turned (degrees), flat = how round it is seen
+    -- THE SAME CUT LYING IN THE AIR, seen flat, turned any way (the scythe in his golden form): (x, y) = the middle of its circle, rot = how it is turned (degrees), flat = how round it is seen
     -- (1 = a circle), side = 1 or -1: which way round it runs
     local function sickleStep(q, age)
         local m = q.r / EFFECT[q.kind].r * lerp(0.84, 1, out(age / 0.05))
@@ -435,7 +435,7 @@ do
         local c = Nt.c
         if c.front ~= Nt.whole then c.front = Nt.whole; BUD.n = BUD.n + 1; ecall(c.e, "setSortingLayer", "Default", Nt.whole and c.ord or CONFIG.DARK_ORDER) end
         if not c.vis or S.t >= Nt.lookT or S.t < Nt.lookT - 1 then
-            Nt.lookT = S.t + ((S.cam and S.cam.on) and 0.03 or 0.12)
+            Nt.lookT = S.t + ((S.cam and (S.cam.on or S.cam.go)) and 0.03 or 0.12)
             local x, y, h = K.camSee()
             if not c.vis then Nt.z = 4 end
             if x then Nt.z = max(Nt.z, (2.4 * h + 3) / 3.13, (h + 2) / 1.95) else x, y = S.A.x, S.A.y + 2.5 end
@@ -601,11 +601,11 @@ do
         end
         S.stepH = h
     end
-    -- one push of his run (K.runStep): the step is heard, dust flies up at his heels, a pale ghost stays behind
-    function K.heelAt(f, hard)
-        playCues(CONFIG.CUE_RUN)
-        K.smoke(S.A.x - f * 0.62, S.A.y + 0.12, 1.0 * hard, 0.42, -f * 1.1, DUSTY, 0.5, 0.7)
-        if CONFIG.RUN_GHOST > 0 and abs(S.fs) > 0.9 then K.copyAt("c_run", S.A.x - f * 0.10, S.A.y, f, 0.24, CONFIG.RUN_GHOST, 0) end
+    -- one push (K.runStep): the step is heard, dust flies up at his heels, and when he runs a pale ghost stays behind. run = 0 walking .. 1 running
+    function K.heelAt(f, hard, run)
+        playCues((run > 0.4) and CONFIG.CUE_RUN or CONFIG.CUE_STEP)
+        K.smoke(S.A.x - f * 0.62, S.A.y + 0.12, lerp(0.7, 1.0, run) * hard, 0.42, -f * 1.1, DUSTY, 0.5, 0.7)
+        if run > 0.4 and CONFIG.RUN_GHOST > 0 and abs(S.fs) > 0.9 then K.copyAt("c_run", S.A.x - f * 0.10, S.A.y, f, 0.24, CONFIG.RUN_GHOST, 0) end
     end
     -- WHERE IT BITES: a jagged star, a long needle of light through the one he hit (along the cut; at a stab it stands across it), a ball of fire for a blink of an eye. Then burning splinters fly on,
     -- ink bursts out behind the one he hit, and chips of light hang in the air

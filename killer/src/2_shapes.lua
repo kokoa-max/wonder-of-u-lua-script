@@ -59,6 +59,8 @@ local POSE = {
     coil = { drop = 30, lean = 24, look = 0.8, arm = -54.9, fore = 31.9, farm = -74.6, ffore = 89.6, aim = -77, f1x = 56, f2x = -85.8, f2p = -40 },
     high = { drop = 25, lean = -4, look = 0.3, arm = 183.5, fore = 0.6, farm = 143.7, ffore = 47.7, aim = 240, f1x = 76.3, f2x = -73.6, f2p = -12, turn = true, low = true },
     hop = { drop = 8, lean = -6, look = 0.6, arm = -110.5, fore = 46.7, farm = 65.1, ffore = 22.6, aim = 300, f1x = 24, f1p = -26, f1y = 26, f2x = -34, f2p = -46, f2y = 10, open = 1 },
+    knee = { drop = 67, lean = 32, look = -0.35, arm = -36.4, fore = 103.7, farm = 38, ffore = 214, fhand = 5, aim = 0, f1x = 46, f2x = -62, f2p = -80, f2y = 2, fshort = 0.56, over = true, open = -1 },
+    rise = { drop = 11.9, lean = -9, look = 0.1, arm = -41, fore = 0.6, farm = 39, ffore = 0.7, aim = 8, f1x = 55.3, f2x = -55.4, f2p = -12, open = 1 },
     {      -- lance
       carry = { drop = 19, lean = -3, look = 0.9, arm = -75.3, fore = 0.6, farm = 93.5, ffore = 0.7, aim = 84, f1x = 67.9, f2x = -67.1, f2p = -14, open = 1 },
       wind = { drop = 23.8, lean = 5, look = 0.85, arm = -62.8, fore = 154.2, farm = 90.3, ffore = 0.7, aim = 88, f1x = 74.7, f2x = -72.9, f2p = -14, open = 1 },

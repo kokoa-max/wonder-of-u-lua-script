@@ -18,10 +18,15 @@
     cut is there at once: white light, a needle through the one he hit, a flash of fire; it falls apart into black ink.
 
     WHO HE GOES FOR: exactly one living carries his mark, and he stays on that one. Whoever hits him gets an answer: greatsword, lance, bastard sword.
-    THE GOLDEN PHASE: golden flames, blue cuts. Eight quick attacks into the whole group (the one with the mark is kept for the end), then the scythe and one last cut across the whole screen.
+    HIS GOLDEN FORM: the first time his health is at 0 he drops to one knee, and the ink runs out of his pocket. Then golden fire bursts out of him and he stands up again. From now on it burns
+    behind him: 3000 new health, blue cuts, everything he does is quicker and harder. The red skill is bigger in it: eight quick attacks into the whole group (the one with the mark is kept for
+    the end), then the scythe and one last cut across the whole screen. When that health is gone too, he falls for good; any button brings him back as he was in the beginning.
 
-    YOUR BUTTONS: joystick (he walks calmly) - ATTACK (press it again and again: he goes on with the next weapon, up to four in a row) - GOLDEN - MARK (the next living) - RUN - JUMP -
-    AUTO (he fights on his own; touch the joystick and you have control again).
+    HIS FOUR SKILLS: one press, and he uses several weapons one after the other, each of them drawn by chance:
+        green 2 weapons  -  dark blue 3 weapons  -  light blue 4 weapons  -  red all nine weapons, each one once
+    Press the next skill while he is still at it: he goes straight on with it as soon as he is through.
+
+    YOUR BUTTONS: joystick (he walks calmly) - the four skills - MARK (the next living) - RUN - JUMP - AUTO (he fights on his own; touch the joystick and you have control again).
 
     All settings are below. Lengths are metres, times are seconds. Nothing under the settings has to be changed.
 ]]
@@ -33,8 +38,8 @@ local CONFIG = {
     PX              = 0.0084,           -- metres for one pixel of his drawing: 208 pixels tall = 1.75 m
     SPAWN_OFFSET    = { 0.0, 1.5 },     -- where he appears, seen from the chip
     -- MOVING
-    WALK_SPEED      = 1.7,              -- his calm walk
-    WALK_LEAST      = 0.7,              -- ...when the joystick is only just pushed
+    WALK_SPEED      = 2.4,              -- his walk: it looks like his run, only slower
+    WALK_LEAST      = 1.0,              -- ...when the joystick is only just pushed
     RUN_SPEED       = 7.0,              -- with RUN on
     RUN_LEAST       = 0.6,
     START_RUN       = false,            -- RUN is on from the start
@@ -49,12 +54,14 @@ local CONFIG = {
     IDLE_POSE       = true,             -- standing he puts one hand in his trouser pocket and the other one on his chest (false: both arms hang down as in the drawing of him)
     IDLE_AFTER      = 0.35,             -- ...so long after he stopped
     OPEN_HAND       = true,             -- his free hand is open (false: always his closed hand)
-    RUN_FRAME       = true,             -- running he is one still picture that stretches forwards and backwards with every push (false: he runs with moving legs)
-    RUN_STRETCH     = 2.0,              -- how far he stretches (0 = not at all)
+    RUN_FRAME       = true,             -- walking and running he is one still picture that gives a little, forwards and backwards, with every push (false: he moves his legs)
+    RUN_STRETCH     = 0.6,              -- how far he stretches (0 = not at all)
+    RUN_MOST        = 0.16,             -- ...never more than so much of his length
     RUN_SQUASH      = 0.06,             -- how much of that also goes up and down
-    RUN_PUSH        = 0.36,             -- seconds from one push to the next
-    RUN_FROM        = 3.4,              -- from this speed on he is the picture (m/s)
-    RUN_GHOST       = 0.30,             -- the pale ghost behind him at every push (0 = none)
+    RUN_PUSH        = { 0.62, 0.36 },   -- seconds from one push to the next: walking, running
+    RUN_HARD        = { 0.55, 1.0 },    -- how hard he pushes: walking, running
+    RUN_FROM        = 0.6,              -- from this speed on he is the picture (m/s)
+    RUN_GHOST       = 0.30,             -- the pale ghost behind him at every push of his run (0 = none)
     -- THE GOLDEN HANDLE sits in his breast pocket. He takes it out for an attack and puts it back when he is done
     TAKE_TIME       = { 0.15, 0.13 },   -- so long his hand goes to the pocket, so long it pulls the handle out
     PUT_AFTER       = 0.10,             -- ...so long after his last attack he puts it back,
@@ -81,7 +88,7 @@ local CONFIG = {
     FORM_TIME       = 0.20,             -- the liquid needs so long to take the shape of the weapon
     MELT_TIME       = 0.22,             -- ...and to flow back into the handle
     STRETCH         = 1.0,              -- how much his weapons are drawn out while they move (0 = never, 1 = as I made it, 1.5 = more). Standing still they always look exactly as they are drawn
-    CHAIN_MOST      = 4,                -- so many attacks in a row at most (ATTACK pressed again and again)
+    SKILLS          = { green = 2, darkblue = 3, lightblue = 4, red = 9 },      -- HIS FOUR SKILLS: so many weapons in a row, each drawn by chance (9 = every one of WEAPONS once)
     SPEED           = 1.0,              -- everything he does with a weapon, quicker or slower
     SEEK            = 16,               -- so far he looks for a target
     COOLDOWN        = 0.25,             -- after the last attack of a row
@@ -95,11 +102,17 @@ local CONFIG = {
     COUNTER_PAUSE   = 5,                -- seconds until he answers again
     COUNTER_FAR     = 14,               -- the one who is nearest within this distance gets it
     COUNTER_AUTO    = false,            -- true: he only answers while AUTO is on
-    -- THE GOLDEN PHASE
-    GOLDEN_COOLDOWN = 12,
+    -- HIS GOLDEN FORM: at 0 health he goes down on one knee and stands up again in golden fire
+    GOLDEN_FORM     = true,             -- false: there is none, he falls the first time
+    START_GOLDEN    = false,            -- he is in it from the start
+    HEALTH_GOLDEN   = 3000,             -- his health in it
+    CHANGE          = { 0.42, 1.35, 0.75, 0.55 },       -- his knees give way, he kneels, the fire bursts out of him, he lowers his arms (seconds)
+    CHANGE_PUSH     = { 3.4, 5.0, 3.2 },        -- whoever is so near when the fire bursts out is thrown back: how far off, how fast away from him, how fast up
+    GOLDEN_SPEED    = 1.30,             -- he attacks so much quicker in it
+    GOLDEN_DAMAGE   = 1.25,             -- everything hurts so much more
+    -- the red skill in it
     GOLDEN_HITS     = 8,                -- so many quick attacks...
-    GOLDEN_SPEED    = 1.55,             -- ...so much quicker than usual
-    GOLDEN_DAMAGE   = 1.25,             -- everything hurts so much more in it
+    GOLDEN_RUSH     = 1.55,             -- ...this quick
     GOLDEN_FLURRY   = 5,                -- then the scythe goes round so many times
     GOLDEN_LAST     = 420,              -- the damage of the last cut
     GOLDEN_WIDE     = 9,                -- so far to both sides the last cut goes
@@ -110,12 +123,12 @@ local CONFIG = {
     DARK            = 0.50,             -- while he attacks the map behind everybody gets dark, so that the light of his weapons stands out (0 = never, 1 = black)
     DARK_ORDER      = -30,
     PUNCH           = 1.0,              -- at every hit the camera jumps nearer and glides back (0 = never, 0.5 = half as much, 1 = as I made it)
-    PUNCH_NEAR      = { 1.22, 1.42, 1.14 },     -- ...so much nearer: a usual hit, a hard one, the quick ones in the golden phase
+    PUNCH_NEAR      = { 1.22, 1.42, 1.14 },     -- ...so much nearer: a usual hit, a hard one, the quick ones of the red skill in his golden form
     PUNCH_BACK      = 0.26,             -- ...and back in so many seconds
     WHIRL           = 0.95,             -- how big the whirl of ink round his waist is
     STEP_IN         = 1.05,             -- he gets ready this far (metres) from where he strikes, stands quite still, and then he is there in a blink
     HOP             = 0.16,             -- how high he hops when he steps back for it
-    LAST_TURNED     = 50,               -- how steep the last cut of the golden phase goes across the screen (degrees)
+    LAST_TURNED     = 50,               -- how steep the last cut goes across the screen (degrees)
     -- HIS MARK
     MARK_ON         = true,
     MARK_SIZE       = 0.52,
@@ -136,15 +149,14 @@ local CONFIG = {
     START_AUTO      = false,
     AUTO_SEEK       = 24,
     AUTO_WAIT       = { 0.5, 1.1 },     -- he stands before his target and only looks at it for so long
-    AUTO_GOLDEN     = 26,               -- about so many seconds between two golden phases in AUTO
     AUTO_FAR        = 3.2,              -- he walks until he is so near, the rest is one dash
     AUTO_CHASE      = 1.4,              -- he walks after somebody for so long at most, then he is simply there
-    AUTO_ROW        = { 1, 2, 3, 4 },   -- so many attacks in a row the first time, the second time ... then from the beginning
+    AUTO_ROW        = { "green", "darkblue", "lightblue", "red" },      -- the skills he uses, one after the other, then from the beginning
     AUTO_RUN        = 9,                -- further away than this he runs
-    WANDER_SPEED    = 1.0,
+    WANDER_SPEED    = 1.6,
 
     -- HEALTH
-    HEALTH          = 1000,
+    HEALTH          = 1000,             -- (in his golden form: HEALTH_GOLDEN)
     REGEN           = 0,                -- health back each second when nothing hit him for 4 seconds
     DAMAGE_TAKEN    = 1.0, HIT_MOST = 400,
     HIT_LEAST       = 6,                -- a hit that the game gives no damage for counts as this much
@@ -173,7 +185,7 @@ local CONFIG = {
     STEP_LIFT       = { 6, 34 }, HEEL = { 11, 12 }, TOES = { 22, 58 },
     CROUCH          = { 1.5, 15 }, BOB = { 1.4, 4.0 },
     LEAN            = { 1.5, 30 },      -- how far he bends forward
-    RUN_BLEND       = { 2.6, 5.0 },     -- from this speed on he runs
+    RUN_BLEND       = { 2.6, 5.0 },     -- (only without RUN_FRAME:) from this speed on he runs
     ARM_SWING       = { 9, 13 },        -- how far his arms swing
     ARM_BEND        = { 7, 24 },        -- how much his elbows bend
     ARM_BACK        = { 0, 62 },        -- running they trail behind him
@@ -184,13 +196,15 @@ local CONFIG = {
 
     -- EFFECTS
     COPY_ALPHA      = 0.50, FADE = 0.34,        -- the pale ghosts he leaves behind when he shoots off: how clear, and how long
-    COPY_INK        = { 0.78, 0.92, 1.0 }, COPY_BLUE = { 0.62, 0.82, 1.0 },          -- their colour, normally and in the golden phase
+    COPY_INK        = { 0.78, 0.92, 1.0 }, COPY_BLUE = { 0.62, 0.82, 1.0 },          -- their colour, normally and in his golden form
     NIGHT           = 0.80,             -- how dark it gets for the last cut
     HIT_STOP        = 1.0,              -- how much of the moment in which everything stands still when he hits
     SHAKE_ON        = true,
     SHAKE           = 0.75,             -- how much the camera trembles when he hits (0 = not at all)
     KICK            = 0.70,             -- how far a big hit pushes the camera along the cut (0 = not at all)
-    CAMERA          = true,             -- the camera goes nearer for the last cut of the golden phase (false: it stays where you have it)
+    CAMERA          = true,             -- the camera goes nearer for the last cut (false: it stays where you have it)
+    CAMERA_ALONG    = 0.95,             -- a skill can carry him far away: when he is further from the middle of your screen than this (1 = half the height of the screen) your camera goes after him.
+                                        -- Only while he attacks and only if you were watching him; when you move it yourself it is yours again (0 = it never goes along)
     FLAMES          = 1.0,              -- how high the golden flames are (0 = none)
 
     -- SOUND: hidden synthesizers. Struck and torn steel, the hiss of the air, the gurgle of the liquid, dry ticks for the number
@@ -281,7 +295,7 @@ local CONFIG = {
     CUE_HURT     = { "weight", "rip", "crack" }, CUE_ANSWER = { "heart", "heart2", "chain" },
     CUE_WAKE     = { "gather", "gold", "heart", "heart2" }, CUE_FLARE = { "roar", "long1", "weight2" }, CUE_ROUND = { "shred4", "steel2", "swish" },
     CUE_HIGH     = { "ring", "hum" }, CUE_DARK = { "void" }, CUE_LAST = { "long1", "shred3", "shred4", "weight", "hack", "tail" }, CUE_AFTER = { "quake", "spray", "tail" },
-    CUE_DOWN     = { "weight", "rip", "crack", "spray", "heart2" }, CUE_FALL = { "weight2", "weight", "hack", "thud", "rip", "tail" }, CUE_BACK = { "snap", "gold" },
+    CUE_DOWN     = { "weight", "rip", "crack", "spray", "heart2" }, CUE_KNEE = { "weight", "thud" }, CUE_FALL = { "weight2", "weight", "hack", "thud", "rip", "tail" }, CUE_BACK = { "snap", "gold" },
     CUE_BUTTON   = { "tick", "chain" },
 
     -- HIS PICTURES in the save: { piece, picture, drawing order }. The higher the number, the further in front
@@ -334,8 +348,8 @@ local CONFIG = {
     HB_LEAST        = 0.15, HB_RISING = 2.0,
     DASH_DROP       = 2.5,              -- no ground where he shot to: he is put back when he has fallen so far
     FIRE_PROOF      = 14, FIRE_HOT = 25, FIRE_WATCH = 2, BODY_TEMP = 22,
-    BUTTONS         = { "attack", "golden", "mark", "run", "jump", "auto" },
-    BUTTON_NAMES    = { attack = "ATTACK", golden = "GOLDEN", mark = "MARK", run = "RUN", jump = "JUMP", auto = "AUTO" },
+    BUTTONS         = { "green", "darkblue", "lightblue", "red", "mark", "run", "jump", "auto" },
+    BUTTON_NAMES    = { green = "GREEN", darkblue = "DARK BLUE", lightblue = "LIGHT BLUE", red = "RED", mark = "MARK", run = "RUN", jump = "JUMP", auto = "AUTO" },
     -- WHAT IS AROUND HIM
     TRIG_LIVING     = { 40, 18, 1 }, TRIG_ALL = { 14, 10, 3 },
     SCAN_EVERY      = 0.25, TRIG_LIST_MAX = 200, TRIG_WIGGLE = 0.04, KEEP_FAR = 45, MAP_EVERY = 3, WHOLE_PARTS = 4,

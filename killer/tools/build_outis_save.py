@@ -65,7 +65,9 @@ for dev, inp in zip(synths, SYNTHS): s.connect(dev, "entity", chip, inp, name=in
 # the panel: a joystick and the buttons (names from the script), read by the chip through one wire
 names = dict(re.findall(r'(\w+) = "([A-Z ]+)"', one(r"BUTTON_NAMES\s*= \{([^}]*)\}")))
 BUTTONS = [(g, names[g]) for g in re.findall(r'"(\w+)"', one(r"BUTTONS\s*= \{([^}]*)\}"))]
-AT = {"attack": (850, -290, 220), "jump": (628, -388, 150), "run": (632, -212, 150), "mark": (706, -44, 150), "golden": (884, -66, 170), "auto": (925, 330, 120)}
+AT = {"green": (640, -176, 168), "darkblue": (848, -176, 168), "lightblue": (640, -408, 168), "red": (848, -408, 168), "jump": (446, -420, 140), "run": (446, -262, 140), "mark": (446, -104, 140), "auto": (925, 330, 120)}      # the middle of each button and how big it is
+FILE = {"green": "skill_green", "darkblue": "skill_blue", "lightblue": "skill_light_blue", "red": "skill_red"}      # (the user's own four pictures, see skill_buttons.py; the others are named like their button)
+def button_picture(g): return os.path.join("buttons", FILE.get(g, g) + ".png")
 assert {g for g, _ in BUTTONS} == set(AT), BUTTONS
 JOY = one(r'JOY_NAME\s*= "(\w+)"')
 ui = UIControllerBuilder()
@@ -80,8 +82,8 @@ tmp = tempfile.mktemp(suffix=".melsave"); s.save(tmp)
 tmp2 = tempfile.mktemp(suffix=".melsave")
 finish_save(tmp, tmp2, sprites=[png(t + ".png") for o, t in pics], orders=[o for o, t in pics], one_part=True, hide_devices=True)
 os.remove(tmp)
-wide = {g: Image.open(os.path.join(tex, "buttons", g + ".png")).width / 256 for g, _ in BUTTONS}       # (a button drawn past its round is shown that much bigger: the round itself keeps its size)
-layout = {text: {"x": AT[g][0], "y": AT[g][1], "size": round(AT[g][2] * wide[g]), "icon": png(os.path.join("buttons", g + ".png")), "text": "", "show": True} for g, text in BUTTONS}
+wide = {g: Image.open(os.path.join(tex, button_picture(g))).width / 256 for g, _ in BUTTONS}       # (a button drawn past its round is shown that much bigger: the round itself keeps its size)
+layout = {text: {"x": AT[g][0], "y": AT[g][1], "size": round(AT[g][2] * wide[g]), "icon": png(button_picture(g)), "text": "", "show": True} for g, text in BUTTONS}
 layout[JOY] = {"kind": "joystick", "x": -880, "y": -250, "size": 320}
 ui_to_v2(tmp2, tmp2 + ".v2", layout)
 os.remove(tmp2); tmp2 += ".v2"

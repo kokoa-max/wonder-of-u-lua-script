@@ -2,11 +2,11 @@
 -- 27. HIS HEALTH. A hit on one of his two hidden blocks takes some of it: he turns red for a moment, staggers and bleeds, and whoever did it gets an answer (25)
 ---------------------------------------------------------------------
 do
-    -- nothing gets through while he is not there at all, and nothing stops the last cut any more
+    -- nothing gets through while he is not there at all or on his way into his golden form, and nothing stops the last cut any more
     local function safe()
         if S.down or S.hidden or S.rush or S.t < (S.safeT or -9) then return true end
         local A = S.act
-        return A and A.kind == "golden" and (A.p == "wake" or A.p == "high" or A.p == "dark" or A.p == "last") or false
+        return A and (A.kind == "change" or (A.kind == "golden" and (A.p == "high" or A.p == "dark" or A.p == "last"))) or false
     end
     -- a hit on block i; x = where it came from, when he knows
     function K.hurtSelf(dmg, i, x)
@@ -38,9 +38,9 @@ do
         if S.t - (S.hurtSndT or -9) > 0.28 then S.hurtSndT = S.t; playCues(CONFIG.CUE_HURT) end
         if S.t - (S.hurtLogT or -9) > 0.8 or S.hp <= 0 then
             S.hurtLogT = S.t
-            log(string.format("[Outis] hit: -%d, health %d of %d", floor(dmg + 0.5), floor(S.hp + 0.5), CONFIG.HEALTH))
+            log(string.format("[Outis] hit: -%d, health %d of %d", floor(dmg + 0.5), floor(S.hp + 0.5), K.fullHealth()))
         end
-        if S.hp <= 0 then K.die(x) elseif dmg >= CONFIG.COUNTER_LEAST then K.answer(x) end
+        if S.hp <= 0 then if S.form ~= 2 and CONFIG.GOLDEN_FORM then K.startChange() else K.die() end elseif dmg >= CONFIG.COUNTER_LEAST then K.answer(x) end
     end
     function K.healthStep()
         if S.down then return end
@@ -59,12 +59,12 @@ do
             end
         end
         if S.frame % 30 == 5 then K.sensorCare() end
-        if CONFIG.REGEN > 0 and S.hp < CONFIG.HEALTH and S.t - S.lastHurtT > 4 then S.hp = min(CONFIG.HEALTH, S.hp + CONFIG.REGEN * S.dt) end
+        if CONFIG.REGEN > 0 and S.hp < K.fullHealth() and S.t - S.lastHurtT > 4 then S.hp = min(K.fullHealth(), S.hp + CONFIG.REGEN * S.dt) end
     end
 end
 
 ---------------------------------------------------------------------
--- 28. AT 0 HEALTH he sways, falls on his back over his heels and lies still. The black liquid runs out of the golden handle (in his hand, or in his breast pocket) and spreads under him.
+-- 28. AT 0 HEALTH in his golden form the fire goes out, he sways, falls on his back over his heels and lies still. The black liquid runs out of the golden handle (in his hand, or in his breast pocket) and spreads under him.
 --     Any button, and he sinks into the ink and stands up out of it as if nothing had happened
 ---------------------------------------------------------------------
 do
@@ -80,7 +80,7 @@ do
     local function fan(x, y, size, up, late) K.gore(x, y, size, (S.face > 0) and up or 180 - up, late) end
     function K.die()
         if S.down then return end
-        K.breakOff(); K.letAllGo()                              -- (whatever he was doing: it is over, and the light comes back)
+        K.breakOff(); K.letAllGo(); K.setForm(1)                -- (whatever he was doing: it is over, the fire goes out, and the light comes back)
         S.down, S.downT, S.backT, S.fell = true, S.t, nil, false
         Q.q, Q.hit, Q.n, Q.drip = 0, nil, 0, 0
         D.a, D.c, D.s, D.dx, D.dy = 0, 1, 0, 0, 0
@@ -188,14 +188,13 @@ function K.actStep()
     if S.answerAt then K.answerStep() end
     local A = S.act
     if not A then return end
-    if A.kind == "attack" then K.attackStep(A) elseif A.kind == "golden" then K.goldenStep(A) else K.endAct() end
+    if A.kind == "attack" then K.attackStep(A) elseif A.kind == "golden" then K.goldenStep(A) elseif A.kind == "change" then K.changeStep(A) else K.endAct() end
 end
--- begins a move if he is free for it; else it is kept for a moment and comes right after. ATTACK in the middle of an attack: he goes on with the next weapon
+-- begins a skill if he is free for it; else it is kept and comes right after
 function K.ask(name)
     local A = S.act
-    if name == "attack" and A and A.kind == "attack" and not (A.free or A.gold or A.list) then A.again = true; return end
     if (A and not A.free) or S.air or S.rush then S.next, S.nextT = name, S.t; return end
-    local wait = (S.cd[name] or 0) - S.t
+    local wait = S.cd.attack - S.t
     if wait > 0 then
         if wait < 0.6 then S.next, S.nextT = name, S.t
         elseif S.t - (S.cdLogT or -9) > 0.8 then S.cdLogT = S.t; log(string.format("[Outis] %s: not ready yet (%.1f s)", CONFIG.BUTTON_NAMES[name] or name, wait)) end
@@ -203,13 +202,14 @@ function K.ask(name)
     end
     S.next, S.answerAt = nil, nil
     if A then K.endAct() end
-    if name == "golden" then K.startGolden(K.target()) else K.startAttack(K.target()) end
+    K.startSkill(name, K.target())
 end
 function K.nextStep()
     local n, A = S.next, S.act
     if not n then return end
+    if (A and not A.free) or S.air then S.nextT = S.t end   -- (pressed in the middle of a skill or of a jump: it waits until he is through)
     if S.t - S.nextT > 0.75 then S.next = nil; return end
-    if (A and not A.free) or S.t < (S.cd[n] or 0) or S.air or S.rush then return end
+    if (A and not A.free) or S.t < S.cd.attack or S.air or S.rush then return end
     S.next = nil
     K.ask(n)
 end
@@ -247,10 +247,9 @@ function K.aiStep()
     end
     if S.t < S.lookAt or S.air or S.t < S.cd.attack then return end
     S.lookAt, S.chaseT = nil, nil
-    if S.t >= S.cd.golden and S.t - max(S.goldT or 0, S.autoT or 0) > CONFIG.AUTO_GOLDEN then K.startGolden(R); return end
     local L = CONFIG.AUTO_ROW
     S.row = (S.row or 0) % max(1, seqLen(L)) + 1
-    K.startAttack(R, nil, L[S.row])
+    K.startSkill(L[S.row], R)
 end
 
 ---------------------------------------------------------------------
@@ -261,11 +260,12 @@ do
     function K.controlStep()
         K.padElements()
         local jx, jy = K.stick()
-        local any = false
+        local any, skill = false, nil
         for i = 1, seqLen(CONFIG.BUTTONS) do
             local n = CONFIG.BUTTONS[i]
             B[n] = K.pressed(n)
             any = any or B[n]
+            if B[n] and CONFIG.SKILLS[n] then skill = n end
         end
         if S.down then
             S.wantVx = 0
@@ -284,7 +284,7 @@ do
             S.wantVx, S.next = 0, nil
             playCues(CONFIG.CUE_BUTTON)
             log("[Outis] AUTO " .. (S.auto and "on: he fights on his own" or "off: you have control"))
-        elseif S.auto and (moved or B.attack or B.golden or B.jump) then
+        elseif S.auto and (moved or skill or B.jump) then
             S.auto, S.wantVx = false, 0
             log("[Outis] you have control. Press AUTO to let him fight on his own")
         end
@@ -300,7 +300,7 @@ do
             end
             if B.jump or (CONFIG.JOY_JUMP and jy > CONFIG.JOY_UP and not S.stickUp) then K.jump() end
             S.stickUp = jy > CONFIG.JOY_UP
-            if B.golden then K.ask("golden") elseif B.attack then K.ask("attack") end
+            if skill then K.ask(skill) end
         end
         K.nextStep()
     end

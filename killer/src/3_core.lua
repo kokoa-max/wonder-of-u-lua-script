@@ -221,10 +221,10 @@ local S = {
     up = 0,                             -- how high he is above it in a leap of his own (metres; his block stays on the ground)
     walker = nil, hb = {}, hbHad = {}, req = {}, made = {},
     auto = CONFIG.START_AUTO, running = CONFIG.START_RUN, buttons = {}, jumpT = -99,
-    act = nil, cd = { attack = 0, golden = 0, answer = 0 },
+    act = nil, cd = { attack = 0, answer = 0 },
     usedT = -99,                        -- when he last did something with a weapon
     hidden = false,                     -- he himself cannot be seen (he shoots from one place to another)
-    gold = nil,                         -- the golden phase, while it lasts
+    form = 1, gold = nil,               -- 2: he is in his golden form, and then gold is its fire
     mark = nil,                         -- the living that carries his mark
     hp = CONFIG.HEALTH, down = false, downT = 0, hurtT = -99, lastHurtT = -99, painT = -99, stopT = -99, painSide = 1, hitFrom = 0, ramT = -99, blowT = -99, fastT = -99,
     bladeT = -99, bumped = false,
@@ -237,7 +237,7 @@ local S = {
     accX = 0, calls = 0, pic = 0,       -- (pic counts every picture)
     body = 1,                           -- how much of him can be seen (0..1)
     spin = nil,                         -- he turns once all the way round
-    F = { dmg = 1, reach = 1, pace = 1 },       -- what the golden phase changes: his damage, his reach, his speed
+    F = { dmg = 1, reach = 1, pace = 1 },       -- what his golden form changes: his damage, his reach, his speed
 }
 if CONFIG.EXPOSE_STATE then __outis_state = S; __outis_bud = BUD; __outis_k = K; __outis_config = CONFIG end
 local function ord(e)

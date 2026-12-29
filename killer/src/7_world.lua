@@ -592,10 +592,11 @@ end
 ---------------------------------------------------------------------
 -- 14b. THE CAMERA. A hit makes it tremble for `time` seconds, and a big one also pushes it along the way of the cut: it shoots off and swings back. What that adds is taken off
 --      again in the next picture, so you can still move the camera yourself meanwhile. (While it follows something it cannot be moved: then nothing trembles.) For the
---      last cut of the golden phase he takes it: K.camTake, then K.camTo in every picture; K.camBack brings it back to where you had it
+--      last cut of his golden form he takes it: K.camTake, then K.camTo in every picture; K.camBack brings it back to where you had it. A skill of many attacks can carry
+--      him far away: then your camera goes along with him
 ---------------------------------------------------------------------
 do
-    local C = { ox = 0, oy = 0, p = 0, till = -9, kx = 0, ky = 0, kT = -9, askT = -9, zT = -9, big = 1, fol = false, on = false }
+    local C = { ox = 0, oy = 0, p = 0, till = -9, kx = 0, ky = 0, kT = -9, askT = -9, zT = -9, big = 1, fol = false, on = false, go = false, aT = -9, ax = 0, ay = 0, az = 2.5, px = 0, py = 0, vx = 0, vy = 0, dev = 0 }
     S.cam = C
     local function ask(name)
         local f = camera and camera[name]
@@ -606,11 +607,21 @@ do
         if type(a) == "table" then a, b = a.x or a[1], a.y or a[2] end
         return a, b
     end
-    -- can it tremble? (isFollowing answers with the number 1 or 0, and in Lua 0 counts as true: so it is compared)
+    -- is that place on your screen? (you may be looking at something else: then he leaves your camera alone)
+    local function seen(x, y)
+        if C.go then return true end
+        local cx, cy, z
+        if C.on then cx, cy, z = C.x0, C.y0, C.z0 else cx, cy = ask("getPosition"); z = ask("getZoom") end
+        if not (fin(cx) and fin(cy) and fin(z)) then return true end
+        return abs(x - cx) < 2.6 * z and abs(y - cy) < 1.7 * z
+    end
+    -- does the game itself follow somebody? (isFollowing answers with the number 1 or 0, and in Lua 0 counts as true: so it is compared)
+    local function follows() local f = ask("isFollowing"); return f == 1 or f == true end
+    -- can it tremble?
     local function trembles()
         if not CONFIG.SHAKE_ON or not (camera and camera.getPosition and camera.setPosition) then return false end
         if C.on then return true end
-        if S.real > C.askT or S.real < C.askT - 1 then C.askT = S.real + 0.4; local f = ask("isFollowing"); C.fol = f == 1 or f == true end
+        if S.real > C.askT or S.real < C.askT - 1 then C.askT = S.real + 0.4; C.fol = follows() or not seen(S.A.x, S.A.y + 1) end
         return not C.fol
     end
     function K.shake(power, time)
@@ -637,9 +648,8 @@ do
         f = 1 + (f - 1) * CONFIG.PUNCH
         if f < 1.02 or not (fin(hx) and fin(hy)) or (C.on and not C.pT) then return end     -- (in the last cut the camera has other things to do)
         if not C.pT then
-            if not K.camTake(3) then return end
-            local fol = ask("isFollowing")
-            C.pk, C.still, C.hx, C.hy, C.pf = 0, fol == 1 or fol == true, hx, hy, f         -- (still: the game itself follows somebody; then only the zoom changes)
+            if not seen(hx, hy) or not K.camTake(3) then return end
+            C.pk, C.still, C.hx, C.hy, C.pf = 0, follows(), hx, hy, f         -- (still: the game itself follows somebody; then only the zoom changes)
         end
         C.pT, C.stay, C.toX, C.toY, C.toF, C.limit = S.real, stay, hx, hy, f, S.real + 3
     end
@@ -682,11 +692,65 @@ do
         end
         C.ox, C.oy = 0, 0
     end
+    -- IT GOES ALONG WITH HIM. x -> to like something heavy on a spring that never swings over (T: about how long it takes); v: how fast it is
+    local function spring(x, to, v, T, dt)
+        local w = 2 / T
+        local q = w * dt
+        local e = 1 / (1 + q + 0.48 * q * q + 0.235 * q * q * q)
+        local m = (v + w * (x - to)) * dt
+        return to + (x - to + m) * e, (v - w * m) * e
+    end
+    -- how far it goes in this picture (sideways, up). While a hit punches it nearer it is the place it comes back to that goes along. A.eye: 1 = it goes along, 0 = it is yours
+    local function along(t)
+        local A, lim = S.act, CONFIG.CAMERA_ALONG
+        if not (A or C.go) or lim <= 0 or not CONFIG.CAMERA or C.back or (C.on and not C.pT) or not (S.A.x and camera and camera.getPosition and camera.setPosition) then C.go = false; return 0, 0 end
+        if A and (A.eye == 0 or (A.eye and S.stop)) then return 0, 0 end                -- (in the hit stop everything stands still)
+        local new = A and not A.eye
+        if not (new or C.go or C.on) and t - C.aT < 0.08 then return 0, 0 end              -- (he is in the middle of it: a look now and then is enough)
+        if A then C.px, C.py = S.A.x, S.A.y end                                         -- (after his last attack it still glides to where that ended)
+        local dt = clamp(t - C.aT, 0, 0.034)
+        local x, y = C.x0, C.y0
+        if not C.on then
+            x, y = ask("getPosition")
+            if new or not C.go then C.az = ask("getZoom") end
+            if not (fin(x) and fin(y) and fin(C.az)) then if A then A.eye = 0 end; C.go = false; return 0, 0 end
+            x, y = x - C.ox, y - C.oy
+        end
+        C.aT = t
+        local z = C.az
+        local dx, dy = C.px - x, C.py + 1 - y
+        if new then                                                                     -- a new skill: are you watching him?
+            if C.go then A.eye = 1
+            else
+                A.eye = (abs(dx) > 2.4 * z or abs(dy) > 1.6 * z or follows()) and 0 or 1
+                C.ax, C.ay, C.dev = x, y, 0
+                return 0, 0
+            end
+        end
+        if not C.on then
+            C.dev = C.dev * 0.9 + abs(x - C.ax) + abs(y - C.ay)
+            if C.dev > 0.10 * z then if A then A.eye = 0 end; C.go = false; return 0, 0 end           -- (you have moved it yourself: it is yours)
+        end
+        if not C.go and (abs(dx) > lim * z or abs(dy) > lim * z) then C.go, C.vx, C.vy = true, 0, 0 end
+        local nx, ny = x, y
+        if C.go then
+            -- (it does not go quite as far as he does, so it stays calm while he jumps from one side of them to the other)
+            local h = 0.45 * lim * z
+            local tx, ty = (abs(dx) > h) and C.px - (dx > 0 and h or -h) or x, (abs(dy) > h) and C.py + 1 - (dy > 0 and h or -h) or y
+            nx, C.vx = spring(x, tx, C.vx, 0.17, dt)
+            ny, C.vy = spring(y, ty, C.vy, 0.17, dt)
+            if abs(tx - nx) + abs(ty - ny) < 0.02 and abs(C.vx) + abs(C.vy) < 0.1 then C.go = false end
+        end
+        C.ax, C.ay = nx, ny
+        if C.on then C.x0, C.y0 = nx, ny; return 0, 0 end
+        return nx - x, ny - y
+    end
     function K.shakeStep()
         local t = S.real
+        local mx, my = along(t)
         local age = t - C.kT
         local on = t < C.till or (age >= 0 and age < 0.45)
-        if not (on or C.on or C.ox ~= 0 or C.oy ~= 0) then return end
+        if not (on or C.on or C.ox ~= 0 or C.oy ~= 0 or mx ~= 0 or my ~= 0) then return end
         local nx, ny = 0, 0
         if on then
             -- (when you look from far away it has to move further: what you see is the same)
@@ -719,7 +783,7 @@ do
         local x, y = ask("getPosition")
         if not (fin(x) and fin(y)) then C.ox, C.oy = 0, 0; return end
         BUD.n = BUD.n + 1
-        pcall(camera.setPosition, x - C.ox + nx, y - C.oy + ny)
+        pcall(camera.setPosition, x - C.ox + mx + nx, y - C.oy + my + ny)
         C.ox, C.oy = nx, ny
     end
 end

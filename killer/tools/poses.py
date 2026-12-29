@@ -38,6 +38,9 @@ TAKE = dict(lean=2, look=.9, narm=(25, 170, 10, .43), aim=180, reach=1, inside=1
 PULL = dict(lean=2, look=.9, narm=(25, 162, 10, .41), aim=168, reach=1)
 RUNIN = dict(drop=29, front=(12, -30, 22), back=(-89, -58, 0), lean=35, look=.9, grip=reach(35, 190, r=62), aim=-62, other=reach(35, 184, True, 58))
 HURT = dict(A(17, -14), lean=-15, look=-.8, grip=(-30, 16), aim=10, other=(-3, -70), over=1)
+# his health is gone for the first time: he is down on one knee, a hand on the pocket the ink runs out of. Then the golden fire comes out of him: his chest forward, his arms spread low
+KNEE = dict(drop=67, front=(46, 0, 0), back=(-62, -80, 2), lean=32, look=-.35, grip=(44, -8), aim=0, farm=(38, 214, 5, .56), over=1, open=-1, inside=1)
+RISE = dict(A(26, -12), lean=-9, look=.1, grip=reach(-9, 230, r=80), aim=8, other=reach(-9, -46, True, 80), open=1, inside=1)
 def ready(deg=36, lean=8, up=-35, aim=65, r=70): return dict(A(deg, -14), lean=lean, look=.75, grip=reach(lean, up, r=r), aim=aim, other=reach(lean, 176, True, 80))      # wide A, a little bent, the weapon low before him, the other arm stretched out straight behind him
 HOP = dict(drop=8, front=(24, -26, 26), back=(-34, -46, 10), lean=-6, look=.6, grip=reach(-6, 190, r=70), aim=300, other=reach(-6, -6, True, 76))      # the little hop back, away from the target: one knee drawn up, both arms out for balance
 MOVES = {

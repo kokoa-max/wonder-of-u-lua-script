@@ -39,7 +39,17 @@ He has his own look and his own weapons. Only the way of fighting comes from the
 
 While a weapon moves it stretches along its way and gets thinner or wider across, and springs back at the end (`K.stretch` and `PULL` in `src/5_body.lua` and `src/9a_moves.lua`, `STRETCH` in the settings). When he stands still it is exactly the drawing again.
 
-Combos get longer: two weapons, then three, then four.
+## His four skills
+
+| Button | What he does |
+| --- | --- |
+| Green | 2 random weapons in a row |
+| Dark blue | 3 random weapons in a row |
+| Light blue | 4 random weapons in a row |
+| Red | all 9 weapons, each one once, in a random order |
+
+One press is the whole row (`SKILLS` in the settings). A skill that is pressed meanwhile comes right after it. In a row no weapon comes twice.
+While a row carries him out of the middle of the screen the camera goes along with him, but only if the player was watching him, and as soon as the player moves the camera it is the player's again (`CAMERA_ALONG`, 0 turns it off).
 
 ## How he holds them
 
@@ -56,7 +66,8 @@ What the study of a professional with one handle and many weapons taught me, and
 ## Standing, running, hurt
 
 - Standing: one hand in his trouser pocket, the other one flat on his chest, the handle in his breast pocket.
-- Running: one still picture, bent low, his open hand before his face. It stretches forwards and backwards with every push and leaves a pale ghost behind.
+- Running: one still picture, bent low, his open hand before his face. It stretches only a little with every push and leaves a pale ghost behind (`RUN_STRETCH`).
+- Walking: the same picture, but slower, with softer pushes and without ghosts.
 - Hurt: he leans back, one knee up, his open hand over his face, and black ink runs out of his breast pocket and winds round him.
 - When he looks left you see the burnt side of his face: that is a second head (`head_m`), because the game can only mirror a picture.
 
@@ -64,18 +75,18 @@ What the study of a professional with one handle and many weapons taught me, and
 
 - One target carries his mark. Alone or in a small group he goes straight for that one and stays on it for the whole combo.
 - Whoever hits him becomes the target at once: he staggers, stands up calmly and answers with three strong hits (greatsword, lance, bastard sword). He also follows a target that is still flying.
-- In the golden mode he jumps into the middle of a group and hits everybody else first. The marked one is kept for the finisher.
+- In the golden finisher he jumps into the middle of a group and hits everybody else first. The marked one is kept for the finisher.
 
-## Golden mode and finisher
+## Golden form and finisher
 
-- Golden flames, black feather-like ink bursts out of him, everything around goes dark.
+- There is no button for it. When his 1000 health are gone he sinks on one knee, black ink runs out of his pocket, then black feathers and golden fire burst out of him and he stands up again: golden fire all around him, 3000 health, quicker and stronger, and it stays.
 - All his attacks turn blue: cuts, stabs, needle lines, stars on the target and the flakes. The weapons themselves stay as they are.
-- Nine steps, about 0.8 to 1 s each, no pauses: eight quick hits with changing weapons, nearly every one at somebody else. The ninth is always the scythe: several round cuts with a spinning ring over his head.
-- Finisher: scythe held high with a flash, black screen, one giant diagonal cut that stands still for about 0.6 s, dark red screen, blood. He stands calmly beside it.
+- The red skill becomes the finisher: eight quick hits with changing weapons, nearly every one at somebody else, then the scythe with several round cuts and a spinning ring over his head, then the scythe held high with a flash, black screen, one giant diagonal cut that stands still for about 0.6 s, dark red screen, blood. He stands calmly beside it.
+- When these 3000 are gone too he falls for good. Any button brings him back as he was at the start.
 
 ## Colours of his attacks
 
-| | Normal | Golden mode |
+| | Normal | Golden form |
 | --- | --- | --- |
 | Core | white | light blue (153, 218, 254) with only a hint of white |
 | Body | pale blue (211, 238, 255) to (161, 187, 230) | strong blue (107, 154, 250) to (82, 117, 230) |
@@ -84,15 +95,17 @@ What the study of a professional with one handle and many weapons taught me, and
 
 ## Rules for the draw
 
-- Never the same weapon twice in a row.
+- Never the same weapon twice in one row.
 - The numbers are drawn like cards from a pack: all of them come up before one comes again.
-- The finisher with the scythe is not part of the draw.
+- The red skill takes a fresh pack and plays all of it.
+- The scythe at the end of the golden finisher is not part of the draw.
 
 ## The save
 
 - `src/` is the script in parts, `tools/join.sh` joins and compiles it (`outis.lua`, not in the repository), `tools/build_outis_save.py <script> <textures> <save>` builds the save.
-- A joystick to walk and six buttons: ATTACK (again and again: the next weapon, up to four in a row), GOLDEN, MARK (the next living), RUN, JUMP, AUTO (he hunts by himself; touch the joystick and he is yours again).
-- 1000 health; at 0 he falls on his back and lies in a pool of ink, any button brings him back. All of it can be set at the top of `src/1_config.lua`.
+- A joystick to walk and eight buttons: the four skills, MARK (the next living), RUN, JUMP, AUTO (he hunts by himself and uses his skills one after the other; touch the joystick and he is yours again).
+- 1000 health in his first form, 3000 in the golden one. All of it can be set at the top of `src/1_config.lua`.
+- The four skill buttons carry the user's own pictures. They are not in this repository; `tools/skill_buttons.py <folder with the four icons> <textures folder>` prepares them for the save.
 - 127 picture holders at 61 ticks a second. In the game's Lua engine he needs less than half of the time Yoru needs.
 - Tested in a simulated world only, not yet in the real game.
 
@@ -102,5 +115,5 @@ What the study of a professional with one handle and many weapons taught me, and
 - His weapon is the user's own drawing too: the golden handle with the chain, half as large as drawn so that it fits into his fist.
 - `tools/rig.py` puts him together and poses him (his shoulders are free: they slide up to 6 pixels forward, 4 back and 5 up with the arm, `FREE`), `tools/preview.py` makes the preview picture.
 - Seven of the nine weapons are the user's own drawings (`tools/cut_weapons.py` cuts them and puts them on the handle with one pixel of space on both sides); the hammer and the whip are drawn by `tools/weapons.py`. `tools/liquid.py` lets hundreds of small balls of liquid run out of the handle until they have become the weapon, `tools/shine.py` makes them wet, black and shining.
-- `tools/draw_fx.py` draws his cuts, stars, ink, flames, the blue flower that marks his target and the numbers, `tools/draw_buttons.py` the six buttons and the picture of the save, `tools/bake_script.py` puts sizes and poses into the script.
+- `tools/draw_fx.py` draws his cuts, stars, ink, flames, the blue flower that marks his target and the numbers, `tools/draw_buttons.py` the four small buttons and the picture of the save, `tools/bake_script.py` puts sizes and poses into the script.
 - `tools/hold.py` puts handle and weapon into his hand (his arms bend by themselves), `tools/poses.py` holds all his poses, `tools/sheet_poses.py` draws them, `tools/sheet_weapons.py` draws all nine weapons, `tools/clip_weapons.py` films them.
