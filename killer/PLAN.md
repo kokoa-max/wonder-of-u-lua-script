@@ -2,13 +2,13 @@
 
 "Outis" is Greek for "nobody". He knows every weapon. His suit hides his traces, his white gloves hide his scent.
 
-A calm killer who carries only one thing: a small golden handle with a chain, its opening pointing forward and 45 degrees down while he stands.
+A calm killer who carries only one thing: a small golden handle with a chain. It sits in his breast pocket; he takes it out to attack and puts it back when he is done.
 Before every attack a number from 1 to 9 is drawn. Black liquid shoots out of the handle and hardens into that weapon, he strikes, and the liquid flows back into the handle.
 He has his own look and his own weapons. Only the way of fighting comes from the study.
 
 ## How he behaves
 
-- Calm. Stands still with the handle in his hand, waits half a second to a second in front of the target, about one body length away.
+- Calm. Stands with one hand in his trouser pocket and the other one on his chest. In a fight he waits a moment, completely still, about one body length in front of the target.
 - Comes in with one low, leaning run (about half a second), partly faded out.
 - After a combo he holds the last pose for half a second to a second, then stands up straight again.
 - Changes sides nearly every hit: in front, gone, behind the target, straight through again.
@@ -16,9 +16,10 @@ He has his own look and his own weapons. Only the way of fighting comes from the
 ## How one attack runs
 
 1. The number rolls like a slot machine and stops on 1 to 9.
-2. The black liquid snakes out of the opening of his handle (0.2 to 0.35 s), spreads and hardens into the weapon.
-3. Wind-up, then the hit: zoom in, everything stands still for 0.3 to 0.6 s.
-4. The cut is bright white with a blue-violet rim, a white star with one long thin needle line sits on the target. After 0.2 to 0.3 s the cut turns into black ink ribbons and breaks into flakes.
+   With the first weapon he pulls the handle out of his pocket meanwhile (0.28 s).
+2. He hops back or appears on the other side. The black liquid comes out of the opening of his handle, whirls round his waist and hardens into the weapon.
+3. He stands dead still for a moment, then snaps through the target: the scene is dark, the camera punches in and everything stands still for a moment, only the light goes on.
+4. The whole cut is there at once, bright white with a blue-violet rim, and a white star with one long thin needle line sits on the target. After 0.2 to 0.3 s it cools down to two thin lines, then it is torn black ink and breaks into flakes.
 5. Small glowing blue and white flakes, short orange streaks, blood on the ground. A strong hit gets a big orange burst.
 6. The weapon loses its shape, runs back into the handle and drips. The next one forms.
 
@@ -28,13 +29,13 @@ He has his own look and his own weapons. Only the way of fighting comes from the
 | --- | --- | --- |
 | 1 | Lance | straight thrust with long beams and two upright shock rings, throws the target far back |
 | 2 | Hatchet | upward swing from low behind to over his head, he ends with his back turned. Second move: vanishes in a flat spinning ink disc, stands behind the target and cuts backhanded, looking over his shoulder |
-| 3 | Stiletto | stands on one leg with the blade over his head, one very quick stab, thin lines of light far past the target; then he shows the blade like a bullfighter |
+| 3 | Stiletto | low before him, one very quick stab with his other fist on his belt, thin lines of light far past the target |
 | 4 | Bastard sword | both hands, raised behind his head, then a deep step and one big round cut down to the ground. Second move: violet lightning round his legs, dashes low through the target and cuts from below up over his head |
 | 5 | Rapier | one hand before his eyes, draws it back like a bow, then a dash straight through the target; holds the stretched pose |
 | 6 | Hammer | leaps and slams it down; everybody close by is thrown up |
 | 7 | Greatsword, longer than he is tall | rests on his shoulder with the other hand in his pocket, then one huge overhead swing |
 | 8 | Whip | snaps out straight, catches the target and pulls it to him |
-| 9 | Scythe | appears behind the target, cuts once all the way round himself, ends with the scythe raised behind his back |
+| 9 | Scythe | appears behind the target with the scythe over his head, cuts once all the way round himself, ends low with the scythe behind him |
 
 While a weapon moves it stretches along its way and gets thinner or wider across, and springs back at the end (`K.stretch` and `PULL` in `src/5_body.lua` and `src/9a_moves.lua`, `STRETCH` in the settings). When he stands still it is exactly the drawing again.
 
@@ -51,6 +52,13 @@ What the study of a professional with one handle and many weapons taught me, and
 5. He snaps. From the ready pose to the end of the strike it takes one to three pictures; the light of the cut shows the way of the blade. Then he stands dead still in the last pose for 0.4 to 1 second. That stillness is what makes him look sure of himself.
 6. He glides the last metres in his pose, without running legs. A pale copy of him stays where he started.
 7. While a weapon forms, a flat whirl of black ink turns round his waist for about 0.2 seconds and then flies apart.
+
+## Standing, running, hurt
+
+- Standing: one hand in his trouser pocket, the other one flat on his chest, the handle in his breast pocket.
+- Running: one still picture, bent low, his open hand before his face. It stretches forwards and backwards with every push and leaves a pale ghost behind.
+- Hurt: he leans back, one knee up, his open hand over his face, and black ink runs out of his breast pocket and winds round him.
+- When he looks left you see the burnt side of his face: that is a second head (`head_m`), because the game can only mirror a picture.
 
 ## Whom he goes for
 
@@ -85,7 +93,7 @@ What the study of a professional with one handle and many weapons taught me, and
 - `src/` is the script in parts, `tools/join.sh` joins and compiles it (`outis.lua`, not in the repository), `tools/build_outis_save.py <script> <textures> <save>` builds the save.
 - A joystick to walk and six buttons: ATTACK (again and again: the next weapon, up to four in a row), GOLDEN, MARK (the next living), RUN, JUMP, AUTO (he hunts by himself; touch the joystick and he is yours again).
 - 1000 health; at 0 he falls on his back and lies in a pool of ink, any button brings him back. All of it can be set at the top of `src/1_config.lua`.
-- 122 picture holders at 61 ticks a second. In the game's Lua engine he needs about a third of the time Yoru needs.
+- 127 picture holders at 61 ticks a second. In the game's Lua engine he needs less than half of the time Yoru needs.
 - Tested in a simulated world only, not yet in the real game.
 
 ## What is drawn so far

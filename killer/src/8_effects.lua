@@ -1,12 +1,15 @@
 ---------------------------------------------------------------------
--- 19. WHAT HIS WEAPONS LEAVE IN THE AIR: white cuts that turn into black ink, stabs, the star on the one he hit, sparks, rings, lightning, the copies of himself. Each of them is one hidden
---     picture, taken from its small pool and given back. tools/draw_fx.py drew them (one pixel of them is one pixel of him, 2_effects.lua has their sizes). A cut is painted white with
---     a blue-violet rim; its tint cools it down to violet and black, and in the golden phase the same tint makes it blue
+-- 19. WHAT HIS WEAPONS LEAVE IN THE AIR. tools/light.py and tools/draw_fx.py drew all of it (one pixel of a picture is one pixel of him, 2_effects.lua has the sizes). Each of them is one
+--     hidden picture, taken from its small pool and given back.
+--     A cut has three moments: a thick white crescent, complete at once and quite still for a moment - only two lines of light left on black ink - torn ink that falls apart.
+--     Where it hits: a jagged star, a long needle of light through the one he hit, a ball of fire for a blink of an eye, burning splinters that fly on, chips of light that hang in the air
 ---------------------------------------------------------------------
 S.big = {}                                                  -- everything that is in the air just now
 do
     local STEP = {}                                         -- how each kind of them moves on
     local BLUE, INKY = CONFIG.GOLDEN_BLUE, { 0.10, 0.11, 0.19 }
+    -- (when he hits somebody everything stands still for a moment. These go on meanwhile: the star shoots open, fire flies on, the last beam stands there)
+    local GOES_ON = { star = true, needle = true, blast = true, sparks = true, glow = true, flakes = true, smoke = true, giant = true }
     -- light is sent as exactly as possible (in little steps, like his pieces, it would look like paper)
     function K.fine(c, x, y, a, sx, sy, r, g, b, al)
         if not (fin(x) and fin(y) and fin(a) and fin(sx) and fin(sy)) then return end
@@ -15,6 +18,18 @@ do
         if c.sx == nil or abs(sx - c.sx) > abs(c.sx) * 0.008 or abs(sy - c.sy) > abs(c.sy) * 0.008 then c.sx, c.sy = sx, sy; setScale(c.e, sx, sy) end
         sprColor(c, r, g, b, al)
         if c.vis ~= true then sprShow(c) end
+    end
+    -- a picture is laid down so that its own point (EFFECT[..].at, or its middle) lies at (x, y). mx, my = metres for one pixel of it (less than 0: mirrored), rot = degrees
+    local function pin(q, x, y, rot, mx, my, r, g, b, al)
+        local E = EFFECT[q.kind]
+        local at = E.at
+        if at then
+            local ox, oy = (E[1] / 2 - at[1]) * mx, (at[2] - E[2] / 2) * my
+            local a = rot * D2R
+            local co, si = cos(a), sin(a)
+            x, y = x + ox * co - oy * si, y + ox * si + oy * co
+        end
+        K.fine(q.c, x, y, rot, mx / TEXEL, my / TEXEL, r, g, b, al)
     end
     -- a new one of a kind, for `life` seconds, `wait` seconds from now. When all pictures of that kind are in use the oldest one is taken
     local function new(kind, life, wait)
@@ -28,11 +43,12 @@ do
         if not c then return nil end
         local q = c.q                                       -- (every picture keeps one record and uses it again and again)
         if not q then q = {}; c.q = q end
-        q.c, q.kind, q.life, q.t0, q.blue, q.step, q.ink = c, kind, max(0.01, life), S.t + (wait or 0), S.gold and true or false, STEP[kind], false
+        q.c, q.kind, q.life, q.real, q.blue, q.step = c, kind, max(0.01, life), GOES_ON[kind] or false, S.gold and true or false, STEP[kind]
+        q.t0 = (q.real and S.real or S.t) + (wait or 0)
         list[seqLen(list) + 1] = q
         return q
     end
-    -- HOW A CUT COOLS DOWN: k = 0 as it is painted, 0.5 = violet, 1 = nearly black
+    -- ITS COLOUR: white (blue in the golden phase). k = how far it has gone out: 0 = not at all, 0.5 = violet, 1 = nearly black
     local function cool(q, k)
         local r, g, b = 1, 1, 1
         if k > 0 and k < 0.5 then k = k * 2; r, g, b = lerp(1, 0.52, k), lerp(1, 0.58, k), lerp(1, 0.95, k)
@@ -40,14 +56,15 @@ do
         if q.blue then return r * BLUE[1], g * BLUE[2], b * BLUE[3] end
         return r, g, b
     end
+    local function out(k) return 1 - (1 - clamp(k, 0, 1)) ^ 2.4 end      -- (quick at once, then slower)
     -- how a swing goes: quick at once, slower at its end
     function K.swing(q) return 1 - (1 - q) ^ 2.2 end
 
-    -- A CUT ROUND A POINT: a crescent that runs with his weapon from the angle b0 to b1 (0 = down, 90 = ahead, 180 = up) in T seconds, stands for `hold` seconds and is gone `fade`
-    -- seconds later. r = how far out its sharp edge is (metres)
+    -- A CUT ROUND A POINT: it runs with his weapon from the angle b0 to b1 (0 = down, 90 = ahead, 180 = up) in T seconds, stands for `hold` seconds and is gone `fade` seconds later.
+    -- r = how far out its sharp edge is (metres)
     function K.arc(kind, x, y, dir, b0, b1, T, hold, fade, r, al, wait)
         if not (fin(x) and fin(y)) then return end
-        T = max(0.01, T)
+        T = max(0.001, T)
         local q = new(kind, T + hold + fade, wait)
         if not q then return end
         q.x, q.y, q.dir, q.b0, q.b1, q.T, q.hold, q.fade, q.r, q.al, q.left, q.wx = x, y, dir, b0, b1, T, hold, max(0.01, fade), r, al or 1, (b1 > b0) == (dir > 0), nil
@@ -59,135 +76,203 @@ do
         if k < 0.5 then return end                          -- (it comes when the weapon is well on its way: before that it would lie behind his back)
         local b = lerp(q.b0, q.b1, k)
         local th = (q.dir > 0) and b - 90 or 270 - b        -- the angle in the world at which its head is
-        local flip = q.left and 1 or -1                     -- (painted running anticlockwise)
-        local rot = th - (q.left and E.head or 180 - E.head)
         local z = clamp((age - q.T - q.hold) / q.fade, 0, 1)
-        local m = q.r / E.r * (0.95 + 0.05 * k + 0.08 * z)  -- metres for one pixel of it (it flies off a little as it fades)
-        local ox, oy = (E[1] / 2 - E.at[1]) * m * flip, (E.at[2] - E[2] / 2) * m
-        local a = rot * D2R
-        local co, si = cos(a), sin(a)
-        local r, g, b_ = cool(q, (q.kind == "cutK") and 0 or z * 0.85)
-        local x, y = q.x, q.y
-        if q.wx then x, y = x + S.A.x - q.wx, y + S.up end  -- (he is still flying: it flies with him)
-        K.fine(q.c, x + ox * co - oy * si, y + ox * si + oy * co, rot, m / TEXEL * flip, m / TEXEL, r, g, b_, q.al * (1 - z ^ 1.7))
+        local m = q.r / E.r * (0.95 + 0.05 * k)
+        local x, y, al = q.x, q.y, q.al * (1 - z * z)
+        if q.wx then                                        -- (he is still flying: it flies with him until he is there)
+            x, y = x + S.A.x - q.wx, y + S.up
+            if abs(S.A.x - q.wx) < 0.03 and S.up < 0.01 then q.wx = nil end
+        end
+        if q.kind == "cutK" then
+            -- torn ink: it flies off a little and sinks
+            m = m * (1 + 0.10 * out(age / q.life)); y = y - 0.10 * z
+            pin(q, x, y, th - (q.left and E.head or 180 - E.head), q.left and m or -m, m, 1, 1, 1, al)
+            return
+        end
+        local r, g, b_ = cool(q, 0.45 * z)
+        pin(q, x, y, th - (q.left and E.head or 180 - E.head), q.left and m or -m, m, r, g, b_, al)
     end
-    STEP.cutA, STEP.cutB, STEP.cutK = arcStep, arcStep, arcStep
-    -- A whole cut of his: the light runs with the weapon, under it lies black ink that stays a moment longer, then ribbons and flakes of it come off. thin: the slim crescent; ink: how much of it
-    -- wait: it starts so many seconds from now (less than 0: it has been running for a moment). land: he is in the middle of a leap that ends at this x
+    STEP.cutA, STEP.cutB, STEP.cutM, STEP.cutK = arcStep, arcStep, arcStep, arcStep
+    -- A whole cut of his, all its three moments. thin: the slim, quick one; ink: how much of it is left behind (0 = none)
+    -- wait: it starts so many seconds from now (less than 0: it has been running for a moment). land: he is in the middle of a leap or a dash that ends at this x
     function K.slash(x, y, dir, b0, b1, T, r, thin, hold, ink, wait, land)
         ink, wait = ink or 1, wait or 0
-        local q = K.arc(thin and "cutB" or "cutA", x, y, dir, b0, b1, T, hold, 0.17, r, 1, wait)
+        local over_ = wait + T + hold
+        local q = K.arc(thin and "cutB" or "cutA", x, y, dir, b0, b1, T, hold, thin and 0.12 or 0.03, r, 1, wait)
         if q then q.wx = land end
         if ink <= 0 then return end
-        q = K.arc("cutK", x, y, dir, b0, b1, T, hold + 0.09, 0.24, r * 1.01, ink, wait + T * 0.4)
+        if not thin then q = K.arc("cutM", x, y, dir, b0, b1, 0, 0.08, 0.05, r, 1, over_); if q then q.wx = land end end
+        q = K.arc("cutK", x, y, dir, b0, b1, 0, 0.06, 0.28, r, ink, over_ + (thin and 0.02 or 0.08))
         if q then q.wx = land end
         local b = lerp(b0, b1, rand(0.62, 0.88)) * D2R
         local way = ((b1 > b0) and 1 or -1)                 -- (the way the weapon goes there)
         local vx, vy = cos(b) * way * dir * 1.6, sin(b) * way * 1.6
-        K.ribbon(x + sin(b) * dir * r * 0.84, y - cos(b) * r * 0.84, 0.62 + 0.30 * r, dir, 0.42, vx, vy, wait + T + hold + 0.03)
+        K.ribbon(x + sin(b) * dir * r * 0.84, y - cos(b) * r * 0.84, 0.50 + 0.24 * r, dir, 0.42, vx, vy, over_ + 0.10)
         b = lerp(b0, b1, 0.97) * D2R
-        K.flakesAt(x + sin(b) * dir * r * 0.90, y - cos(b) * r * 0.90, 0.75 + 0.36 * r, 0.46, vx * 0.6, wait + T + hold * 0.6)
+        K.flakesAt(x + sin(b) * dir * r * 0.90, y - cos(b) * r * 0.90, 0.75 + 0.36 * r, 0.50, vx * 0.6, wait + T + hold * 0.6)
+    end
+    -- THE SAME CUT LYING IN THE AIR, seen flat, turned any way (the scythe in the golden phase): (x, y) = the middle of its circle, rot = how it is turned (degrees), flat = how round it is seen
+    -- (1 = a circle), side = 1 or -1: which way round it runs
+    local function sickleStep(q, age)
+        local m = q.r / EFFECT[q.kind].r * lerp(0.84, 1, out(age / 0.05))
+        local r, g, b = cool(q, 0)
+        pin(q, q.x, q.y, q.rot, m * q.side, m * q.flat, r, g, b, (q.kind == "cutM") and 1 - (age / q.life) ^ 2 or 1)
+    end
+    function K.sickle(x, y, r, flat, rot, side, hold, wait)
+        if not (fin(x) and fin(y)) then return end
+        for i = 1, 2 do
+            local q = new((i == 1) and "cutA" or "cutM", (i == 1) and hold or 0.12, (wait or 0) + ((i == 1) and 0 or hold))
+            if q then q.step, q.x, q.y, q.r, q.flat, q.rot, q.side = sickleStep, x, y, r, flat, rot, side end
+        end
     end
 
-    -- A STAB: a spear of light that starts at (x, y) and has its tip `len` metres further; up = degrees above the ground. k: 1 = as thick as it is painted
+    -- A STAB: a spear of light that starts at (x, y) and has its tip `len` metres further; up = degrees above the ground. k: 1 = as thick as it is painted. A thick one falls apart into
+    -- splinters when it goes out
     function K.stab(x, y, dir, up, len, k, hold, fade, wait)
         if not (fin(x) and fin(y)) then return end
-        local q = new("thrust", hold + fade, wait)
-        if q then q.x, q.y, q.a, q.len, q.k, q.hold, q.flip = x, y, (dir > 0) and up or 180 - up, len, k or 1, hold, (rand(0, 1) < 0.5) and -1 or 1 end
+        k, wait = k or 1, wait or 0
+        local a, flip = (dir > 0) and up or 180 - up, (rand(0, 1) < 0.5) and -1 or 1
+        for i = 1, 2 do
+            local whole = i == 1
+            local q = (whole or k >= 0.6) and new(whole and "thrust" or "split", whole and hold + ((k >= 0.6) and 0.02 or fade) or fade, whole and wait or wait + hold) or nil
+            if q then q.x, q.y, q.a, q.len, q.k, q.hold, q.flip, q.thin = x, y, a, len, k, hold, flip, k < 0.6 end
+        end
     end
     function STEP.thrust(q, age)
-        local E = EFFECT.thrust
-        local z = clamp((age - q.hold) / (q.life - q.hold), 0, 1)
-        local long = q.len * lerp(0.40, 1, 1 - (1 - clamp(age / 0.05, 0, 1)) ^ 2) * (1 + 0.05 * z)
+        local z = q.thin and clamp((age - q.hold) / (q.life - q.hold), 0, 1) or 0
+        local r, g, b = cool(q, z * 0.6)
+        pin(q, q.x, q.y, q.a, q.len / EFFECT.thrust.long * lerp(0.45, 1, out(age / 0.04)), PXM * q.k * q.flip * lerp(1, 0.25, z), r, g, b, 1 - z * z)
+    end
+    function STEP.split(q, age)
+        local z = age / q.life
+        local r, g, b = cool(q, 0.35 * z)
         local a = q.a * D2R
-        local r, g, b = cool(q, z * 0.8)
-        local go = long * 0.5 + q.len * 0.16 * z            -- (its near end lets go of him first)
-        K.fine(q.c, q.x + cos(a) * go, q.y + sin(a) * go, q.a, long * (1 - 0.22 * z) / (E.long * TEXEL), PXM / TEXEL * q.k * q.flip * lerp(1, 0.22, z), r, g, b, 1 - z ^ 2.2)
+        local go = 0.35 * out(z)                            -- (the splinters fly on a little)
+        pin(q, q.x + cos(a) * go, q.y + sin(a) * go, q.a, q.len / EFFECT.split.long, PXM * q.k * q.flip * lerp(1, 0.55, z), r, g, b, 1 - z ^ 2.4)
     end
 
-    -- THE STAR on the one he hit: a small white star with one very long thin needle through it, along the cut (ang: degrees in the world). len = how long the needle is
-    function K.star(x, y, ang, len, life, wait, flat)
+    -- THE STAR on the one he hit. size = metres from one point to the other
+    function K.star(x, y, size, life, wait)
         if not (fin(x) and fin(y)) then return end
         local q = new("star", life, wait)
-        if q then q.x, q.y, q.a, q.len, q.flat = x, y, ang, len, flat or 1 end
+        if q then q.x, q.y, q.size, q.a, q.flip = x, y, size, rand(-24, 24), (rand(0, 1) < 0.5) and -1 or 1 end
     end
     function STEP.star(q, age)
+        -- (it goes out from its points inwards, white, then violet: a star that only got paler would hang there like a grey sheet)
+        local z = clamp((age / q.life - 0.55) / 0.45, 0, 1)
+        local m = q.size / EFFECT.star.long * lerp(0.50, 1, out(age / 0.045)) * lerp(1, 0.36, z * z)
+        local r, g, b = cool(q, 0.5 * z)
+        pin(q, q.x, q.y, q.a, m * q.flip, m, r, g, b, 1 - z ^ 4)
+    end
+    -- ...and the long needle of light through him (ang: degrees in the world, len: metres, k: 1 = as thick as it is painted). It stands for a moment, then it gets as thin as a hair
+    function K.needle(x, y, ang, len, life, wait, k)
+        if not (fin(x) and fin(y)) then return end
+        local q = new("needle", life, wait)
+        if q then q.x, q.y, q.a, q.len, q.k = x, y, ang, len, k or 1 end
+    end
+    function STEP.needle(q, age)
         local k = age / q.life
-        local s = q.len / (EFFECT.star.long * TEXEL) * lerp(0.30, 1, 1 - (1 - clamp(age / 0.045, 0, 1)) ^ 2)
-        local r, g, b = cool(q, clamp((k - 0.45) / 0.55, 0, 1) * 0.55)
-        K.fine(q.c, q.x, q.y, q.a, s, s * q.flat * ((k < 0.45) and 1 or lerp(1, 0.10, (k - 0.45) / 0.55)), r, g, b, 1 - k ^ 4)
+        local z = clamp((k - 0.36) / 0.24, 0, 1)
+        local r, g, b = cool(q, 0.42 * z)
+        pin(q, q.x, q.y, q.a, q.len / EFFECT.needle.long * lerp(0.40, 1, out(age / 0.05)), PXM * q.k * lerp(1, 0.12, z), r, g, b, 1 - clamp((k - 0.72) / 0.28, 0, 1) ^ 2)
     end
 
     -- INK: a torn ribbon of it that flies on and falls, and a cloud of flakes that opens
-    local rib = 0
     function K.ribbon(x, y, size, dir, life, vx, vy, wait)
         if not (fin(x) and fin(y)) then return end
-        rib = rib + 1
-        local q = new((rib % 3 == 0) and "rib2" or "rib1", life, wait)
+        local q = new("rib1", life, wait)
         if q then q.x, q.y, q.size, q.dir, q.vx, q.vy, q.a, q.spin = x, y, size, dir * ((rand(0, 1) < 0.5) and -1 or 1), vx or 0, vy or 0, rand(-50, 50), rand(-90, 90) end
     end
     function STEP.rib1(q, age)
         local k = age / q.life
-        local s = q.size * lerp(0.55, 1.08, 1 - (1 - k) ^ 2.6) * PXM / TEXEL
+        local s = q.size * lerp(0.55, 1.08, out(k)) * PXM / TEXEL
         local far = (1 - (1 - k) ^ 2) * 0.5 * q.life
         K.fine(q.c, q.x + q.vx * far, q.y + q.vy * far - 1.3 * age * age, q.a + q.spin * age, s * q.dir, s * lerp(1, 0.45, k * k), 1, 1, 1, 1 - k ^ 2.4)
     end
-    STEP.rib2 = STEP.rib1
     local function cloud(kind, x, y, size, life, vx, vy, wait)
         if not (fin(x) and fin(y)) then return end
         local q = new(kind, life, wait)
         if q then q.x, q.y, q.size, q.vx, q.vy, q.a, q.spin = x, y, size, vx or 0, vy or 0, rand(0, 360), rand(-40, 40) end
     end
     function K.flakesAt(x, y, size, life, vx, wait) cloud("flakes", x, y, size, life, vx, -0.35, wait) end
-    function K.glowAt(x, y, size, life, wait) cloud("glow", x, y, size, life, 0, 0.55, wait) end           -- (little lights that rise)
-    local function cloudStep(q, age)
+    function STEP.flakes(q, age)
         local k = age / q.life
-        local s = q.size / (EFFECT[q.kind][1] * TEXEL) * lerp(0.35, 1.12, 1 - (1 - k) ^ 2.6)
-        local r, g, b = cool(q, 0)
-        local al = 1 - k ^ 2.4
-        if q.kind == "glow" then al = al * (0.72 + 0.28 * sin(S.t * 41 + q.a)) end
-        K.fine(q.c, q.x + q.vx * (age - 0.5 * k * age), q.y + q.vy * age, q.a + q.spin * age, s, s, r, g, b, al)
+        local s = q.size / (EFFECT.flakes[1] * TEXEL) * lerp(0.35, 1.12, out(k))
+        K.fine(q.c, q.x + q.vx * (age - 0.5 * k * age), q.y + q.vy * age, q.a + q.spin * age, s, s, 1, 1, 1, 1 - k ^ 2.4)
     end
-    STEP.flakes, STEP.glow = cloudStep, cloudStep
-
-    -- FIRE: orange streaks that fly apart (every hit), and a big burst (a hard one)
-    function K.sparksAt(x, y, size, life, wait) if fin(x) and fin(y) then local q = new("sparks", life, wait); if q then q.x, q.y, q.size, q.a = x, y, size, rand(0, 360) end end end
-    function K.sparkAt(x, y, size) K.sparksAt(x, y, 1.1 * (size or 1), 0.17) end
-    function K.blastAt(x, y, size, life, wait) if fin(x) and fin(y) then local q = new("blast", life, wait); if q then q.x, q.y, q.size, q.a = x, y, size, rand(0, 360) end end end
-    local function burstStep(q, age)
+    -- CHIPS OF LIGHT: they are there at once, hang in the air, glitter, and sink a little
+    function K.glowAt(x, y, size, life, wait) cloud("glow", x, y, size, life, 0, -0.10, wait) end
+    function STEP.glow(q, age)
         local k = age / q.life
-        local s = q.size / (EFFECT[q.kind][1] * TEXEL) * lerp(0.40, 1.06, 1 - (1 - k) ^ 3.2)
-        local z = clamp((k - 0.35) / 0.65, 0, 1)
-        K.fine(q.c, q.x, q.y, q.a, s, s, 1, lerp(1, 0.45, z), lerp(1, 0.25, z), 1 - z ^ 2)
+        local s = q.size / (EFFECT.glow[1] * TEXEL) * lerp(0.40, 1, out(age / 0.18)) * (1 + 0.12 * k)
+        K.fine(q.c, q.x, q.y + q.vy * age, q.a + q.spin * 0.2 * age, s, s, 1, 1, 1, (1 - clamp((k - 0.45) / 0.55, 0, 1) ^ 1.6) * (0.80 + 0.20 * sin(S.real * 37 + q.a)))
     end
-    STEP.sparks, STEP.blast = burstStep, burstStep
 
-    -- A FLAT RING round the point (x, y): its far half lies behind him, its near half in front of him. r = metres; flat: 1 = as it is painted, less = seen more from the side; tilt: degrees;
-    -- grow: it starts small and has its size after so many seconds; turns: it spins; ink: black instead of light; with: it goes with him, that high above his feet
-    function K.ring(x, y, r, flat, tilt, hold, fade, grow, turns, ink, wait, with)
+    -- FIRE: a ball of it for a blink of an eye, and burning splinters that fly on the way the weapon went (ang: degrees in the world. size = metres)
+    function K.blastAt(x, y, size, life, wait) if fin(x) and fin(y) then local q = new("blast", life, wait); if q then q.x, q.y, q.size, q.a, q.flip = x, y, size, rand(-40, 40), (rand(0, 1) < 0.5) and -1 or 1 end end end
+    function STEP.blast(q, age)
+        local k = age / q.life
+        local s = q.size / (EFFECT.blast[1] * TEXEL) * lerp(0.45, 1.08, out(k))
+        local z = clamp((k - 0.45) / 0.55, 0, 1)
+        K.fine(q.c, q.x, q.y, q.a, s * q.flip, s, 1, lerp(1, 0.55, z), lerp(1, 0.35, z), 1 - z * z)
+    end
+    function K.embersAt(x, y, ang, size, life, wait)
+        if not (fin(x) and fin(y)) then return end
+        local q = new("sparks", life, wait)
+        if q then q.x, q.y, q.a, q.size, q.flip = x, y, ang, size, (rand(0, 1) < 0.5) and -1 or 1 end
+    end
+    function STEP.sparks(q, age)
+        local k = age / q.life
+        local go, E = out(k), EFFECT.sparks
+        local m = q.size / (E[1] - E.at[1])
+        local z = clamp((k - 0.4) / 0.6, 0, 1)
+        local a = q.a * D2R
+        pin(q, q.x + cos(a) * q.size * 0.30 * go, q.y + sin(a) * q.size * 0.30 * go - 0.7 * age * age, q.a, m * lerp(0.35, 1, go), m * q.flip * lerp(0.45, 1, go), 1, lerp(1, 0.45, z), lerp(1, 0.25, z), 1 - z ^ 1.6)
+    end
+    function K.sparksAt(x, y, size, life, wait) K.embersAt(x, y, rand(0, 360), size, life, wait) end
+    function K.sparkAt(x, y, size) K.sparksAt(x, y, 0.9 * (size or 1), 0.17) end
+
+    -- A FLAT RING of light round the point (x, y): its far half lies behind him, its near half in front of him. r = metres; flat: 1 = as it is painted, less = seen more from the side; tilt: degrees;
+    -- grow: it starts small and has its size after so many seconds; turns: it spins; side: where its thick bright end is (1 = right, -1 = left)
+    function K.ring(x, y, r, flat, tilt, hold, fade, grow, turns, wait, side)
         if not (fin(x) and fin(y)) then return end
         for i = 1, 2 do
             local q = new((i == 1) and "ringB" or "ringF", hold + fade, wait)
-            if q then q.x, q.y, q.r, q.flat, q.tilt, q.hold, q.grow, q.turns, q.ink, q.with = x, y, r, flat, tilt or 0, hold, grow or 0, turns or false, ink or false, with or false end
+            if q then q.x, q.y, q.r, q.flat, q.tilt, q.hold, q.grow, q.turns, q.side = x, y, r, flat, tilt or 0, hold, grow or 0, turns or false, side or 1 end
         end
     end
     local function ringStep(q, age)
-        local E = EFFECT[q.kind]
         local z = clamp((age - q.hold) / (q.life - q.hold), 0, 1)
-        local m = q.r / E.r * (1 + 0.10 * z)
-        if q.grow > 0 then m = m * lerp(0.08, 1, 1 - (1 - clamp(age / q.grow, 0, 1)) ^ 2.2) else m = m * lerp(0.78, 1, clamp(age / 0.05, 0, 1)) end
+        local m = q.r / EFFECT[q.kind].r * (1 + 0.06 * z)
+        if q.grow > 0 then m = m * lerp(0.08, 1, out(age / q.grow)) else m = m * lerp(0.78, 1, clamp(age / 0.05, 0, 1)) end
         local n = q.turns and floor(age / 0.045) or 0
-        local flip, tilt = (n % 2 == 1) and -1 or 1, q.tilt + (q.turns and ((n % 4 < 2) and 4 or -4) or 0)
-        local a = tilt * D2R
-        local co, si = cos(a), sin(a)
-        local ox, oy = (E[1] / 2 - E.at[1]) * m * flip, (E.at[2] - E[2] / 2) * m * q.flat
-        local x, y = q.x, q.y
-        if q.with then x, y = S.A.x, S.A.y + S.up + q.with end
-        local r, g, b = INKY[1], INKY[2], INKY[3]
-        if not q.ink then r, g, b = cool(q, z * 0.85) end
-        K.fine(q.c, x + ox * co - oy * si, y + ox * si + oy * co, tilt, m / TEXEL * flip, m / TEXEL * q.flat, r, g, b, 1 - z ^ 1.6)
+        local r, g, b = cool(q, z * 0.85)
+        pin(q, q.x, q.y, q.tilt + (q.turns and ((n % 4 < 2) and 4 or -4) or 0), m * ((n % 2 == 1) and -q.side or q.side), m * q.flat, r, g, b, 1 - z ^ 1.6)
     end
     STEP.ringF, STEP.ringB = ringStep, ringStep
+    -- THE WHIRL OF INK round his waist while the liquid takes its shape: torn strokes that run round him, the near half in front of him, the far half behind him. It goes with him; after T seconds
+    -- it flies apart
+    function K.whirl(T)
+        for i = 1, 2 do local q = new((i == 1) and "whirlB" or "whirlF", T + 0.12); if q then q.T, q.out, q.x, q.y = T, 0.12, nil, nil end end
+    end
+    -- he shoots off: it bursts at once, and where he was
+    function K.whirlEnd()
+        for i = 1, seqLen(S.big) do
+            local q = S.big[i]
+            if (q.kind == "whirlF" or q.kind == "whirlB") and not q.x then
+                q.x, q.y = S.A.x, S.A.y + S.up
+                q.T, q.out = min(q.T, S.t - q.t0), 0.09
+                q.life = q.T + q.out
+            end
+        end
+    end
+    local function whirlStep(q, age)
+        local z = clamp((age - q.T) / q.out, 0, 1)
+        local n = floor(age / 0.038)
+        local m = PXM * CONFIG.WHIRL * lerp(0.30, 1, out(age / max(0.01, q.T * 0.7))) * (1 + 0.26 * out(z))
+        pin(q, q.x or S.A.x, (q.y or S.A.y + S.up) + 0.98 + 0.05 * sin(n * 2.1), (n % 3 - 1) * 5, m * ((n % 2 == 1) and -1 or 1), m * (1 + 0.22 * sin(n * 1.7)) * (1 + 0.15 * z), 1, 1, 1, 1 - z)
+    end
+    STEP.whirlF, STEP.whirlB = whirlStep, whirlStep
     -- THE INK DISC in which he sinks away: it opens, spins and closes to nothing
     function K.discAt(x, y, r, life, wait)
         if not (fin(x) and fin(y)) then return end
@@ -214,27 +299,34 @@ do
         if q then q.x, q.y, q.r, q.goT, q.step = x, y, r, nil, poolStep; pool = q end
     end
     function K.poolGone() if pool and pool.step == poolStep and not pool.goT then pool.goT = S.t end; pool = nil end
-    -- PRESSED AIR: an upright ring, seen half from the side; it opens and flies on
+    -- PRESSED AIR: an upright ring, torn like a flame, seen half from the side; it opens, flies on and goes grey
     function K.shockAt(x, y, size, dir, life, vx, wait)
         if not (fin(x) and fin(y)) then return end
         local q = new("shock", life, wait)
-        if q then q.x, q.y, q.size, q.dir, q.vx = x, y, size, dir, vx or 0 end
+        if q then q.x, q.y, q.size, q.dir, q.vx, q.flip = x, y, size, dir, vx or 0, (rand(0, 1) < 0.5) and -1 or 1 end
     end
     function STEP.shock(q, age)
         local k = age / q.life
-        local s = q.size / (EFFECT.shock[2] * TEXEL) * lerp(0.30, 1.1, 1 - (1 - k) ^ 2.6)
-        local r, g, b = cool(q, k * 0.7)
-        K.fine(q.c, q.x + q.vx * age, q.y, 0, s * q.dir * lerp(1.1, 0.7, k), s, r, g, b, 1 - k ^ 1.8)
+        local m = q.size / EFFECT.shock.long * lerp(0.45, 1.06, out(k))
+        local z = clamp((k - 0.35) / 0.65, 0, 1)
+        local r, g, b = cool(q, 0)
+        pin(q, q.x + q.vx * out(k) * q.life * 0.5, q.y, 0, m * q.dir * lerp(1.05, 0.8, k), m * q.flip, r * lerp(1, 0.62, z), g * lerp(1, 0.66, z), b * lerp(1, 0.78, z), 1 - z ^ 1.4)
     end
-    -- LIGHTNING round his legs: it jumps to another place many times a second and goes with him
-    function K.boltAt(size, life, wait)
-        for i = 1, 2 do local q = new("bolt", life, (wait or 0) + (i - 1) * 0.03); if q then q.size, q.n = size, -1 end end
+    -- LIGHTNING like water, in flat pools with long tails that point backwards: round his legs (it goes with him), or at a fixed place (x, y). dir = the way he goes
+    function K.boltAt(size, life, wait, x, y, dir)
+        for i = 1, (x and 1 or 2) do
+            local q = new("bolt", life, (wait or 0) + (i - 1) * 0.03)
+            if q then q.size, q.n, q.x, q.y, q.dir, q.i = size, -1, x or false, y or false, dir or false, i end
+        end
     end
     function STEP.bolt(q, age)
-        local n = floor(age / 0.045)
-        if n ~= q.n then q.n = n; q.dx, q.dy, q.a, q.flip, q.k = rand(-0.45, 0.35), rand(0.25, 0.75), rand(-24, 24), (rand(0, 1) < 0.5) and -1 or 1, rand(0.7, 1.1) end
-        local s = q.size * PXM / TEXEL * q.k
-        K.fine(q.c, S.A.x + q.dx * S.face, S.A.y + S.up + q.dy, q.a, s * q.flip, s, 1, 1, 1, (n % 3 == 2) and 0.45 or 1)
+        local n = floor(age / 0.05)
+        if n ~= q.n then q.n = n; q.dx, q.dy, q.a, q.flip, q.k = rand(-0.12, 0.12), rand(-0.08, 0.08), rand(-5, 5), (rand(0, 1) < 0.5) and -1 or 1, rand(0.85, 1.1) end
+        local z = clamp((age / q.life - 0.55) / 0.45, 0, 1)
+        local m = q.size * PXM * q.k
+        local x, y = q.x, q.y
+        if not x then x, y = S.A.x + (q.i - 1.5) * 0.24, S.A.y + S.up + 0.48 end
+        pin(q, x + q.dx, y + q.dy, q.a, m * (q.dir or S.face) * (1 + 0.35 * z), m * q.flip * lerp(1, 0.35, z), 1, 1, 1, 1 - z * z)
     end
     -- BLACK FEATHERS of ink burst out of him
     function K.feathersAt(x, y, size, life) if fin(x) and fin(y) then local q = new("feather", life); if q then q.x, q.y, q.size, q.a, q.dir = x, y, size, rand(-20, 20), (rand(0, 1) < 0.5) and -1 or 1 end end end
@@ -243,18 +335,16 @@ do
         local s = q.size / (EFFECT.feather[1] * TEXEL) * lerp(0.25, 1.12, 1 - (1 - k) ^ 3)
         K.fine(q.c, q.x, q.y + 0.25 * k, q.a + 24 * k * q.dir, s * q.dir, s, 1, 1, 1, 1 - k ^ 2.2)
     end
-    -- THE LAST CUT: a line of light from edge to edge with torn black ink along it. It shoots out, stands, and falls together to a hair
+    -- THE LAST CUT: a beam of light from edge to edge. It shoots out, stands, and falls together to a hair
     function K.giantAt(x, y, ang, len, thick, hold, after)
         if not (fin(x) and fin(y)) then return end
         local q = new("giant", hold + after)
         if q then q.x, q.y, q.a, q.len, q.k, q.hold = x, y, ang, len, thick, hold end
     end
     function STEP.giant(q, age)
-        local E = EFFECT.giant
         local z = clamp((age - q.hold) / (q.life - q.hold), 0, 1)
-        local long = lerp(0.25, 1, 1 - (1 - clamp(age / 0.07, 0, 1)) ^ 2.4)
-        local r, g, b = cool(q, z * 0.6)
-        K.fine(q.c, q.x, q.y, q.a, q.len * long / (E.long * TEXEL), q.k * PXM / TEXEL * (1 + 0.8 * max(0, 1 - age / 0.09)) * lerp(1, 0.08, z), r, g, b, 1 - z ^ 2.5)
+        local r, g, b = cool(q, z * 0.45)
+        pin(q, q.x, q.y, q.a, q.len * lerp(0.25, 1, out(age / 0.07)) / EFFECT.giant.long, q.k * PXM * (1 + 0.8 * max(0, 1 - age / 0.09)) * lerp(1, 0.05, z), r, g, b, 1 - z ^ 2.5)
     end
     -- SMOKE AND DUST: size: metres; it swells, drifts on and is gone. col: its colour; al: how strong; up: how far it rises
     function K.smoke(x, y, size, life, vx, col, al, low, up)
@@ -269,7 +359,7 @@ do
         K.fine(q.c, q.x + q.vx * (age - 0.5 * k * age), q.y + q.up * k, q.a, s * q.flip, s * q.low, C[1], C[2], C[3], min(1, age / 0.05) * (1 - k ^ 1.5) * q.al)
     end
 
-    -- A COPY OF HIM stays behind where he was, drawn in ink (in the golden phase in blue light): kind = c_stand, c_run or c_cut. It stands on the floor at (x, y) and glides on with vx;
+    -- A PALE GHOST OF HIM stays behind where he was: kind = c_stand or c_run. It stands on the floor at (x, y) and glides on with vx;
     -- with: it goes where he goes (all that is seen of him on a long way)
     function K.copyAt(kind, x, y, dir, life, a0, vx, with)
         if not (fin(x) and fin(y)) then return end
@@ -284,34 +374,49 @@ do
         K.fine(q.c, q.x + (E[1] / 2 - E.at[1]) * PXM * wide * q.dir + q.vx * (age - 0.5 * k * age), q.y + (E.at[2] - E[2] / 2) * PXM * high, 0, PXM / TEXEL * wide * q.dir, PXM / TEXEL * high,
                C[1], C[2], C[3], q.a0 * (1 - k ^ 1.6))
     end
-    STEP.c_run, STEP.c_cut, STEP.c_stand = copyStep, copyStep, copyStep
+    STEP.c_run, STEP.c_stand = copyStep, copyStep
+    -- HE IS HURT: the liquid runs out of his handle and winds round behind him down to the ground. It springs out at once and goes where he goes; then it lets go, falls and is gone
+    function K.painAt(hold, after)
+        local q = new("pain", hold + after)
+        if q then q.hold, q.x, q.y, q.dir = hold, S.A.x, S.A.y + S.up, S.face end
+    end
+    function STEP.pain(q, age)
+        if age < q.hold and not S.hidden and not S.act then q.x, q.y, q.dir = S.A.x, S.A.y + S.up, S.face end
+        local z = clamp((age - q.hold) / (q.life - q.hold), 0, 1)
+        local pop = 1 - 0.30 * math.exp(-age * 20) * cos(age * 46)
+        pin(q, q.x, q.y - 0.10 * z * z, 0, PXM * q.dir * pop * (1 + 0.08 * z), PXM * (0.5 + 0.5 * pop) * (1 - 0.45 * z * z), 1, 1, 1, 1 - z ^ 1.6)
+    end
 
-    -- every picture: all of them move on
-    local function bigStep()
+    -- every picture: all of them move on (in the hit stop only those that do not stand still in it)
+    local function bigStep(stopped)
         local list = S.big
         local i, n = 1, seqLen(list)
         while i <= n do
             local q = list[i]
-            local age = S.t - q.t0
-            if age >= q.life or not q.step then K.dropFx(list, i, n); n = n - 1
+            local age = (q.real and S.real or S.t) - q.t0
+            if stopped and not q.real then i = i + 1
+            elseif age >= q.life or not q.step then K.dropFx(list, i, n); n = n - 1
             else
                 if age >= 0 then q.step(q, age) end
                 i = i + 1
             end
         end
     end
+    function K.lightStep() bigStep(true) end
     -- everything that is still in the air is over (kind: only that kind)
     function K.clearFx(kind)
         for i = seqLen(S.big), 1, -1 do local q = S.big[i]; if q and (not kind or q.kind == kind) then K.dropFx(S.big, i) end end
     end
 
     ---------------------------------------------------------------------
-    -- 19b. THE DARK: one picture behind him and in front of everything else. K.night(how dark, for how long at most, colour, how quickly it comes, how quickly it goes)
+    -- 19b. THE DARK: one picture behind him. K.night(how dark, for how long at most, colour, how quickly it comes, how quickly it goes, whole)
+    --      It lies behind everybody, so only the map gets dark. whole: it lies in front of everything but him (the last cut)
     ---------------------------------------------------------------------
-    local Nt = { v = 0, a = 0, till = -9, c = nil, up = 0.16, down = 0.30, z = 1, lookT = -9, col = nil, f = nil, fy = 0 }
+    local Nt = { v = 0, a = 0, till = -9, c = nil, up = 0.16, down = 0.30, z = 1, lookT = -9, col = nil, f = nil, fy = 0, whole = false }
     local SCREEN = { black = { 0, 0, 0 }, red = { 0.34, 0.02, 0.04 }, white = { 1, 1, 1 } }
-    function K.night(v, most, col, inT, outT)
+    function K.night(v, most, col, inT, outT, whole)
         Nt.v, Nt.till = v, S.t + (most or 2.5)
+        if v > 0 then Nt.whole = whole or false end
         if v > 0 then Nt.col, Nt.up = SCREEN[col or "black"], max(0.001, inT or 0.12) end
         Nt.down = max(0.001, outT or 0.30)
     end
@@ -328,6 +433,7 @@ do
         if not Nt.c then Nt.c = take("night"); if not Nt.c then return end end
         -- (it lies in the middle of what your camera shows and is so big that it fills the screen, however far out you look. Without a camera it lies round him)
         local c = Nt.c
+        if c.front ~= Nt.whole then c.front = Nt.whole; BUD.n = BUD.n + 1; ecall(c.e, "setSortingLayer", "Default", Nt.whole and c.ord or CONFIG.DARK_ORDER) end
         if not c.vis or S.t >= Nt.lookT or S.t < Nt.lookT - 1 then
             Nt.lookT = S.t + ((S.cam and S.cam.on) and 0.03 or 0.12)
             local x, y, h = K.camSee()
@@ -438,7 +544,7 @@ do
     -- 19e. THE GOLDEN FLAMES behind him. tools/draw_fx.py drew four moments of one fire, each a little later than the one before. Every picture is drawn out upwards like the fire in it while
     --      it melts into the next one: so it rises without a break
     ---------------------------------------------------------------------
-    local Fl = { a = 0, t = 0, on = {}, lean = 0 }
+    local Fl = { a = 0, t = 0, on = {}, lean = 0, foot = { kind = "base" } }
     local SLOT = 0.17                                       -- seconds from one moment of the fire to the next
     function K.flameStep(dt)
         local want = (S.gold and not S.hidden and not S.down) and (S.gold.fire or 1) * CONFIG.FLAMES or 0
@@ -446,9 +552,17 @@ do
         if Fl.a < 0.02 then
             Fl.a = 0
             for i = 1, 4 do if Fl.on[i] then give(Fl.on[i]); Fl.on[i] = false end end
+            if Fl.foot.c then give(Fl.foot.c); Fl.foot.c = nil end
             return
         end
         Fl.t = Fl.t + dt
+        -- (pale blue fire burns round his feet: a low crown of small flames that flickers)
+        local F0 = Fl.foot
+        F0.c = F0.c or take("base")
+        if F0.c then
+            local n = floor(Fl.t / 0.07)
+            pin(F0, S.A.x, S.A.y + S.up + 0.01, 0, PXM * ((n % 2 == 1) and -1 or 1) * (1.05 + 0.07 * sin(n * 2.3)), PXM * (1.0 + 0.28 * sin(n * 1.9)), 1, 1, 1, min(1, Fl.a))
+        end
         local v = (S.rush and S.rush.dir * 14 or S.vx or 0)
         Fl.lean = Fl.lean + (clamp(v * 2.2, -26, 26) - Fl.lean) * perTick(0.16, dt)            -- (when he shoots off it is blown back)
         local f = Fl.t / SLOT
@@ -477,7 +591,7 @@ do
     ---------------------------------------------------------------------
     local function stepsStep()
         local W, v = S.walk, abs(S.vx or 0)
-        if v < 0.3 or S.act or S.down or S.hidden or S.air or S.rush then S.stepH = nil; return end
+        if v < 0.3 or S.act or S.down or S.hidden or S.air or S.rush or S.runF then S.stepH = nil; return end
         local run = W.q or 0
         local h = frac(W.ph * 2 + 0.06)                     -- (it starts again whenever a foot comes down)
         if h < (S.stepH or 0) and S.t - (S.stepT or -9) > 0.11 then
@@ -487,13 +601,24 @@ do
         end
         S.stepH = h
     end
-    -- WHERE IT BITES: the star with its needle along the cut, small lights, sparks; a hard hit bursts into fire. A moment later flakes of ink fly off
-    -- (they have already been burning for a moment: right after a hit everything stands still, and that is the picture everybody sees longest)
+    -- one push of his run (K.runStep): the step is heard, dust flies up at his heels, a pale ghost stays behind
+    function K.heelAt(f, hard)
+        playCues(CONFIG.CUE_RUN)
+        K.smoke(S.A.x - f * 0.62, S.A.y + 0.12, 1.0 * hard, 0.42, -f * 1.1, DUSTY, 0.5, 0.7)
+        if CONFIG.RUN_GHOST > 0 and abs(S.fs) > 0.9 then K.copyAt("c_run", S.A.x - f * 0.10, S.A.y, f, 0.24, CONFIG.RUN_GHOST, 0) end
+    end
+    -- WHERE IT BITES: a jagged star, a long needle of light through the one he hit (along the cut; at a stab it stands across it), a ball of fire for a blink of an eye. Then burning splinters fly on,
+    -- ink bursts out behind the one he hit, and chips of light hang in the air
+    local lean = 1
     function K.bite(x, y, dir, ang, heavy)
-        K.star(x, y, ang, heavy and rand(5.4, 6.4) or rand(3.4, 4.2), heavy and 0.32 or 0.25, -0.045)
-        K.glowAt(x, y, heavy and 2.3 or 1.5, 0.5, -0.06)
-        if heavy then K.blastAt(x, y, 2.5, 0.30, -0.05) else K.sparksAt(x, y, 1.5, 0.22, -0.04) end
-        K.flakesAt(x + dir * 0.2, y, heavy and 2.3 or 1.5, 0.52, dir * 1.3, 0.07)
+        lean = -lean
+        local across = abs(cos(ang * D2R)) > 0.9
+        K.star(x, y, heavy and 2.15 or 1.55, heavy and 0.22 or 0.17)
+        K.needle(x, y, across and ang + lean * rand(42, 58) or ang + rand(-10, 10), heavy and rand(5.2, 6.0) or rand(3.9, 4.6), 0.46, 0, heavy and 1.35 or 1)
+        K.blastAt(x, y, heavy and 2.3 or 1.3, 0.13)
+        K.glowAt(x, y, heavy and 3.1 or 2.3, 0.75)
+        K.embersAt(x, y, ang, heavy and 2.7 or 2.0, 0.32, 0.05)
+        K.flakesAt(x + dir * 0.35, y, heavy and 2.4 or 1.6, 0.52, dir * 2.4, 0.04)
     end
     function K.effectsStep()
         local dt = S.dt

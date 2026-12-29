@@ -4,15 +4,18 @@
     Nobody (that is what his name means) wears a black suit so that he leaves no traces, and white gloves so that he leaves no scent. His only weapon is a golden handle with a chain. For every
     attack a number from 1 to 9 rolls above his head, and a black liquid pours out of the handle and takes the shape of that weapon:
 
-        1  lance             a straight thrust that throws you far away
-        2  hatchet           up from below while he already turns his back to you; or he sinks into a flat disc of ink and is behind you
-        3  stiletto          on one leg, then one very quick stab
+        1  lance             drawn back until his elbow stands out behind him, then one straight thrust in a deep step that throws you far away
+        2  hatchet           up from below while he already turns his back to you; or he is gone, stands behind you, and the axe comes over his head and down
+        3  stiletto          low before him, then one very quick stab, his other fist on his belt
         4  bastard sword     in both hands from behind his head down to the ground; or low through you with violet lightning round his legs
         5  rapier            drawn back like a bow, straight through you
         6  hammer            he leaps and comes down with it: the ground jumps, everybody near is thrown up
-        7  greatsword        longer than he is tall; one huge blow down from his shoulder
+        7  greatsword        longer than he is tall; one huge blow down from his shoulder, his other hand in his pocket
         8  whip              it catches you from far away and pulls you to him
-        9  scythe            behind you, and once all the way round him
+        9  scythe            he is behind you, the scythe over his head, and once all the way round him
+
+    HOW HE FIGHTS: the number rolls while he comes. He hops back, the ink whirls round him and takes its shape; for a moment he stands completely still; then he snaps through you, and the whole
+    cut is there at once: white light, a needle through the one he hit, a flash of fire; it falls apart into black ink.
 
     WHO HE GOES FOR: exactly one living carries his mark, and he stays on that one. Whoever hits him gets an answer: greatsword, lance, bastard sword.
     THE GOLDEN PHASE: golden flames, blue cuts. Eight quick attacks into the whole group (the one with the mark is kept for the end), then the scythe and one last cut across the whole screen.
@@ -42,19 +45,37 @@ local CONFIG = {
     JOY_JUMP        = false,            -- true: he also jumps when the joystick is pushed up
     JOY_STALE       = 0.6,              -- (only if the game does not tell whether your thumb is on the joystick: the very same value for so long means it is not)
 
+    -- HOW HE STANDS, RUNS AND IS HURT (the poses of your three pictures)
+    IDLE_POSE       = true,             -- standing he puts one hand in his trouser pocket and the other one on his chest (false: both arms hang down as in the drawing of him)
+    IDLE_AFTER      = 0.35,             -- ...so long after he stopped
+    OPEN_HAND       = true,             -- his free hand is open (false: always his closed hand)
+    RUN_FRAME       = true,             -- running he is one still picture that stretches forwards and backwards with every push (false: he runs with moving legs)
+    RUN_STRETCH     = 2.0,              -- how far he stretches (0 = not at all)
+    RUN_SQUASH      = 0.06,             -- how much of that also goes up and down
+    RUN_PUSH        = 0.36,             -- seconds from one push to the next
+    RUN_FROM        = 3.4,              -- from this speed on he is the picture (m/s)
+    RUN_GHOST       = 0.30,             -- the pale ghost behind him at every push (0 = none)
+    -- THE GOLDEN HANDLE sits in his breast pocket. He takes it out for an attack and puts it back when he is done
+    TAKE_TIME       = { 0.15, 0.13 },   -- so long his hand goes to the pocket, so long it pulls the handle out
+    PUT_AFTER       = 0.10,             -- ...so long after his last attack he puts it back,
+    PUT_TIME        = { 0.20, 0.20 },   -- ...so long it goes to the pocket, and so long his empty hand sinks again
+
     -- HIS WEAPONS --------------------------------------------------
     WEAPONS         = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },        -- which numbers can come (never the same one twice in a row)
     MOVES           = { { 1 }, { 2, 10 }, { 3 }, { 4, 11 }, { 5 }, { 6 }, { 7 }, { 8 }, { 9 } },     -- the hatchet and the bastard sword have two moves each; one of them is taken by chance
     --                  lance hatch. stil. bast. rapier hammer great. whip  scythe  hatchet 2, bastard sword 2
     DAMAGE          = { 85,   70,   60,   110,  80,   130,  150,  65,   90,   75,   85 },
-    REACH           = { 2.35, 1.50, 1.85, 1.90, 1.95, 1.75, 2.60, 3.25, 2.10, 1.50, 1.95 },     -- how far it hits, from his middle
-    STAND           = { 1.60, 0.95, 1.30, 1.20, 1.30, 1.20, 1.70, 2.35, 0.85, 0.80, 1.20 },     -- how far from his target he stands when he strikes
+    REACH           = { 2.35, 1.50, 1.85, 1.90, 1.95, 1.75, 2.60, 3.25, 2.10, 1.60, 1.95 },     -- how far it hits, from his middle
+    STAND           = { 1.60, 0.95, 1.30, 1.20, 1.30, 1.20, 1.70, 2.35, 0.85, 1.05, 1.20 },     -- how far from his target he stands when he strikes
     THROW           = { { 13.0, 3.0 }, { 1.5, 6.0 }, { 2.0, 0.6 }, { 5.0, 3.5 }, { 2.5, 2.0 }, { 2.0, 7.5 }, { 3.0, -4.0 }, { -6.5, 1.6 }, { 4.5, 3.0 }, { 4.0, 2.0 }, { 3.0, 2.2 } },     -- how fast who he hits flies off (along his way, up)
     HEAVY           = { true, false, false, true, false, true, true, false, true, false, false },    -- a hard hit: more blood, a big burst of fire, everything stands still for longer
     HAMMER_WIDE     = 1.9,              -- the hammer: so far to both sides of where it lands everybody is hit
     LEAP            = 1.15,             -- ...and so high he leaps with it
     WHIP_HOLDS      = 0.45,             -- the whip keeps who it caught for so long, while it pulls
+    THROW_LOW       = 4.4,              -- while another weapon follows he throws nobody up faster than this...
+    WAIT_FALL       = 0.60,             -- ...and if his target is still high up in the air he waits for it, so long at most
     ROLL_TIME       = 0.34,             -- the number rolls for so long before the first attack...
+    ROLL_TAKEN      = 0.20,             -- ...(only so long once he has taken the handle out: it rolls all the while he does that)
     ROLL_NEXT       = 0.15,             -- ...and before each further one
     NUMBER_STAYS    = 0.75,             -- then it stays above his head
     FORM_TIME       = 0.20,             -- the liquid needs so long to take the shape of the weapon
@@ -85,6 +106,16 @@ local CONFIG = {
     GOLDEN_BLUE     = { 0.55, 0.78, 1.0 },      -- the colour of all cuts in it
     WEAPON_BLUE     = { 0.72, 0.86, 1.25 },     -- ...and of the liquid
     GOLDEN_FAR      = 9,                -- how far around his target the others may be
+    -- HOW HIS HITS LOOK
+    DARK            = 0.50,             -- while he attacks the map behind everybody gets dark, so that the light of his weapons stands out (0 = never, 1 = black)
+    DARK_ORDER      = -30,
+    PUNCH           = 1.0,              -- at every hit the camera jumps nearer and glides back (0 = never, 0.5 = half as much, 1 = as I made it)
+    PUNCH_NEAR      = { 1.22, 1.42, 1.14 },     -- ...so much nearer: a usual hit, a hard one, the quick ones in the golden phase
+    PUNCH_BACK      = 0.26,             -- ...and back in so many seconds
+    WHIRL           = 0.95,             -- how big the whirl of ink round his waist is
+    STEP_IN         = 1.05,             -- he gets ready this far (metres) from where he strikes, stands quite still, and then he is there in a blink
+    HOP             = 0.16,             -- how high he hops when he steps back for it
+    LAST_TURNED     = 50,               -- how steep the last cut of the golden phase goes across the screen (degrees)
     -- HIS MARK
     MARK_ON         = true,
     MARK_SIZE       = 0.52,
@@ -127,7 +158,7 @@ local CONFIG = {
     BLUNT_NOT       = { "bullet", "pellet", "laserbeam" },
     BLUNT_TOOLS     = { "saw", "drill", "grind" },
     HURT_FLASH      = 0.22, HURT_RED = { 1.0, 0.36, 0.32 },
-    HURT_TIME       = 0.34,             -- so long he staggers
+    HURT_TIME       = 0.42,             -- so long he leans back with a hand over his face, one still picture
     HURT_LEAST      = 4,                -- (only a hit that hurts so much)
     HURT_AGAIN      = 0.5,              -- (under constant fire he is himself again for so long between two of them)
     FALL            = { 0.34, 0.42 },   -- at 0 health: he sways for so long, then he needs so long to fall on his back
@@ -149,11 +180,11 @@ local CONFIG = {
     LOOK            = { 0.85, 0.80 },   -- how much his head stays upright when he bends
     BENT            = 24,               -- a knee or an elbow that is bent more than this comes to a sharp corner
     SHOULDER        = { 6, 4, 5 },      -- his shoulder is not nailed to his chest: so far it slides forward, back and up when he moves his arm
-    IDLE_EVERY      = { 5, 10 },        -- now and then, when he only stands there, he looks at the handle or round himself
+    IDLE_EVERY      = { 5, 10 },        -- now and then, when he only stands there, he lowers or lifts his head a little
 
     -- EFFECTS
-    COPY_ALPHA      = 0.80, FADE = 0.30,
-    COPY_INK        = { 0.13, 0.15, 0.24 }, COPY_BLUE = { 0.40, 0.62, 1.0 },            -- the colour of the copies he leaves behind, normally and in the golden phase
+    COPY_ALPHA      = 0.50, FADE = 0.34,        -- the pale ghosts he leaves behind when he shoots off: how clear, and how long
+    COPY_INK        = { 0.78, 0.92, 1.0 }, COPY_BLUE = { 0.62, 0.82, 1.0 },          -- their colour, normally and in the golden phase
     NIGHT           = 0.80,             -- how dark it gets for the last cut
     HIT_STOP        = 1.0,              -- how much of the moment in which everything stands still when he hits
     SHAKE_ON        = true,
@@ -186,6 +217,8 @@ local CONFIG = {
         tight    = { "noise",    5,                   100, 0.001, 0.012, 0.045 },
         gulp     = { "triangle", { 0.80, 0.60 },       80, 0.010, 0.050, 0.060, 0.02, 0.60, 48, 0.50 },
         chain    = { "square",   { 2.83, 2.24 },       44, 0.001, 0.006, 0.034, 0.04 },
+        clink    = { "square",   { 2.99, 2.52 },       66, 0.001, 0.010, 0.150, 0, 0, 0, 0.02 },
+        cloth    = { "noise",    2,                    44, 0.020, 0.030, 0.050, 0, 0.40, 60 },
         chain2   = { "square",   { 2.52, 2.99 },       38, 0.001, 0.006, 0.034, 0.11 },
         -- TORN AIR
         whip     = { "noise",    5,                   100, 0.001, 0.032, 0.080 },
@@ -235,6 +268,7 @@ local CONFIG = {
     CUE_JITTER   = 0.05,                -- every time a little lower, by up to this much
     CUE_STEP     = { "step", "heel" }, CUE_RUN = { "step2" }, CUE_JUMP = { "swish" }, CUE_LAND = { "thud", "step2" },
     CUE_TICK     = { "tick" }, CUE_NUMBER = { "tock", "coin" },
+    CUE_REACH    = { "cloth" }, CUE_TAKE = { "clink", "chain", "chain2" }, CUE_PUT = { "chain", "cloth", "clink" },      -- the golden handle: his hand at the pocket, out of it, back into it
     CUE_POUR     = { "gurgle", "slosh", "chain" }, CUE_TIGHT = { "tight", "chain2" }, CUE_MELT = { "gulp" },
     CUE_GO       = { "close", "swish2" }, CUE_GONE = { "close", "gulp" }, CUE_THERE = { "snap", "snap2" },
     CUE_BITE     = { "shred", "weight", "rip" }, CUE_SLAM = { "long1", "weight", "weight2", "hack" },
@@ -251,24 +285,27 @@ local CONFIG = {
     CUE_BUTTON   = { "tick", "chain" },
 
     -- HIS PICTURES in the save: { piece, picture, drawing order }. The higher the number, the further in front
-    -- (a second number: his far forearm in front of his chest, or a weapon behind his head)
+    -- (a second number: his far forearm in front of his chest, his upper arm behind his hand when that one is at his breast pocket, or a weapon behind his head)
+    -- head_m = the other side of his face: he looks to the left. chest_in = his chest while the golden handle is in its pocket
     PIECES = {
-        { "hand_far", "hand_far", 5700, 5820 }, { "elbow_far", "elbow_far", 5702, 5822 }, { "fore_far", "fore_far", 5705, 5825 }, { "arm_far", "arm_far", 5710 },
+        { "hand_far", "hand_far", 5700, 5820 }, { "palm", "palm", 5701, 5821 }, { "elbow_far", "elbow_far", 5702, 5822 }, { "fore_far", "fore_far", 5705, 5825 }, { "arm_far", "arm_far", 5710 },
         { "foot_far", "foot_far", 5715 }, { "knee_far", "knee_far", 5717 }, { "shin_far", "shin_far", 5720 }, { "thigh_far", "thigh_far", 5725 },
         { "foot", "foot", 5730 }, { "knee", "knee", 5732 }, { "shin", "shin", 5735 }, { "thigh", "thigh", 5740 }, { "waist", "waist", 5745 }, { "belly", "belly", 5750 },
-        { "head", "head", 5770 }, { "chest", "chest", 5775 }, { "handle", "handle", 5850 }, { "hand", "hand", 5855 }, { "elbow", "elbow", 5857 }, { "fore", "fore", 5860 }, { "arm", "arm", 5865 },
+        { "head", "head", 5770 }, { "head_m", "head_m", 5771 }, { "chest_in", "chest_in", 5774 }, { "chest", "chest", 5775 }, { "handle", "handle", 5850 }, { "hand", "hand", 5855, 5728 }, { "elbow", "elbow", 5857 }, { "fore", "fore", 5860 }, { "arm", "arm", 5865, 5845 },
+        { "run", "run", 5776 },         -- (all of him but his head as one picture: the run)
     },
     -- the effects: { name, picture, drawing order of the first one (each further one 10 more), how many }
     FX = {
         { "night", "night", 5400, 1 }, { "floor", "night", 5401, 1 }, { "disc", "disc", 5410, 1 }, { "ringB", "ringB", 5420, 1 }, { "smoke", "smoke", 5430, 2 },
         { "flame1", "flame1", 5451, 1 }, { "flame2", "flame2", 5452, 1 }, { "flame3", "flame3", 5453, 1 }, { "flame4", "flame4", 5454, 1 },
-        { "c_run", "c_run", 5460, 2 }, { "c_cut", "c_cut", 5480, 2 }, { "c_stand", "c_stand", 5500, 1 }, { "feather", "feather", 5510, 1 }, { "bolt", "bolt", 5520, 2 },
-        { "cutK", "cutK", 5540, 2 }, { "rib1", "rib1", 6000, 2 }, { "rib2", "rib2", 6020, 1 }, { "flakes", "flakes", 6030, 2 },
-        { "blood", "blood", 6050, 8 }, { "gore1", "gore1", 6131, 1 }, { "gore2", "gore2", 6132, 1 }, { "gore3", "gore3", 6133, 1 }, { "gore4", "gore4", 6134, 1 },
+        { "c_run", "c_run", 5460, 2 }, { "c_stand", "c_stand", 5490, 1 }, { "feather", "feather", 5500, 1 }, { "whirlB", "whirlB", 5510, 1 }, { "pain", "pain", 5520, 1 },
+        { "cutK", "cutK", 5530, 1 }, { "rib1", "rib1", 6000, 1 }, { "base", "base", 6010, 1 }, { "whirlF", "whirlF", 6020, 1 }, { "flakes", "flakes", 6030, 2 },
+        { "blood", "blood", 6050, 7 }, { "gore1", "gore1", 6131, 1 }, { "gore2", "gore2", 6132, 1 }, { "gore3", "gore3", 6133, 1 }, { "gore4", "gore4", 6134, 1 },
         { "ringF", "ringF", 6140, 1 }, { "shock", "shock", 6150, 2 },
-        -- (the big lights lie behind him and his weapon, so that both stand out dark against them)
-        { "blast", "blast", 5560, 1 }, { "thrust", "thrust", 5570, 2 }, { "cutA", "cutA", 5590, 2 }, { "cutB", "cutB", 5610, 2 },
-        { "sparks", "sparks", 6240, 2 }, { "glow", "glow", 6260, 2 }, { "star", "star", 6280, 2 }, { "mark", "mark", 6300, 1 }, { "giant", "giant", 6310, 1 },
+        -- (the big lights and the chips of light lie behind him and his weapon, so that both stand out dark against them)
+        { "cutM", "cutM", 5550, 1 }, { "blast", "blast", 5570, 1 }, { "split", "split", 5580, 1 }, { "thrust", "thrust", 5590, 2 }, { "cutA", "cutA", 5610, 2 }, { "cutB", "cutB", 5630, 1 },
+        { "bolt", "bolt", 5640, 2 }, { "sparks", "sparks", 6220, 2 }, { "glow", "glow", 5475, 2 }, { "needle", "needle", 6260, 2 }, { "star", "star", 6280, 2 },
+        { "mark", "mark", 6300, 1 }, { "giant", "giant", 6310, 1 },
         { "n1", "n1", 6320, 1 }, { "n2", "n2", 6330, 1 }, { "n3", "n3", 6340, 1 }, { "n4", "n4", 6350, 1 }, { "n5", "n5", 6360, 1 }, { "n6", "n6", 6370, 1 }, { "n7", "n7", 6380, 1 }, { "n8", "n8", 6390, 1 },
         { "n9", "n9", 6400, 1 },
         -- the liquid weapons: three moments in which each one takes its shape, and the finished one (w8e = the whip stretched out). They lie in front of his body, behind the handle and his fingers

@@ -64,8 +64,8 @@ do
 end
 
 ---------------------------------------------------------------------
--- 28. AT 0 HEALTH he sways, falls on his back over his heels and lies still. He never lets go of the handle: the black liquid runs out of it and spreads under him. Any button, and he
---     sinks into the ink and stands up out of it as if nothing had happened
+-- 28. AT 0 HEALTH he sways, falls on his back over his heels and lies still. The black liquid runs out of the golden handle (in his hand, or in his breast pocket) and spreads under him.
+--     Any button, and he sinks into the ink and stands up out of it as if nothing had happened
 ---------------------------------------------------------------------
 do
     local D = { a = 0, c = 1, s = 0, px = -10, dx = 0, dy = 0 }           -- how far he has fallen (see K.fallen)
@@ -111,8 +111,9 @@ do
             end
             if S.fell then
                 S.fell = nil
+                S.out, S.reach = false, 0                   -- (the handle is back in his pocket)
                 local x, y = S.A.x, S.A.y
-                K.ring(x, y + 0.75, 0.95, 0.75, 0, 0.16, 0.20, 0.08, true, true, 0, 0.95)
+                K.whirl(0.20)
                 K.flakesAt(x, y + 0.9, 2.0, 0.55)
                 T.snap = true
             end
@@ -138,7 +139,7 @@ do
         -- THE POSE, as if he still stood: his head sinks, his knees give, then his arms fly up; on the ground one of them lies beyond his head and one knee stands up
         local e, g = easeIO(u * 1.1), clamp(z / 0.14, 0, 1)
         T.st, T.deep = 1, 5
-        T.over, T.behind, T.low, T.turn, T.away = nil, nil, nil, nil, nil
+        T.over, T.behind, T.low, T.turn, T.away, T.open, T.pocket, T.reach = nil, nil, nil, nil, nil, nil, nil, nil
         T.lean, T.look = lerp(lerp(0, 10, sway), 0, e), 0.4
         T.drop = lerp(lerp(0, 16, sway), 0, e)
         T.nod = lerp(lerp(0, -22, sway), 14, e)
@@ -172,7 +173,7 @@ do
         -- the liquid runs out of his handle
         if z > 0.2 and Q.drip < 4 and z > 0.2 + 0.18 * Q.drip then
             Q.drip = Q.drip + 1
-            local hx, hy = at((J.ox or 0) + 2, J.oy or 200)
+            local hx, hy = at(S.out and (J.ox or 0) + 2 or (J.px or 0), S.out and J.oy or J.py or 170)
             K.bleed(hx, hy, 1, -S.face, -0.2, 0.08, K.INK)
         end
         if CONFIG.REVIVE_TIME > 0 and z > CONFIG.REVIVE_TIME then K.revive("by himself") end

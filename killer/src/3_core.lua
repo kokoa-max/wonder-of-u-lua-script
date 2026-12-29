@@ -209,7 +209,6 @@ local K = {}                        -- Outis' own functions (a table keeps the c
 function K.rootsAnew() ROOT, nROOT = {}, 0 end      -- (a limb that was cut off is no part of that body any more: who belongs to whom is asked again)
 local D2R = pi / 180
 local PXM = CONFIG.PX               -- metres for one picture pixel
-local SC = PXM / TEXEL / 2          -- the size of a sprite whose picture is stored twice as big
 local S = {
     t = 0, dt = 0.017, frame = 0, half = 0, key = nil,      -- frame counts every second picture (about 30 a second)
     real = 0, stop = nil,               -- the game's own clock (t is his: it stands still in a hit stop); how long that still goes on

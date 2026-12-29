@@ -65,7 +65,7 @@ for i, n in enumerate((6, 2, 3, 1, 7, 5, 4, 8, 9)):                        # fro
     big = Image.new("RGBA", (1400, 1400), (0, 0, 0, 0)); h = Image.new("RGBA", (1400, 1400), (0, 0, 0, 0)); big.paste(im, (700 + int(corner[0]), 700 + int(corner[1])))
     if math.cos(a) < 0 and n in (9, 2): big = big.transpose(Image.FLIP_TOP_BOTTOM)
     big = big.rotate(math.degrees(a), Image.NEAREST).resize((int(1400 * g),) * 2, Image.NEAREST); d_ = 62; x0, y0 = c[0] + math.cos(a) * d_, c[1] - math.sin(a) * d_; lay(I, outline(big.crop(big.getbbox()), (214, 226, 255), 1), x0 + (big.getbbox()[0] + big.getbbox()[2]) / 2 - big.width / 2, y0 + (big.getbbox()[1] + big.getbbox()[3]) / 2 - big.height / 2)
-m = him(poses.STAND, 3); lay(I, outline(m, (240, 186, 52), 3), 256, 250 + m.height / 2 - 128)
+m = him(poses.IDLE, 3); lay(I, outline(m, (240, 186, 52), 3), 256, 250 + m.height / 2 - 128)
 d = ImageDraw.Draw(I); f = ImageFont.truetype(BOLD, 78); w = d.textlength("OUTIS", font=f); d.text((256 - w / 2, 412), "OUTIS", font=f, fill=(*GOLDEN, 255), stroke_width=9, stroke_fill=(*INK, 255))
 d.rectangle((0, 0, N - 1, N - 1), outline=(*INK, 255), width=12); d.rectangle((8, 8, N - 9, N - 9), outline=(*GOLDEN, 255), width=6)
 I.save(os.path.join(TEX, "save_icon.png"))

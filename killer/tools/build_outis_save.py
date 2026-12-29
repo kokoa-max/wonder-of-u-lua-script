@@ -24,7 +24,7 @@ SOUND_LIMIT = float(one(r"\bSOUND_LIMIT\s*= (\d+)"))
 def size_of(name): return tuple(float(v) for v in one(r"\b" + name + r"\s*= \{([^}]*)\}").split(",")[:2])
 TRIG_LIVING, TRIG_ALL = size_of("TRIG_LIVING"), size_of("TRIG_ALL")
 # his pictures: { drawing order, picture }, the same lists the script reads (a last number, if there is one, is the place a picture takes when it lies behind something: only the script needs it)
-pics = [(int(o), t) for k, t, o in re.findall(r'\{ "(\w+)", "(\w+)", (\d+)(?:, \d+)? \}', section("PIECES"))]; assert len(pics) == 21, len(pics)
+pics = [(int(o), t) for k, t, o in re.findall(r'\{ "(\w+)", "(\w+)", (\d+)(?:, \d+)? \}', section("PIECES"))]; assert len(pics) == 25, len(pics)
 body = len(pics)
 for k, t, o, n in re.findall(r'\{ "(\w+)",\s*"(\w+)",\s*(\d+), (\d+)(?:, \d+)? \}', section("FX")): pics += [(int(o) + i * 10, t) for i in range(int(n))]
 others = {int(v) for v in re.findall(r'\{ "\w+",\s*"\w+",\s*\d+, (\d{4}) \}', section("PIECES"))} | {int(v) for v in re.findall(r'\{ "\w+",\s*"\w+",\s*\d+, \d+, (\d{4}) \}', section("FX"))}

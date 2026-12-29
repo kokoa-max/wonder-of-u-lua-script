@@ -592,7 +592,7 @@ end
 ---------------------------------------------------------------------
 -- 14b. THE CAMERA. A hit makes it tremble for `time` seconds, and a big one also pushes it along the way of the cut: it shoots off and swings back. What that adds is taken off
 --      again in the next picture, so you can still move the camera yourself meanwhile. (While it follows something it cannot be moved: then nothing trembles.) For the
---      WHITE CUT he takes it: K.camTake, then K.camTo in every picture; K.camBack brings it back to where you had it
+--      last cut of the golden phase he takes it: K.camTake, then K.camTo in every picture; K.camBack brings it back to where you had it
 ---------------------------------------------------------------------
 do
     local C = { ox = 0, oy = 0, p = 0, till = -9, kx = 0, ky = 0, kT = -9, askT = -9, zT = -9, big = 1, fol = false, on = false }
@@ -626,13 +626,42 @@ do
         local z = ask("getZoom")
         if not (fin(x) and fin(y) and fin(z)) or z < 0.05 then return nil end
         x, y = x - C.ox, y - C.oy
+        C.pT, C.pS = nil, nil
         if not C.on then C.on, C.x0, C.y0, C.z0 = true, x, y, z end     -- (it was still on its way back: then it goes back to the same old place)
         C.x, C.y, C.z, C.ox, C.oy, C.back, C.limit = x, y, z, 0, 0, nil, S.real + most
         return { x = x, y = y, z = z }
     end
+    -- A HIT PUNCHES THE CAMERA NEARER: at once so many times as near (f), towards the place (hx, hy) where it hit; there it stays for `stay` seconds and glides back. However many hits come one
+    -- after the other: it always goes back to where you had it
+    function K.punch(hx, hy, f, stay)
+        f = 1 + (f - 1) * CONFIG.PUNCH
+        if f < 1.02 or not (fin(hx) and fin(hy)) or (C.on and not C.pT) then return end     -- (in the last cut the camera has other things to do)
+        if not C.pT then
+            if not K.camTake(3) then return end
+            local fol = ask("isFollowing")
+            C.pk, C.still, C.hx, C.hy, C.pf = 0, fol == 1 or fol == true, hx, hy, f         -- (still: the game itself follows somebody; then only the zoom changes)
+        end
+        C.pT, C.stay, C.toX, C.toY, C.toF, C.limit = S.real, stay, hx, hy, f, S.real + 3
+    end
+    local function punchStep(t)
+        local dt = clamp(t - (C.pS or t), 0, 0.05)
+        C.pS = t
+        local on = t - C.pT < 0.05 + C.stay
+        C.pk = clamp(C.pk + (on and dt / 0.045 or -dt / CONFIG.PUNCH_BACK), 0, 1)
+        local q = min(1, dt / 0.05)
+        C.hx, C.hy, C.pf = lerp(C.hx, C.toX, q), lerp(C.hy, C.toY, q), lerp(C.pf, C.toF, q)
+        local k = 1 + (C.pf - 1) * (on and C.pk or easeIO(C.pk))
+        C.z = C.z0 / k
+        if not C.still then C.x, C.y = C.hx + (C.x0 - C.hx) / k, C.hy + (C.y0 - C.hy) / k end
+        if not on and C.pk <= 0 then C.pT, C.pS, C.on, C.x, C.y, C.z = nil, nil, false, C.x0, C.y0, C.z0 end
+    end
     function K.camTo(x, y, z) if C.on and not C.back and fin(x) and fin(y) and fin(z) then C.x, C.y, C.z = x, y, clamp(z, 0.05, 60) end end
     function K.camBack(time)
-        if C.on and not C.back then C.back, C.bT, C.x1, C.y1, C.z1 = S.real, max(0.01, time), C.x, C.y, C.z end
+        if not C.on or C.back or C.pT then return end
+        C.back, C.bT, C.x1, C.y1, C.z1 = S.real, max(0.01, time), C.x, C.y, C.z
+        -- (he has fought his way out of what you saw: then it comes to rest where he is, as near as you had it)
+        if S.A.x and abs(S.A.x - C.x0) > 1.3 * C.z0 then C.x0 = S.A.x end
+        if S.A.y and abs(S.A.y + 1 - C.y0) > 0.9 * C.z0 then C.y0 = S.A.y + 0.6 * C.z0 end
     end
     -- what it really shows now (perhaps the game does not let it go everywhere): the middle, and half the height
     function K.camSee()
@@ -645,7 +674,7 @@ do
     function K.camGoal() if C.on then return C.x, C.y, C.z end end
     function K.camNow()                                     -- (the chip stops: at once)
         if C.on then
-            C.on = false
+            C.on, C.pT, C.pS = false, nil, nil
             pcall(camera.setZoom, C.z0); pcall(camera.setPosition, C.x0, C.y0)
         elseif C.ox ~= 0 or C.oy ~= 0 then
             local x, y = ask("getPosition")
@@ -667,6 +696,14 @@ do
             nx, ny = (C.kx * k + rand(-p, p)) * C.big, (C.ky * k + rand(-p, p)) * C.big
         end
         if C.on then
+            if C.pT then
+                punchStep(t)
+                BUD.n = BUD.n + 2
+                if not C.still then pcall(camera.setPosition, C.x + (C.on and nx or 0), C.y + (C.on and ny or 0)) end
+                pcall(camera.setZoom, C.z)
+                C.ox, C.oy = 0, 0
+                return
+            end
             if t > C.limit then K.camBack(0.35) end         -- (he forgot it)
             if C.back then
                 local k = easeIO((t - C.back) / C.bT)

@@ -1,4 +1,4 @@
-"""One picture with all nine weapons in his hands: how he gets ready, how he strikes (and how he shows the needle sword afterwards), and his sharp knee and elbow from near.
+"""One picture with all nine weapons in his hands: how he gets ready and how he strikes.
 usage: python sheet_poses.py <out.png> [pixels per pixel of his, 2]"""
 import math, sys, os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import poses, hold, rig, weapons
@@ -20,7 +20,7 @@ for row in ROWS:
     L = []; x = 0
     for g in row:
         if g == "joints": pics = [joint("knee", 95), joint("elbow", 95)]; name = "sharp knee, sharp elbow"
-        else: pics = [figure(g[0], k) for k in g[1:]]; name = "%s  %s" % (str(g[0]).strip("b"), weapons.NAMES[poses.weapon(g[0])] + (" (another move)" if "b" in str(g[0]) else ""))
+        else: pics = [figure(g[0], k) for k in g[1:] if k in poses.MOVES[g[0]]]; name = "%s  %s" % (str(g[0]).strip("b"), weapons.NAMES[poses.weapon(g[0])] + (" (another move)" if "b" in str(g[0]) else ""))
         L.append((x, name, pics)); x += sum(p.width for p in pics) + GAP * (len(pics) - 1) + BETWEEN
     lines.append((L, x - BETWEEN, max(p.height for _, name, pics in L for p in pics if "sharp" not in name)))
 W = max(w for _, w, _ in lines) + 2 * BETWEEN; o = Image.new("RGB", (W, sum(h + TOP + FLOOR for _, _, h in lines)), BG); d = ImageDraw.Draw(o); y0 = 0

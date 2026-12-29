@@ -12,11 +12,14 @@ from PIL import Image, ImageDraw, ImageOps
 SRC, OUT, SHP = sys.argv[1:4]
 os.makedirs(OUT, exist_ok=True)
 W, H, BIG = 84, 262, 2
-HEAD, CHEST, MIDDLE, ARM, HANDLE = "24", "25", "26", "18", "23"       # numbers of the pictures he wears
+HEAD, MIRRORED, CHEST, POCKET, MIDDLE, ARM, OPEN, HANDLE = "35", "36", "25", "37", "26", "18", "38", "23"      # numbers of the pictures he wears: his head, the other side of it (when he looks to the left),
+# his chest, the same with the golden handle in its pocket, his middle, his arm, his open hand, the handle
+FINE = 3                                            # his heads and the chest with the handle are drawn three times as fine as the rest
 THIGH, SHIN, FOOT = "31", "32", "33"                # his redrawn leg: the thigh is 5 pixels longer than the first one, the shin 3 shorter
 STRANDS = "22"                                      # the light strands in the hair of picture 24 are dark: there he has the hair of this picture (also the user's own drawing)
 AT = {"01": (53, 25), "02": (47, 50), "03": (49, 80), "04": (51, 97), "05": (53, 113), "06": (52, 151), "07": (52, 220), "08": (49, 58), "09": (50, 91), "10": (53, 130)}
 AT.update({"22": AT["01"], "18": AT["08"], "24": (52, 25), "25": (46, 49), "26": (48, 81)})        # 24 to 26: found pixel for pixel in the new whole picture 27
+AT.update({"35": AT["24"], "36": AT["24"], "37": (47, 50)})          # found pixel for pixel on the pictures they take the place of
 AT.update({"31": (53, 113), "32": (52, 155), "33": (52, 221)})      # the new leg: found pixel for pixel in the whole picture 30
 GROUND = 233                                        # the row under his soles
 JOINT = {"neck": (62, 50), "chest": (62, 81), "belly": (62, 98), "hip": (62, 112), "leg": (62, 104), "knee": (60, 155), "ankle": (58, 222), "shoulder": (57, 65), "elbow": (57, 92), "wrist": (58, 130), "grip": (60, 138)}
@@ -46,13 +49,28 @@ def turn(upper, joint):
     x, y = JOINT[joint]; a = np.array(upper); at = np.nonzero(a[y - 2, :, 3])[0]; yy, xx = np.mgrid[0:H, 0:W]; r = np.where(xx < x, x - at[0], at[-1] + 1 - x); a[(xx - x + .5) ** 2 + (yy - y + .5) ** 2 > r ** 2] = 0; return Image.fromarray(a, "RGBA")
 def quiet(im, other):
     """light grey hair pixels take the darker shade of the other picture; nothing else changes"""
-    a, b = np.array(im), np.array(other).astype(int); c = a.astype(int); grey = lambda v: v[..., :3].max(2) - v[..., :3].min(2) <= 8; m = (a[..., 3] > 0) & (b[..., 3] > 0) & grey(c) & grey(b) & (c[..., :3].sum(2) > b[..., :3].sum(2) + 30) & (np.arange(H)[:, None] < AT[HEAD][1] + 10); a[m] = b[m]; return Image.fromarray(a, "RGBA")
+    a, b = np.array(im), np.array(other).astype(int); c = a.astype(int); grey = lambda v: v[..., :3].max(2) - v[..., :3].min(2) <= 8; m = (a[..., 3] > 0) & (b[..., 3] > 0) & grey(c) & grey(b) & (c[..., :3].sum(2) > b[..., :3].sum(2) + 30) & (np.arange(H)[:, None] < AT["24"][1] + 10); a[m] = b[m]; return Image.fromarray(a, "RGBA")
+def fine(im): return im.resize((im.width * FINE, im.height * FINE), Image.NEAREST)
+def layer3(p):
+    o = Image.new("RGBA", (W * FINE, H * FINE), (0, 0, 0, 0)); o.alpha_composite(PIC[p], (AT[p][0] * FINE, AT[p][1] * FINE)); a = np.array(o); a[a[..., 3] >= 250, 3] = 255; return Image.fromarray(a, "RGBA")
+def dark(im, forehead=True):
+    """the light strands of his new heads: dark, like in the head before them (the user's decision). Grey pixels of his hair only: skin, eye and the burn stay as they are"""
+    a = np.array(im); c = a.astype(int); y0 = AT["24"][1] * FINE; row = np.arange(H * FINE)[:, None] - y0; v = c[..., :3].mean(2)
+    m = (a[..., 3] > 0) & (c[..., :3].max(2) - c[..., :3].min(2) <= 14) & (v > 52) & (row < 39)
+    if forehead:
+      for y in range(y0 + 24, H * FINE):            # (what is light further down is hair only when it goes on from a strand above it: the skin between his hair and the burn is light too)
+        m[y] &= m[y - 1] | (m[y - 3] & m[y - 2])
+    k = 34 + (v - 52) * .24; a[m, 0], a[m, 1], a[m, 2] = (k[m]).round(), (k[m] + 1).round(), k[m].round(); return Image.fromarray(a, "RGBA")
 SHAPES = {}
 def save(name, o, pad=2, **joints):
     b = o.getbbox(); b = (b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad)
     c = Image.new("RGBA", (b[2] - b[0], b[3] - b[1]), (0, 0, 0, 0)); c.alpha_composite(o.crop((max(0, b[0]), max(0, b[1]), min(W, b[2]), min(H, b[3]))), (max(0, -b[0]), max(0, -b[1]))); c = bleed(c)
     c.resize((c.width * BIG, c.height * BIG), Image.NEAREST).save(os.path.join(OUT, name + ".png"))
     SHAPES[name] = {"w": c.width, "h": c.height, "x": b[0], "y": b[1], **{k: (JOINT[v][0] - b[0], JOINT[v][1] - b[1]) for k, v in joints.items()}}
+def save3(name, o, pad=2, **joints):
+    """the same for a picture that is three times as fine"""
+    x0, y0, x1, y1 = o.getbbox(); b = (x0 // FINE - pad, y0 // FINE - pad, -(-x1 // FINE) + pad, -(-y1 // FINE) + pad); c = bleed(o.crop(tuple(v * FINE for v in b)), 6); c.save(os.path.join(OUT, name + ".png"))
+    SHAPES[name] = {"w": b[2] - b[0], "h": b[3] - b[1], "x": b[0], "y": b[1], "fine": FINE, **{k: (JOINT[v][0] - b[0], JOINT[v][1] - b[1]) for k, v in joints.items()}}
 def far(im, k=0.62):
     """the arm and the leg on the far side: the same drawing, darker"""
     a = np.array(im).astype(float); a[..., :3] *= k; return Image.fromarray(np.round(a).astype(np.uint8), "RGBA")
@@ -71,8 +89,11 @@ thigh = under(layer(THIGH), under(round_knee, top)); shin = under(layer(SHIN), r
 foot = under(layer(FOOT), disc(JOINT["ankle"], 6, (20, 22, 26)))        # (a dark sock, so no gap opens between shoe and trousers)
 E = inside(disc(JOINT["elbow"], 7), under(layer(ARM), layer("09")))     # (the elbow filler never sticks out of his own sleeve)
 arm = under(layer(ARM), under(inside(layer("09"), E), E)); fore = under(layer("09"), under(inside(layer(ARM), E), E)); hand = layer("10")
-save("head", quiet(layer(HEAD), layer(STRANDS)), at="neck")
+save3("head", dark(layer3(HEAD)), at="neck"); save3("head_m", dark(layer3(MIRRORED), False), at="neck")
 save("chest", layer(CHEST), at="chest", neck="neck", shoulder="shoulder")
+save3("chest_in", under(layer3(POCKET), fine(layer(CHEST))), at="chest", neck="neck", shoulder="shoulder")     # (one column and one row of the chest are missing in the new picture: there the first one is behind it)
+g = PIC[OPEN].rotate(180); c = Image.new("RGBA", (g.width + 4, g.height + 4), (0, 0, 0, 0)); c.alpha_composite(g, (2, 2)); c = bleed(c); c.resize((c.width * BIG, c.height * BIG), Image.NEAREST).save(os.path.join(OUT, "palm.png"))
+SHAPES["palm"] = {"w": c.width, "h": c.height, "at": (6, 3), "grip": (7, 11)}      # his open hand hangs down from the wrist, the thumb in front (drawn with the fingers up)
 save("belly", under(layer(MIDDLE), turn(layer(CHEST), "chest")), at="belly", chest="chest")
 save("waist", under(layer("04"), turn(layer(MIDDLE), "belly")), at="hip", belly="belly")
 for side, f in (("", lambda i: i), ("_far", far)):
@@ -80,20 +101,27 @@ for side, f in (("", lambda i: i), ("_far", far)):
     save("arm" + side, f(plain(arm)) if side else arm, at="shoulder", elbow="elbow"); save("fore" + side, f(fore), at="elbow", wrist="wrist")
     save("hand" + side, far(hand, 0.8) if side else hand, at="wrist", grip="grip")
 # ---------------------------------------------------------------- the sharp corners of a bent knee and elbow: triangles of his own cloth, point on top. "edge" = how far the outer edge of the upper and of the lower piece is from the joint, "far" = how far the point may go
-def corner(inner, spots=()):
+def corner(inner):
     w, h, rim = 40, 24, 2; a = np.zeros(((h + 2 * rim) * BIG, (w + 2 * rim) * BIG, 4), np.uint8); r = rim * BIG
     for y in range(h * BIG):
         half = (y + .5) * w / (2 * h)
         for x in range(w * BIG):
             d = half - abs(x + .5 - w * BIG / 2)
             if d < 0: continue
-            col = CLOTH if d < 5 else inner                               # a dark line along both edges, inside the colour of his folds
+            col = CLOTH if d < 5 else inner
             a[y + r, x + r] = (*col, 255)
-    im = Image.fromarray(a, "RGBA"); d = ImageDraw.Draw(im)
-    for (x, y, ww, hh, c) in spots: d.rectangle((r + x, r + y, r + x + ww - 1, r + y + hh - 1), fill=c + (255,))
-    b = np.array(im).astype(float); b = np.array(bleed(im, 6)); return Image.fromarray(b, "RGBA")
+    return bleed(Image.fromarray(a, "RGBA"), 6)
 LIGHT, MIDTONE, BLACK = (68, 74, 74), (53, 59, 59), (2, 3, 3)
-CORNER = {"knee": (corner(CLOTH), (9, 7), 14.5), "elbow": (corner(LIGHT, ((34, 34, 12, 3, MIDTONE), (30, 41, 22, 3, CLOTH), (40, 28, 5, 3, MIDTONE))), (7, 7), 12.0)}
+# the folds in the corner of his sleeve, from the point (first row) to the bend (last row): c = cloth, m and l = his two greys, b = black. They run towards the point, like the ones round his elbow
+FOLDS = ["cc", "cccc", "ccccc", "cccmccc", "ccmmcccbc", "cbcmmccbcc", "cbccmlmccbcc", "ccbcmmlmccbccc", "ccbbcmllmmccbbcc", "cccbccmllmmcccbccc", "ccccbcmmlllmmccbbccc", "cmccbccmmllmmmcccbccc"]
+def sleeve():
+    """the corner with the folds painted into it, every one of them as big as one of his pixels is there"""
+    im = corner(CLOTH); d = ImageDraw.Draw(im); r, z = 2 * BIG, 2 * BIG; mid = im.width / 2; tone = {"m": MIDTONE, "l": LIGHT, "b": BLACK}
+    for k, row in enumerate(FOLDS):
+        for i, c in enumerate(row):
+            if c != "c": x = mid + (i - len(row) / 2) * z; d.rectangle((x, r + k * z, x + z - 1, r + k * z + z - 1), fill=tone[c] + (255,))
+    return im
+CORNER = {"knee": (corner(CLOTH), (9, 7), 14.5), "elbow": (sleeve(), (7, 7), 12.0)}
 for n, (im, edge, most) in CORNER.items():
     for side in ("", "_far"): (far(im) if side else im).save(os.path.join(OUT, n + side + ".png")); SHAPES[n + side] = {"w": 44, "h": 28, "tri": (40, 24), "edge": edge, "most": most, "at": (22, 2)}
 # ---------------------------------------------------------------- the handle: turned round, so that the chain lies over his knuckles; the middle of its tube is where he holds it, the opening is on top

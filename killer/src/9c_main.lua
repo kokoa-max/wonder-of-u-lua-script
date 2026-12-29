@@ -67,8 +67,8 @@ local function tick()
     local dt = real - S.real
     if dt <= 0 or dt > 0.25 then dt = 1 / 60 end        -- (the clock was set back, or the game stood still for a while)
     S.real = real
-    -- THE HIT STOP: when his weapon bites, his own clock (S.t) stands still for a moment. He and his cuts stay like a picture; only the sound, the
-    -- camera, the flames and your buttons go on
+    -- THE HIT STOP: when his weapon bites, his own clock (S.t) stands still for a moment. He and his cuts stay like a picture; only the light where it bites, the
+    -- sound, the camera, the flames and your buttons go on
     if S.stop then
         S.stop = S.stop - dt
         if S.stop > 0 then
@@ -79,6 +79,7 @@ local function tick()
                 run("controls", K.controlStep); run("sound", updateSound)
             end
             S.dt = min(dt, 0.05)
+            run("light", K.lightStep)
             run("camera", K.shakeStep)
             run("flames", K.flameStep, S.dt)
             return
@@ -121,7 +122,9 @@ local function tick()
     run("pose", K.basePose)
     run("idle", K.idlePose)
     if not run("action", K.actStep) then pcall(K.breakOff); S.face, S.hidden, S.up = S.face or 1, false, 0 end       -- (something went wrong in a move: he drops it and stands there, ready again)
+    run("pocket", K.pocketStep)
     run("hurt", K.hurtPose)
+    run("run", K.runStep)
     run("joints", K.solve)
     run("draw", K.drawBody)
     run("colour", K.tintStep)

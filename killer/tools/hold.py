@@ -26,6 +26,9 @@ def mix(a, b, t):
     for k in ("drop", "lean", "look", "hand", "fhand", "aim"): o[k] = a[k] + (b[k] - a[k]) * t
     for k in ("front", "back", "grip", "other"): o[k] = tuple(u + (v - u) * t for u, v in zip(a[k], b[k]))
     return o
+def free(d):
+    """his far hand is open when it has nothing to do: not on the weapon, not in his pocket, no fist (1; -1 = the thumb on the other side; 0 = closed)"""
+    return d.get("open", 1 if "other" in d and not ("on" in d or "pic" in d or d.get("fist") or tuple(d["other"]) == (6, 13)) else 0)
 def make(d):
     """d = one entry of POSES -> all angles"""
     l = d.get("lean", 0); spine = dict(waist=-l * .62, belly=-l * .22, chest=-l * .16, head=l * d.get("look", .85))        # lean = degrees he bends forward; his head keeps looking ahead
@@ -33,7 +36,10 @@ def make(d):
     if "grip" in d: p = bend(p, d["grip"], False, d.get("hand", 0))
     if "on" in d: a = to(d["aim"]); g = d["grip"]; p = bend(p, (g[0] + a[0] * (REACH + d["on"]), g[1] + a[1] * (REACH + d["on"])), True, d.get("fhand", 0))
     elif "other" in d: p = bend(p, d["other"], True, d.get("fhand", 0))
-    for k in ("aim", "turn", "over", "behind"): p[k] = d.get(k, 0)
+    if "farm" in d: p["farm"], p["ffore"], p["fhand"], p["fshort"] = d["farm"]        # his far arm given as angles: upper arm, forearm, hand, and how much shorter the forearm is seen
+    if "narm" in d: p["arm"], p["fore"], p["hand"], p["nshort"] = d["narm"]           # the same for his near arm
+    for k in ("aim", "turn", "over", "behind", "open", "pocket", "nohead", "inside", "nopen", "reach"): p[k] = d.get(k, 0)      # inside = 1: the handle is in his breast pocket, not in his hand. nopen = 1: his near hand is open too
+    p["open"] = free(d)
     return p
 def lay(canvas, im, corner, o, at, z, flip, aim, scale, turn=0):
     """im into the scene: corner = the picture's corner in weapon coordinates (x along the weapon, 0 = opening), scale = his pixels per picture pixel"""
@@ -52,7 +58,8 @@ def show(canvas, pose, at, z, n=0, q=1.0, flip=False, layer="hand", seed=0, flow
     blade = (lambda c, o, a, zz, f: lay(c, *picture(n, q, seed, flow), o, a, zz, f, aim, 1, turn)) if n and q > 0 else None
     def front(c, o, a, zz, f):
         if blade and layer == "hand": blade(c, o, a, zz, f)
+        if pose.get("inside"): return
         lay(c, LYING, (-HANDLE.height * SMALL, -MID[0] * SMALL), o, a, zz, f, aim, SMALL, turn)
-    ex = {"hand": front}
+    ex = {"fore" if pose.get("pocket") else "hand": front}      # (the hand in his pocket: the handle sticks out of it, in front of his trousers)
     if blade and layer != "hand": ex[layer] = blade
     return rig.draw(canvas, p, at, z, flip=flip, extra=ex, **more)
