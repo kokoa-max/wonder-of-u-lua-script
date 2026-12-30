@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------
 -- 19g. HIS TWO AURAS. tools/aura.py drew all of it: soft light and soft ink without outlines, always behind him.
---      GOLD, in his golden form: a web of light that hugs him and rises without an end. There are fourteen moments of it; three of them are always seen at once, each one moves up with the light
+--      GOLD, in his golden form: a web of light that hugs him and rises without an end. There are eight moments of it; three of them are always seen at once, each one moves up with the light
 --      while it comes and goes, so nothing ever jumps. The world round him gets dark, he stands in a ring of pale violet light, and one of the game's own lamps lights up what is near him.
 --      BLACK, only while he can use the red skill: ribbons of ink grow out of his back to all sides, turn a little, dissolve, and new ones come; ink smoke creeps over the ground, needles fly off,
 --      thin pale rays stand between the ribbons. When he shoots off they stay behind and dissolve there
@@ -59,7 +59,7 @@ do
     end
 
     -- THE GOLDEN LIGHT
-    local STEPS, LOOP, RISE = 14, 1.96, 171.2               -- (tools/aura.py: so many moments; one round takes so many seconds, and in it the light rises so many of his pixels)
+    local STEPS, LOOP, RISE = 8, 1.96, 171.2                -- (tools/aura.py: so many moments; one round takes so many seconds, and in it the light rises so many of his pixels)
     local G = { a = 0, t = 0, ox = 0, lean = 0, tall = 1, full = 1.35, on = false, i0 = -1 }
     local PIC = {}
     for i = 1, STEPS do PIC[i] = { kind = "aura" .. i } end
@@ -107,23 +107,23 @@ do
 
     -- THE LIGHT AT HIS FEET: a flat ring of pale violet light with a low curtain of rays that flickers
     local F = { a = 0, n = -1, now = nil, flip = 1, high = 1 }
-    local FOOT = { { kind = "foot1" }, { kind = "foot2" }, { kind = "foot3" } }
+    local FOOT = { { kind = "foot1" }, { kind = "foot2" } }
     local function foot(dt, want)
         if S.hidden or S.down or S.blank then want = 0 elseif S.air or S.up > 0.15 then want = want * 0.35 end
         if S.blank then F.a = 0 else F.a = F.a + clamp(want - F.a, -dt * 8, dt * 6) end
         if F.a < 0.03 then if F.now then off(F.now); F.now = nil end; return end
         local n = floor(S.real / 0.09)
         if n ~= F.n or not F.now then
-            local q = FOOT[n % 3 + 1]
+            local q = FOOT[n % 2 + 1]
             if F.now and F.now ~= q then off(F.now) end
-            F.n, F.now, F.flip, F.high = n, q, (n % 2 == 1) and -1 or 1, 1 + 0.12 * sin(1.9 * n)
+            F.n, F.now, F.flip, F.high = n, q, (n % 4 > 1) and -1 or 1, 1 + 0.12 * sin(1.9 * n)
         end
         if on(F.now) then pin(F.now, S.A.x + G.ox * 0.5, S.A.y, 0, PXM * F.flip, PXM * F.high, 1, 1, 1, 0.95 * min(1, F.a)) end
     end
 
     -- THE BLACK AURA
     local SILK = { "silk1", "silk2", "silk3" }
-    local WAY = { -10, 14, 38, 62, 86, 112, 138, 162, 190 }                     -- the way each ribbon grows (degrees, 0 = to the right, 90 = up)
+    local WAY = { -10, 27, 63, 99, 142, 188 }    -- the way each ribbon grows (degrees, 0 = to the right, 90 = up)
     local B = { a = 0, t = 0, on = false, half = 0, rx = 0, ry = 0 }
     local SLOT, INK = {}, { { kind = "creep1", d = 1, a = 0 }, { kind = "creep2", d = -1, a = 0 } }
     local THORN, RAYS = { kind = "thorn" }, { kind = "rays" }
@@ -138,7 +138,7 @@ do
         if not q.c then return end
         q.u, q.T, q.stay = u, rand(1.35, 1.75), false
         q.a0, q.turn = WAY[i] + rand(-9, 9), rand(-12, 12)
-        q.k, q.w = rand(0.92, 1.20), ((rand(0, 1) < 0.5) and -1 or 1) * rand(0.80, 1.10)
+        q.k, q.w = rand(0.92, 1.20), ((rand(0, 1) < 0.5) and -1 or 1) * rand(1.05, 1.40)
         q.x, q.y = B.rx, B.ry
     end
     local function ribbons(dt, grow, few)
@@ -201,7 +201,7 @@ do
         B.rx, B.ry = S.A.x + (S.fs or S.face) * (J.hx - 4) * PXM, S.A.y + S.up + (J.hy + 3) * PXM
         if want > 0 and not B.on then
             B.on, B.t = true, 0
-            for i = 1, seqLen(SLOT) do off(SLOT[i]); sprout(SLOT[i], i, (i * 4 % 9) / 9 * 0.62) end      -- (each one is at another point of its life)
+            for i = 1, seqLen(SLOT) do off(SLOT[i]); sprout(SLOT[i], i, (i * 3 % 7) / 7 * 0.62) end      -- (each one is at another point of its life)
             playCues(CONFIG.CUE_READY)
             K.flakesAt(S.A.x, S.A.y + 1.0, 2.6, 0.6)
             K.shake(0.05, 0.22)

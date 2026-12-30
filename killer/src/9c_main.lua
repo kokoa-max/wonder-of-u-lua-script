@@ -45,6 +45,7 @@ local function readStep() ON = K.walkerRead() end
 -- what does not have to happen for every picture: once every second one (about 30 times a second)
 local function slowSteps()
     run("claims", refreshClaims)
+    run("settle", settleStep)
     run("fire watch", K.fireWatch)
     run("spare", K.spareStep)
     run("devices", K.untouchable)
@@ -65,7 +66,7 @@ local function tick()
     if not real then return end
     if not S.key then S.key = tostring(math.random(1, 1e9)); S.real = real - 1 / 60; S.t, S.halfT = S.real, S.real; K.setForm((CONFIG.GOLDEN_FORM and CONFIG.START_GOLDEN) and 2 or 1); S.hp = K.fullHealth(); K.lock(CONFIG.START_READY) end
     local dt = real - S.real
-    if dt <= 0 or dt > 0.25 then dt = 1 / 60 end        -- (the clock was set back, or the game stood still for a while)
+    if dt <= 0 then dt = 1 / 60 elseif dt > CONFIG.LONGEST then dt = CONFIG.LONGEST end      -- (the clock was set back, or the game let him wait for a while: he makes up for a part of it)
     S.real = real
     -- THE HIT STOP: when his weapon bites, his own clock (S.t) stands still for a moment. He and his cuts stay like a picture; only the light where it bites, the
     -- sound, the camera, the flames and your buttons go on
@@ -125,7 +126,6 @@ local function tick()
     if not run("action", K.actStep) then pcall(K.breakOff); S.face, S.hidden, S.up = S.face or 1, false, 0 end       -- (something went wrong in a move: he drops it and stands there, ready again)
     run("pocket", K.pocketStep)
     run("hurt", K.hurtPose)
-    run("run", K.runStep)
     run("joints", K.solve)
     run("draw", K.drawBody)
     run("colour", K.tintStep)

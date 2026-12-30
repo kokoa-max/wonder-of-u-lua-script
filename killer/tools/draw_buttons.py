@@ -3,7 +3,7 @@ usage: python draw_buttons.py <textures folder>"""
 import math, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
-import poses, hold, liquid
+import poses, hold
 TEX = sys.argv[1]; os.makedirs(os.path.join(TEX, "buttons"), exist_ok=True); S = 256
 BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"; INK, GOLDEN, LIGHT, DARK = (14, 15, 24), (240, 186, 52), (255, 240, 168), (120, 78, 12)
 P = lambda n: Image.open(os.path.join(TEX, n + ".png")).convert("RGBA")
@@ -20,9 +20,9 @@ def name(im, text):
     d = ImageDraw.Draw(im); size = 44
     while d.textlength(text, font=ImageFont.truetype(BOLD, size)) > 142: size -= 1
     f = ImageFont.truetype(BOLD, size); w = d.textlength(text, font=f); d.text(((S - w) / 2, 206 - size * .95), text, font=f, fill=(255, 250, 232), stroke_width=5, stroke_fill=INK); return im
-def him(p, z=1.0, n=0, W=900, H=560, layer=None, q=1.0):
+def him(p, z=1.0, n=0, W=900, H=560, layer=None):
     """he in one of his poses, cut out"""
-    c = Image.new("RGBA", (int(W * z), int(H * z)), (0, 0, 0, 0)); hold.show(c, hold.make(p), (int(W * z / 2), int((H - 30) * z)), z, n, q, layer=layer or p.get("layer", "hand")); return c.crop(c.getbbox())
+    c = Image.new("RGBA", (int(W * z), int(H * z)), (0, 0, 0, 0)); hold.show(c, hold.make(p), (int(W * z / 2), int((H - 30) * z)), z, n, layer=layer or p.get("layer", "hand")); return c.crop(c.getbbox())
 def tint(im, c, al=1.0): a = np.array(im).astype(np.float32); a[..., :3] *= np.array(c); a[..., 3] *= al; return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
 def one(im, c, al=1.0): a = np.array(im); a[..., :3] = c; a[..., 3] = (a[..., 3] * al).astype(np.uint8); return Image.fromarray(a, "RGBA")
 def size(im, k): return im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS if k < 1 else Image.NEAREST)
@@ -54,13 +54,14 @@ for n, im in B.items(): im.save(os.path.join(TEX, "buttons", n + ".png"))
 # ---------------------------------------------------------------- the save's picture: he stands before a fan of all nine weapons
 N = 512; yy, xx = np.mgrid[0:N, 0:N].astype(np.float32); r = np.hypot(xx - 256, (yy - 236)) / 330; q = np.clip(r, 0, 1)[..., None]; o = np.zeros((N, N, 4), np.float32); o[..., :3] = np.array((232, 240, 255)) * (1 - q) ** 1.3 + np.array((34, 48, 92)) * (1 - (1 - q) ** 1.3); o[..., :3] = np.round(o[..., :3] / 10) * 10; o[..., 3] = 255
 I = Image.fromarray(np.clip(o, 0, 255).astype(np.uint8), "RGBA")
-f = P("feather").resize((620, 586), Image.NEAREST); lay(I, tint(f, (1, 1, 1), .30), 256, 230)
+f = P("buttons/fan").resize((620, 586), Image.NEAREST); lay(I, tint(f, (1, 1, 1), .30), 256, 230)
 c = (256, 250)
 for i, n in enumerate((6, 2, 3, 1, 7, 5, 4, 8, 9)):                        # from the left over his head to the right
-    a = math.radians((206, 176, 149, 121, 91, 64, 38, 8, -26)[i]); im, corner = hold.picture(n, 1.0); g = {1: .98, 7: .92, 9: .72, 8: .78, 5: 1.10, 4: 1.16, 3: 1.02, 2: 1.35, 6: 1.10}[n]
-    big = Image.new("RGBA", (1400, 1400), (0, 0, 0, 0)); h = Image.new("RGBA", (1400, 1400), (0, 0, 0, 0)); big.paste(im, (700 + int(corner[0]), 700 + int(corner[1])))
-    if math.cos(a) < 0 and n in (9, 2): big = big.transpose(Image.FLIP_TOP_BOTTOM)
-    big = big.rotate(math.degrees(a), Image.NEAREST).resize((int(1400 * g),) * 2, Image.NEAREST); d_ = 62; x0, y0 = c[0] + math.cos(a) * d_, c[1] - math.sin(a) * d_; lay(I, outline(big.crop(big.getbbox()), (214, 226, 255), 1), x0 + (big.getbbox()[0] + big.getbbox()[2]) / 2 - big.width / 2, y0 + (big.getbbox()[1] + big.getbbox()[3]) / 2 - big.height / 2)
+    a = math.radians((210, 173, 149, 121, 91, 64, 38, 8, -26)[i]); im, corner, fine = hold.picture(n); g = {1: .92, 7: .98, 9: .82, 8: .74, 5: 1.08, 4: 1.16, 3: 1.06, 2: 1.30, 6: 1.00}[n]
+    # (x along the weapon, y across it; it begins 62 pixels from the middle of the fan. Left of him the sharp edge of the axe and of the scythe would look up: turned over)
+    dx, dy = math.cos(a), -math.sin(a); f_ = -1 if dx < 0 and n in (9, 2) else 1; ex, ey = -dy * f_, dx * f_; x0, y0 = c[0] + dx * 62, c[1] + dy * 62; k = fine / g; Z_ = 2 if k > 1 else 1
+    big = im.transform((N * Z_, N * Z_), Image.AFFINE, [v * k / Z_ for v in (dx, dy)] + [-(dx * x0 + dy * y0) * k - corner[0] * fine] + [v * k / Z_ for v in (ex, ey)] + [-(ex * x0 + ey * y0) * k - corner[1] * fine], Image.BICUBIC)
+    lay(I, outline(big.resize((N, N), Image.BOX) if Z_ > 1 else big, (214, 226, 255), 1), 256, 256)
 m = him(poses.IDLE, 3); lay(I, outline(m, (240, 186, 52), 3), 256, 250 + m.height / 2 - 128)
 d = ImageDraw.Draw(I); f = ImageFont.truetype(BOLD, 78); w = d.textlength("OUTIS", font=f); d.text((256 - w / 2, 412), "OUTIS", font=f, fill=(*GOLDEN, 255), stroke_width=9, stroke_fill=(*INK, 255))
 d.rectangle((0, 0, N - 1, N - 1), outline=(*INK, 255), width=12); d.rectangle((8, 8, N - 9, N - 9), outline=(*GOLDEN, 255), width=6)

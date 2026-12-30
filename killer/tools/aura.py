@@ -7,7 +7,7 @@ import math, os
 import numpy as np, cv2
 from PIL import Image
 H = 208                                                                             # his height
-N, LOOP, FLOW = 14, 1.96, .42                                                       # moments of the golden loop, how long it takes (s), how fast it rises (his heights a second)
+N, LOOP, FLOW = 8, 1.96, .42                                                       # moments of the golden loop, how long it takes (s), how fast it rises (his heights a second)
 RISE = H * FLOW * LOOP                                                              # so far does it rise in one loop = the height after which the pattern repeats
 K = 2
 def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -151,7 +151,7 @@ def dusk():
     return np.zeros(x.shape + (3,), np.float32), .44 + .56 * smooth(.06, .42, r)
 def others(save):
     c, a = dusk(); im = picture(c, a, 11, 255); save("dusk", im, at=(DW // 2, DW // 2)); save("under", im.crop((0, DW // 2, DW, DW)), at=(DW // 2, 0))
-    for i in range(3): c, a = foot(i); im, at = crop(c, a, (FX, FY), 50 + i); save("foot%d" % (i + 1), im, at=at)
+    for i in range(2): c, a = foot(i); im, at = crop(c, a, (FX, FY), 50 + i); save("foot%d" % (i + 1), im, at=at)
     for n, q in FANS.items(): c, a, at = fan(**q); im, at = crop(c, a, at, q["seed"]); save(n, im, at=at)
     for n, z in (("creep1", 131), ("creep2", 141)): c, a, at = creep(z); im, at = crop(c, a, at, z); save(n, im, at=at)
     c, a, at = thorns(); save("thorn", picture(c, a, 9)); c, a, at = rays(); save("rays", picture(c, a, 10))

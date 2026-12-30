@@ -94,12 +94,12 @@ def picture():
     put(o, "hand_far", wx, wy, a2); corner(o, ex, ey, a1, a2, -1); put(o, "fore", ex, ey, a2); arm(o, sx, sy, a1, 1)
     return o, AT
 if __name__ == "__main__":
-    import liquid
+    import weapons
     Z = int(sys.argv[2]) if len(sys.argv) > 2 else 4; im, at = picture(); w, h = 330, 235; c = Image.new("RGBA", (w * Z, h * Z), (120, 117, 115, 255)); hx, hy = 110, 235 - 18 - 121; ImageDraw.Draw(c).rectangle((0, (hy + 121) * Z, w * Z, h * Z), fill=(46, 46, 46, 255))
     q = float(sys.argv[3]) if len(sys.argv) > 3 else FLAT
     # the scythe lies behind him; it is seen from its edge (q = how wide it still looks)
-    a, corner_ = liquid.form(9, 1); sc = Image.fromarray(a, "RGBA"); d = hold.to(AIM); e = (-d[1], d[0]); ox, oy = GRIP[0] + d[0] * hold.REACH, GRIP[1] + d[1] * hold.REACH; X, Y = (hx + ox) * Z, (hy + oy) * Z; k = 1 / Z
-    c.alpha_composite(sc.transform(c.size, Image.AFFINE, (d[0] * k, d[1] * k, -corner_[0] - (d[0] * X + d[1] * Y) * k, e[0] * k / q, e[1] * k / q, -corner_[1] - (e[0] * X + e[1] * Y) * k / q), Image.NEAREST))
+    sc, corner_, fine = weapons.finished(9); d = hold.to(AIM); e = (-d[1], d[0]); ox, oy = GRIP[0] + d[0] * hold.REACH, GRIP[1] + d[1] * hold.REACH; X, Y = (hx + ox) * Z, (hy + oy) * Z; k = 1 / Z
+    c.alpha_composite(sc.transform(c.size, Image.AFFINE, tuple(fine * v for v in (d[0] * k, d[1] * k, -corner_[0] - (d[0] * X + d[1] * Y) * k, e[0] * k / q, e[1] * k / q, -corner_[1] - (e[0] * X + e[1] * Y) * k / q)), Image.NEAREST))
     b = P["head"]; hd = IMG["head"]; r = math.radians(-HEAD["a"]); co, si = math.cos(r), math.sin(r); X, Y = (hx + HEAD["at"][0]) * Z, (hy + HEAD["at"][1]) * Z; f = b["fine"] / Z; px, py = b["at"][0] * b["fine"], b["at"][1] * b["fine"]
     c.alpha_composite(hd.transform(c.size, Image.AFFINE, (co * f, -si * f, px - (co * X - si * Y) * f, si * f, co * f, py - (si * X + co * Y) * f), Image.NEAREST))
     c.alpha_composite(im.resize((im.width * Z // F, im.height * Z // F), Image.NEAREST), ((hx - at[0]) * Z, (hy - at[1]) * Z)); c.convert("RGB").save(sys.argv[1]); print(c.size)

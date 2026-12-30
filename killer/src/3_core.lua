@@ -249,28 +249,18 @@ end
 ---------------------------------------------------------------------
 -- 3. HIS PICTURES: hidden one-part objects in the save, found by their sorting order
 ---------------------------------------------------------------------
-local KINDS = {}
+-- (LIGHT AT THE START: the game calls a chip overloaded that does too much in its first moments. So the lists are gone through once, and AT says at once which picture has which order)
+local AT, TOTAL_CAR = {}, 0
 CONFIG.TEX_PX = {}
-for i = 1, seqLen(CONFIG.PIECES) do
-    local d = CONFIG.PIECES[i]
-    local s = SHAPE[d[2]]
-    KINDS[seqLen(KINDS) + 1] = { k = d[1], o = d[3], n = 1, low = d[4] }
-    CONFIG.TEX_PX[d[1]] = { s.w * 2, s.h * 2 }
-end
-for i = 1, seqLen(CONFIG.FX) do
-    local d = CONFIG.FX[i]
-    KINDS[seqLen(KINDS) + 1] = { k = d[1], o = d[3], n = d[4], low = d[5] }
-    CONFIG.TEX_PX[d[1]] = EFFECT[d[2]]
-end
-local TOTAL_CAR = 0
-for i = 1, seqLen(KINDS) do TOTAL_CAR = TOTAL_CAR + KINDS[i].n; S.pool[KINDS[i].k] = {} end
-local function kindOf(o)
-    for i = 1, seqLen(KINDS) do
-        local K = KINDS[i]
-        if o >= K.o and o < K.o + K.n * 10 and (o - K.o) % 10 == 0 then return K.k, o, K.low end
-        if o == K.low then return K.k, K.o, o end           -- (a weapon that was just resting on his shoulder when the chip was started again)
+do
+    local function add(k, o, n, low, px, body)
+        local Q = { k = k, o = o, low = low, body = body }
+        for j = 0, n - 1 do AT[o + 10 * j] = Q end
+        if low then AT[low] = Q end                         -- (a weapon that was just resting on his shoulder when the chip was started again)
+        S.pool[k], CONFIG.TEX_PX[k], TOTAL_CAR = {}, px, TOTAL_CAR + n
     end
-    return nil
+    for _, d in ipairs(CONFIG.PIECES) do local s = SHAPE[d[2]]; add(d[1], d[3], 1, d[4], { s.w * 2, s.h * 2 }, true) end
+    for _, d in ipairs(CONFIG.FX) do add(d[1], d[3], d[4], d[5], EFFECT[d[2]]) end
 end
 -- several chips share the map: each carrier is claimed by one of them
 local function claims()
@@ -291,8 +281,16 @@ local function sprHide(c)
         end
     end
 end
+-- a hidden picture cannot be touched and nothing runs into it (it is told so before it is seen for the first time, or some time before that: settleStep)
+local function settle(c)
+    if not c.raw then return end
+    c.raw = nil
+    BUD.n = BUD.n + 3
+    ecall(c.e, "setDraggable", 0); ecall(c.e, "freeze", 1); ecall(c.e, "setCollisionEnabled", 0)
+end
 local function sprShow(c)
     if c.vis ~= true then
+        if c.raw then settle(c) end
         c.vis = true; sendVis(c.e, 1)
         -- its colour goes right after it is shown, and once more on the next tick
         if c.al ~= nil then
@@ -368,8 +366,10 @@ local function tryCarrier(v)
     if not e or S.own[e._id] then return end
     local o = ord(e)
     if not o then return end
-    local kind, stored, low = kindOf(o)
-    if not kind then return end
+    local Q = AT[o]
+    if not Q then return end
+    local kind, low = Q.k, Q.low
+    local stored = (o == low) and Q.o or o
     local cl = claims()
     local c0 = cl[e._id]
     if type(c0) == "table" and c0.key ~= S.key and abs(S.real - (c0.t or -99)) < 2.5 then
@@ -378,15 +378,12 @@ local function tryCarrier(v)
     end
     local mine = { key = S.key, t = S.real }
     cl[e._id] = mine
-    local c = { e = e, kind = kind, ord = stored, lowO = low, low = o ~= stored, claim = mine }
+    local c = { e = e, kind = kind, ord = stored, lowO = low, low = o ~= stored, claim = mine, raw = true, vis = false, okT = S.t + 10 }
     S.own[e._id] = true
-    S.allCar[seqLen(S.allCar) + 1] = c
     S.nCar = S.nCar + 1
-    BUD.n = BUD.n + 4
-    ecall(e, "setDraggable", 0)
-    ecall(e, "freeze", 1); ecall(e, "setCollisionEnabled", 0)
-    ecall(e, "setVisible", 0); c.vis = false
-    c.okT = S.t + 10
+    S.allCar[S.nCar] = c
+    sendVis(e, 0)
+    if Q.body then settle(c) end
     local p = S.pool[kind]; p[seqLen(p) + 1] = c
 end
 local function carrierScan()
@@ -403,7 +400,7 @@ local function carrierScan()
         sc.list, sc.i, sc.passes, sc.busy = l, 0, sc.passes + 1, false
     end
     for _ = 1, CONFIG.CARRIER_SCAN_PER_TICK do
-        if S.nCar >= TOTAL_CAR then break end
+        if S.nCar >= TOTAL_CAR or BUD.n > CONFIG.START_CALLS then break end
         local v = sc.list[sc.i + 1]
         if v == nil then break end
         sc.i = sc.i + 1
@@ -420,12 +417,18 @@ local function carrierScan()
         end
     end
 end
+-- the rest of what every picture is told once: two of them at a time, when he is already there
+local function settleStep()
+    local i = S.settled or 0
+    if i >= S.nCar then return end
+    for k = i + 1, min(i + 2, S.nCar) do settle(S.allCar[k]); S.settled = k end
+end
 local function refreshClaims()
     if S.t < (S.claimT or 0) then return end
     S.claimT = S.t + 1
     local cl = claims()
     -- each sprite's claim is the same little table, kept fresh (nothing new is made every second)
-    for i = 1, seqLen(S.allCar) do
+    for i = 1, S.nCar do
         local c = S.allCar[i]
         local C = cl[c.e._id]
         if C ~= c.claim then C = c.claim; C.key = S.key; cl[c.e._id] = C end

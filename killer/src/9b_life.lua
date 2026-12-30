@@ -141,8 +141,8 @@ do
         if z >= 0 then a = FLAT + ((z < 0.16) and 4 * sin(pi * z / 0.16) or 0) end
         -- THE POSE, as if he still stood: his head sinks, his knees give, then his arms fly up; on the ground one of them lies beyond his head and one knee stands up
         local e, g = easeIO(u * 1.1), clamp(z / 0.14, 0, 1)
-        T.st, T.deep = 1, 5
-        T.over, T.behind, T.low, T.turn, T.away, T.open, T.pocket, T.reach = nil, nil, nil, nil, nil, nil, nil, nil
+        T.deep = 5
+        K.flags(); T.reach = nil
         T.lean, T.look = lerp(lerp(0, 10, sway), 0, e), 0.4
         T.drop = lerp(lerp(0, 16, sway), 0, e)
         T.nod = lerp(lerp(0, -22, sway), 14, e)
@@ -224,7 +224,7 @@ function K.nextStep()
 end
 
 ---------------------------------------------------------------------
--- 30. AUTO: he fights on his own. Calm: he walks up to the one with his mark, stands before it and only looks at it for a moment; then he begins to count
+-- 30. AUTO: he fights on his own. Calm: he walks up to the living that is nearest, stands before it and only looks at it for a moment; then he begins to count
 ---------------------------------------------------------------------
 function K.wander()
     S.home = S.home or S.A.x
@@ -239,7 +239,8 @@ function K.aiStep()
     if not S.auto or S.down then return end
     if S.act then S.lookAt, S.wantVx = nil, 0; return end
     if S.answerAt then S.wantVx = 0; return end
-    local R = K.target(CONFIG.AUTO_SEEK)
+    local R = K.target(CONFIG.AUTO_SEEK, S.after)
+    S.after = R
     if not (R and R.x) then S.lookAt = nil; K.wander(); return end
     S.home = S.A.x
     local d = abs(R.x - S.A.x)

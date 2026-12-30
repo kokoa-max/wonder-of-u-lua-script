@@ -1,10 +1,10 @@
-"""The curtain of smoke behind which his face changes, in twelve moments: it wells up from his collar, closes over his whole head, and then lifts like a curtain, so that the new face is seen from the chin upwards.
+"""The curtain of smoke behind which his face changes, in five moments: it wells up from his collar, closes over his whole head, and then lifts like a curtain, so that the new face is seen from the chin upwards.
 The smoke really flows (a small simulation of moving air); it is drawn in his own pixel size (1 picture pixel = 1 of his pixels) in a few clear tones, thin at its edges."""
 import numpy as np, cv2
 from PIL import Image
-N, W, H, CX, CY = 12, 160, 236, 80, 178                                             # moments; size of the picture; where the middle of his head is in it
-AT = (.075, .135, .195, .26, .34, .42, .53, .61, .69, .78, .88, 1.00)               # when each of them is, in seconds
-CLOSED = (5, 6)                                                                     # in these nothing of his head is seen
+N, W, H, CX, CY = 6, 160, 236, 80, 178                                             # moments; size of the picture; where the middle of his head is in it
+AT = (.12, .23, .34, .42, .61, .80)               # when each of them is, in seconds
+CLOSED = (3, 4)                                                                     # in these nothing of his head is seen
 TONES = [(28, 27, 32), (45, 44, 50), (65, 64, 70), (88, 87, 92), (114, 113, 117), (143, 142, 145), (174, 173, 175)]
 S = 2                                                                               # the air is worked out twice as fine
 def field(r, cell, h, w): g = r.random((int(h / cell) + 5, int(w / cell) + 5)).astype(np.float32); g = cv2.resize(g, (int(g.shape[1] * cell), int(g.shape[0] * cell)), interpolation=cv2.INTER_CUBIC); return g[:h, :w]
@@ -32,7 +32,7 @@ def moments():
         low = CY + 27 + 26 * (wool - .5) - 14 * (np.abs(x - CX) / 46) ** 2; far = np.hypot((x - CX) / 1.0, np.maximum(0, y - CY) * .8) - (44 + 1.6 * i) - 46 * (np.roll(wool, -5 * i, 0) - .5); z = np.round(np.clip(al * 1.12, 0, 1) * np.clip((low + 7 - y) / 13, 0, 1) * np.clip(.5 - far / 16, 0, 1) * np.clip((y - 2 - 10 * wool) / 22, 0, 1) * 6) / 6; z[z < .16] = 0; n, lab, st, _ = cv2.connectedComponentsWithStats((z > 0).astype(np.uint8), connectivity=4); keep = np.zeros(n, bool); keep[1:] = st[1:, 4] >= 9; z = z * keep[lab]; a[..., 3] = (z * 255).round(); out.append(a)
     return out
 def pictures(save):
-    for i, a in enumerate(moments(), 1):
+    for i, a in enumerate((a for k, a in enumerate(moments(), 1) if k != CLOSED[0]), 1):      # (the two closed ones look nearly the same: one is enough, the script lets it grow)
         im = Image.fromarray(a, "RGBA"); b = im.getbbox() or (0, 0, 4, 4); b = (max(0, b[0] - 1), max(0, b[1] - 1), min(W, b[2] + 1), min(H, b[3] + 1)); save("veil%d" % i, im.crop(b), at=(CX - b[0], CY - b[1]))
 if __name__ == "__main__":
     import sys, time

@@ -52,7 +52,7 @@ do
                 ecall(Wk.e, "setPosition", Back.x, Back.y + 0.1); setVel(Wk.e, 0, 0)
                 Wk.x, Wk.y, Wk.vx, Wk.vy = Back.x, Back.y, 0, 0
                 Back.t = nil
-                K.copyAt("c_stand", S.A.x, S.A.y, S.face, CONFIG.FADE)
+                K.copyAt("c_run", S.A.x, S.A.y, S.face, CONFIG.FADE)
                 log("[Outis] there was no ground: he is back where he was")
             end
         end
@@ -70,11 +70,12 @@ do
             if stopped then if abs(Wk.vx) > 0.03 then setVel(Wk.e, 0, Wk.vy); Wk.vx = 0 end else K.walkerDrive(want) end
         end
         if S.wantFace and S.wantFace ~= S.face and not S.down and not (A and A.still) and S.t - S.turnT > 0.12 then S.face, S.turnT = S.wantFace, S.t end
-        -- coming down from a jump: a thud, dust, his knees give a little
-        if S.wasAir and not S.air and (S.fallV or 0) < -3 then S.landT = S.t; playCues(CONFIG.CUE_LAND); K.dustAt(S.A.x, S.A.y, 2, 1.0) end
+        -- coming down from a jump: a thud and a little dust
+        if S.wasAir and not S.air and (S.fallV or 0) < -3 then playCues(CONFIG.CUE_LAND); K.dustAt(S.A.x, S.A.y, 2, 1.0) end
         if S.air then S.fallV = min(S.fallV or 0, Wk.vy) else S.fallV = 0 end
         S.wasAir = S.air
     end
+    -- A JUMP: only his body goes up. He keeps the pose and the movement he had before
     function K.jump()
         local Wk = S.walker
         if not Wk or S.down or S.hidden or (S.act and S.act.still) or S.t - S.jumpT < CONFIG.JUMP_COOLDOWN or (Wk.vy or 0) > 1.0 or (Wk.vy or 0) < -2.5 then return end
@@ -152,7 +153,7 @@ do
         if THROWN.n == 0 then return end
         for i = 1, THROWN.n do
             local q = THROWN[i]
-            if q.R and not q.R.gone then K.letGo(q.R); pushBody(q.R, q.vx, q.vy) end
+            if q.R and not q.R.gone then K.letGo(q.R); pushBody(q.R, q.vx, q.vy, 0.28) end
             q.R = nil
         end
         THROWN.n = 0
@@ -224,7 +225,7 @@ do
 end
 
 ---------------------------------------------------------------------
--- 23. WHO CARRIES HIS MARK: exactly one living. He stays on it until it is dead or gone; whoever hits him gets it
+-- 23. WHO HE GOES FOR: any living, always the one that is nearest to him. Exactly one of them carries his mark: at about the same distance that one comes first. Whoever hits him gets the mark
 ---------------------------------------------------------------------
 do
     local function good(R, far) return R and not R.gone and not R.eaten and S.life.roots[R.rid] == R and R.x and (not far or abs(R.x - S.A.x) <= far) end
@@ -237,13 +238,23 @@ do
         else S.deadT = nil end
         if not R and not S.down then S.mark = K.findTarget(CONFIG.SEEK, true) end
     end
-    -- the living he goes for now: the one with the mark, or the nearest one
-    function K.target(far)
-        local R = S.mark
-        if good(R, far or CONFIG.SEEK) and not R.dead then return R end
-        R = K.seek(far or CONFIG.SEEK)
-        if R and not R.dead then S.mark = R end
-        return R
+    -- the living he goes for now: whoever is nearest, on either side of him; the marked one counts as if it stood a little nearer. A loose piece of a body only if there is no whole one, somebody who
+    -- is surely dead only if there is nobody else. (keep: the one he was after already: he does not turn round for a hand's breadth)
+    function K.target(far, keep)
+        far = far or CONFIG.SEEK
+        local M, best, bc = S.mark, nil, 1e9
+        for _, R in pairs(S.life.roots) do
+            if R.x and not R.gone and not R.eaten and abs(R.y - S.A.y - 1.0) < 3.5 then
+                local c = abs(R.x - S.A.x)
+                if c < far then
+                    c = c - ((R == M) and CONFIG.MARK_PULL or 0) - ((R == keep) and 1.2 or 0) + (R.piece and 300 or 0) + (R.dead and 1000 or 0)
+                    if c < bc then best, bc = R, c end
+                end
+            end
+        end
+        if not best or best.dead then S.life.mapAsk = true      -- (nobody there: the whole map is looked through)
+        elseif not good(M, 45) or M.dead then S.mark = best end -- (nobody carries his mark: this one gets it)
+        return best
     end
     -- the button MARK: the next living gets it (from the left to the right, then from the beginning)
     function K.nextMark()
@@ -260,12 +271,13 @@ do
         K.faceTo(R.x)
         log("[Outis] MARK: the next one carries his flower now")
     end
-    -- THE RED SKILL IN HIS GOLDEN FORM: somebody else than the marked one. It is the turn of the one he has left alone for the longest time, so nobody is forgotten (among equals: by chance)
+    -- THE RED SKILL IN HIS GOLDEN FORM: somebody else than the marked one, near him or near the marked one. It is the turn of the one he has left alone for the longest time, so nobody is forgotten
+    -- (among equals: by chance)
     function K.other()
         local n, M, best, bt = 0, S.mark, nil, 1e18
         local cx = M and M.x or S.A.x
         for _, R in pairs(S.life.roots) do
-            if good(R) and R ~= M and not R.dead and not R.piece and abs(R.x - cx) < CONFIG.GOLDEN_FAR and abs(R.y - S.A.y - 1) < 3 then
+            if good(R) and R ~= M and not R.dead and not R.piece and min(abs(R.x - cx), abs(R.x - S.A.x)) < CONFIG.GOLDEN_FAR and abs(R.y - S.A.y - 1) < 3 then
                 local t = R.turnT or 0
                 if t < bt then best, bt, n = R, t, 1
                 elseif t == bt then n = n + 1; if math.random(n) == 1 then best = R end end
@@ -283,29 +295,29 @@ end
 ---------------------------------------------------------------------
 do
     -- wind: he stands ready for so long; swing: so long the strike takes; bite: when in it it hits (0..1); stay: so long he holds the last pose; stop: everything stands still for so long.
-    -- high: how high above the ground it hits; ang: the way the weapon moves there (0 = ahead, 90 = up). b0, b1, r: the way of its tip round his shoulder (degrees, metres)
+    -- high: how high above the ground it hits; ang: the way the weapon moves there (0 = ahead, 90 = up). b0, b1, r, cx, cy: its tip runs along a part of a circle, from b0 to b1 (degrees), r wide, with its
+    -- middle so far ahead of him and so high above the ground (metres). tip: how far ahead of him it strikes the ground
     local MOVE = {
-        { wind = 0.22, swing = 0.06, bite = 0.60, stay = 0.52, stop = 0.13, high = 1.08, ang = 4 },                                             -- lance
-        { wind = 0.16, swing = 0.09, bite = 0.62, stay = 0.50, stop = 0.08, high = 1.15, ang = 74, b0 = -65, b1 = 201, r = 1.60, tall = 2.6 },              -- hatchet
-        { wind = 0.24, swing = 0.05, bite = 0.60, stay = 0.58, stop = 0.07, high = 1.24, ang = 0 },                                             -- stiletto
-        { wind = 0.18, swing = 0.09, bite = 0.62, stay = 0.60, stop = 0.11, high = 1.00, ang = -58, b0 = 259, b1 = 52, r = 1.85, tall = 2.8 },              -- bastard sword
-        { wind = 0.28, swing = 0.09, bite = 0.55, stay = 0.56, stop = 0.09, high = 1.08, ang = 0 },                                             -- rapier
-        { wind = 0.12, swing = 0.09, bite = 0.80, stay = 0.55, stop = 0.15, high = 0.75, ang = -70, b0 = 267, b1 = 64, r = 2.00, tall = 2.6 },              -- hammer
-        { wind = 0.26, swing = 0.10, bite = 0.62, stay = 0.66, stop = 0.16, high = 1.00, ang = -62, b0 = 271, b1 = 60, r = 2.70, tall = 3.4 },              -- greatsword
-        { wind = 0.20, swing = 0.08, bite = 0.85, stay = 0.62, stop = 0.06, high = 1.30, ang = 180, b0 = 257, b1 = 92, r = 3.20, tall = 3.0 },              -- whip
-        { wind = 0.18, swing = 0.22, bite = 0.45, stay = 0.50, stop = 0.10, high = 1.02, ang = 8 },                                             -- scythe
-        { wind = 0.16, swing = 0.09, bite = 0.62, stay = 0.58, stop = 0.08, high = 1.10, ang = -60, b0 = 265, b1 = 76, r = 1.60, tall = 2.6 },              -- hatchet, the other move
-        { wind = 0.14, swing = 0.11, bite = 0.55, stay = 0.52, stop = 0.09, high = 0.95, ang = 58, b0 = 62, b1 = 250, r = 1.95, tall = 2.8 },               -- bastard sword, the other move
+        { wind = 0.22, swing = 0.06, bite = 0.60, stay = 0.52, stop = 0.13, high = 1.17, ang = 4 },                                             -- lance
+        { wind = 0.16, swing = 0.09, bite = 0.62, stay = 0.50, stop = 0.08, high = 1.15, ang = 74, b0 = -73, b1 = 166, r = 1.34, cx = -0.09, cy = 1.26, tall = 2.6 },               -- hatchet
+        { wind = 0.24, swing = 0.05, bite = 0.60, stay = 0.58, stop = 0.07, high = 1.02, ang = -4 },                                            -- stiletto
+        { wind = 0.18, swing = 0.09, bite = 0.62, stay = 0.60, stop = 0.11, high = 1.00, ang = -58, b0 = 238, b1 = 61, r = 1.81, cx = 0.36, cy = 0.91, tall = 2.8, tip = 1.83 },    -- bastard sword
+        { wind = 0.28, swing = 0.09, bite = 0.55, stay = 0.56, stop = 0.09, high = 1.10, ang = 0 },                                             -- rapier
+        { wind = 0.12, swing = 0.09, bite = 0.80, stay = 0.55, stop = 0.15, high = 0.75, ang = -70, b0 = 224, b1 = 57, r = 1.61, cx = 0.29, cy = 1.12, tall = 2.6, tip = 1.17 },    -- hammer
+        { wind = 0.26, swing = 0.10, bite = 0.62, stay = 0.66, stop = 0.16, high = 1.00, ang = -62, b0 = 238, b1 = 64, r = 2.40, cx = 0.35, cy = 1.13, tall = 3.4, tip = 2.39 },    -- greatsword
+        { wind = 0.20, swing = 0.08, bite = 0.85, stay = 0.62, stop = 0.06, high = 1.26, ang = 180, b0 = 255, b1 = 92, r = 3.93, cx = 0.02, cy = 1.11, tall = 3.0 },                -- whip
+        { wind = 0.18, swing = 0.22, bite = 0.45, stay = 0.50, stop = 0.10, high = 1.15, ang = 8 },                                             -- scythe
+        { wind = 0.16, swing = 0.09, bite = 0.62, stay = 0.58, stop = 0.08, high = 1.10, ang = -60, b0 = 203, b1 = 66, r = 1.31, cx = 0.24, cy = 1.18, tall = 2.6 },                -- hatchet, the other move
+        { wind = 0.14, swing = 0.11, bite = 0.55, stay = 0.52, stop = 0.09, high = 0.95, ang = 58, b0 = 64, b1 = 248, r = 2.03, cx = -0.10, cy = 1.12, tall = 2.8 },                -- bastard sword, the other move
     }
     -- HOW THE WEAPON IS DRAWN OUT in the strike: { along itself, across }. A stab makes it long and thin, a swing longer and wider (0.4 = 40 % more)
     local PULL = { { 0.42, -0.22 }, { 0.30, 0.42 }, { 0.62, -0.25 }, { 0.20, 0.60 }, { 0.58, -0.22 }, { 0.24, 0.16 }, { 0.18, 0.46 }, { 0.16, 0.9 }, { 0.14, 0.12 }, { 0.32, 0.42 }, { 0.24, 0.60 } }
     -- READY: the pose in which he stands while the liquid takes its shape; HOLD: the one in which he waits, dead still, right before he strikes
     local READY, HOLD = {}, {}
-    for m = 1, 11 do READY[m] = POSE[m].carry or POSE[m].wind end
-    READY[6], READY[11] = POSE[4].carry, POSE[2].carry
-    for m = 1, 11 do HOLD[m] = READY[m] end
+    for m = 1, 11 do READY[m] = POSE[m].carry or POSE[m].wind; HOLD[m] = READY[m] end
     HOLD[5], HOLD[8] = POSE[5].wind, POSE[8].wind
-    local STILL = { arm = 24, fore = 58, aim = 108 }        -- (while he says the number he holds the handle out in front of him)
+    local STILL = { arm = 24, fore = 58, aim = 108 }        -- (so he holds the handle out in front of him as soon as it is out of his pocket; then he tosses it over to his other hand)
+    local TOSS = { t0 = 0, T = 1 }
 
     local function phase(A, p) A.p, A.p0, A.did = p, S.t, 0 end
     -- does another weapon follow this one? (Also when the next skill was pressed while he was still at it)
@@ -370,8 +382,12 @@ do
         for i = 1, seqLen(W) do if WEAPON[W[i]] then all = all + 1 end end
         return max(1, all)
     end
-    -- (while he fights, the map behind everybody is dark)
-    local function dim() if CONFIG.DARK > 0 then K.night(CONFIG.DARK, 6, "black", 0.22, 0.55) end end
+    -- (only in the red skill the map behind everybody gets dark. In all his other attacks it stays as bright as it is)
+    local function dim(A)
+        if A.red then
+            if CONFIG.DARK > 0 then A.dark = true; K.night(CONFIG.DARK, 6, "black", 0.22, 0.55) end
+        elseif A.dark then A.dark = nil; K.night(0, 0, nil, nil, 0.4) end
+    end
     -- HE COUNTS: in the red skill his weapons from Un to Neuf; else how many of the nine he has used with this one (so at Neuf the red skill is ready). While it is ready he starts at Un again
     local said = 0
     local function count(A)
@@ -394,14 +410,14 @@ do
         A.m = L and L[math.random(max(1, seqLen(L)))] or A.n
         if not MOVE[A.m] then A.m = A.n end
         A.T, A.placed, A.pourT, A.backT = T, false, nil, nil
-        if A.gold then A.R = K.other() else if not A.R or A.R.gone or A.R.dead or (A.R ~= S.mark and not A.list) then A.R = K.target() end end
+        if A.gold then A.R = K.other() elseif not A.list or not A.R or A.R.gone or A.R.dead then A.R = K.target() end      -- (for each weapon anew: the nearest one. His answer to a hit stays on the one who hit him)
         if A.R and A.R.x and not A.R.gone then S.face = (A.R.x >= S.A.x) and 1 or -1 end
         S.wantFace = S.face
         S.up = 0
         phase(A, "draw")
         A.p0 = S.t + first
         count(A)
-        if not A.gold then dim() end
+        if not A.gold then dim(A) end
         S.n.attacks = S.n.attacks + 1
     end
     local ONE = {}                                          -- (one record, filled again for every attack)
@@ -417,8 +433,7 @@ do
         local A = newAct("attack", R)
         newRow()
         A.list, A.most, A.red = list, most or 1, red or false
-        local first = K.takeOut()
-        nextWeapon(A, (first > 0) and CONFIG.COUNT_TAKEN or CONFIG.COUNT_TIME, first)
+        nextWeapon(A, CONFIG.TOSS_TIME + 0.07, K.takeOut())
     end
     -- ONE OF HIS FOUR SKILLS (name = the button)
     function K.startSkill(name, R)
@@ -438,6 +453,7 @@ do
         S.act, S.hidden, S.up, S.body, S.shade, S.spin = nil, false, 0, 1, 1, nil
         S.behind, S.blank, S.clean = false, false, false
         S.aged, S.slide = nil, nil
+        S.toss, S.finish = nil, nil
         S.wp.st = 0
         K.stretch(0, 0)
         S.usedT = S.t
@@ -445,75 +461,88 @@ do
         K.night(0, 0, nil, nil, 0.5)
     end
     -- the liquid: k = 0 (a drop) .. 1 (the finished weapon)
-    local function shape(n, k) S.wp.n, S.wp.al, S.wp.st = n, 1, (k < 0.33) and 1 or (k < 0.66) and 2 or (k < 1) and 3 or 4 end
-    local function melt(k) if k >= 1 then S.wp.st = 0 else S.wp.st, S.wp.al = 3 - floor(k * 3), 1 end end
+    local function shape(n, k) S.wp.n, S.wp.al, S.wp.st, S.wp.form = n, 1, 1, min(1, k) end
+    local function melt(k) if k >= 1 then S.wp.st, S.wp.form = 0, 1 else S.wp.st, S.wp.al, S.wp.form = 1, 1, 1 - k end end
 
     -- WHAT IS SEEN OF EACH STRIKE besides the round cut
     local LIGHT = {
         -- lance: one huge spear of light, a slim one beside it, two torn rings of pressed air, fire far ahead of it
         [1] = function(A, x, y, d)
-            K.stab(x + d * 0.7, y + 1.06, d, 0, 6.2, 1.9, 0.12, 0.17)
-            K.stab(x + d * 1.3, y + 1.16, d, 5, 4.4, 0.5, 0.09, 0.18, 0.01)
-            K.shockAt(x + d * 2.7, y + 1.06, 2.3, d, 0.40, d * 1.6)
-            K.shockAt(x + d * 3.9, y + 1.06, 1.5, d, 0.36, d * 2.4, 0.04)
-            K.embersAt(x + d * 3.6, y + 1.06, (d > 0) and 0 or 180, 3.0, 0.34, 0.08)
+            K.stab(x + d * 0.8, y + 1.17, d, 0, 6.6, 1.9, 0.12, 0.17)
+            K.stab(x + d * 1.4, y + 1.27, d, 5, 4.8, 0.5, 0.09, 0.18, 0.01)
+            K.shockAt(x + d * 3.2, y + 1.17, 2.3, d, 0.40, d * 1.6)
+            K.shockAt(x + d * 4.4, y + 1.17, 1.5, d, 0.36, d * 2.4, 0.04)
+            K.embersAt(x + d * 4.1, y + 1.17, (d > 0) and 0 or 180, 3.0, 0.34, 0.08)
         end,
         -- stiletto: a needle that goes on and on
         [3] = function(A, x, y, d)
-            K.stab(x + d * 0.6, y + 1.25, d, 0, 5.4, 0.85, 0.10, 0.15)
-            K.stab(x + d * 1.2, y + 1.31, d, 0.6, 6.6, 0.24, 0.12, 0.20, 0.01)
+            K.stab(x + d * 0.7, y + 1.08, d, -5, 5.4, 0.85, 0.10, 0.15)
+            K.stab(x + d * 1.3, y + 1.09, d, -4.4, 6.6, 0.24, 0.12, 0.20, 0.01)
         end,
         -- rapier: the way he shoots along, and lightning splashes from his hand
         [5] = function(A, x, y, d)
             local far = abs(A.x1 - x)
-            K.stab(x - d * 0.2, y + 1.07, d, 0, far + 3.2, 1.25, 0.14, 0.17)
-            K.stab(x - d * 0.8, y + 1.18, d, 0.5, far + 2.2, 0.35, 0.12, 0.24, 0.02)
-            K.boltAt(1.0, 0.30, 0.03, A.x1 + d * 0.5, y + 1.05, d)
+            K.stab(x - d * 0.2, y + 1.10, d, 0, far + 3.2, 1.25, 0.14, 0.17)
+            K.stab(x - d * 0.8, y + 1.21, d, 0.5, far + 2.2, 0.35, 0.12, 0.24, 0.02)
+            K.boltAt(1.0, 0.30, 0.03, A.x1 + d * 0.6, y + 1.08, d)
         end,
         -- hammer: the ground bursts open in a ring
         [6] = function(A, x, y, d)
-            local hx = x + d * 1.25
+            local hx = x + d * MOVE[6].tip
             K.ring(hx, y + 0.04, CONFIG.HAMMER_WIDE + 0.6, 0.62, 0, 0.18, 0.28, 0.10, false, -0.04, d)
             K.dustAt(hx - 0.9, y, 1, 1.5); K.dustAt(hx + 0.9, y, 1, 1.5)
             K.flakesAt(hx, y + 0.3, 3.0, 0.6, 0)
             K.embersAt(hx, y + 0.10, 90 - d * 34, 2.6, 0.34)
         end,
-        [8] = function(A, x, y, d) K.stab(x + d * 0.8, y + 1.31, d, 0, 3.0, 0.45, 0.08, 0.16, 0.045) end,
+        [8] = function(A, x, y, d) K.stab(x + d * 1.0, y + 1.26, d, 0, 3.5, 0.45, 0.08, 0.16, 0.045) end,
         -- scythe: a flat ring all about him, thick and bright where the blade ends
-        [9] = function(A, x, y, d) K.ring(x, y + 1.0, 2.6, 1.0, 6 * d, 0.16, 0.22, 0, false, 0, -d) end,
+        [9] = function(A, x, y, d) K.ring(x, y + 1.15, 2.55, 1.0, 6 * d, 0.16, 0.22, 0, false, 0, -d) end,
         -- bastard sword, the dash: low light through the target, lightning round his legs
         [11] = function(A, x, y, d) K.stab(x - d * 0.2, y + 0.62, d, 2, abs(A.x1 - x) + 1.9, 1.1, 0.12, 0.17); K.boltAt(1.15, 0.32) end,
     }
     -- the round cut of a strike
     local function light(A)
-        local M, x, y, d = MOVE[A.m], S.A.x, S.A.y + S.up, A.dir
+        local M, x, d = MOVE[A.m], S.A.x, A.dir
         if M.r then
-            local sx, sy = K.W(J.sx, J.sy)
+            local sx, sy = x + d * M.cx, S.A.y + S.up + M.cy
             local wait, land = min(0, A.p0 - S.t), nil      -- (it runs exactly with the weapon)
-            if A.m == 11 then sx, land = sx + A.x1 - S.A.x, A.x1 elseif A.m == 6 then sx, sy, land = sx + A.x1 - S.A.x, sy - S.up, A.x1 end      -- (he is still on his way: the light goes with him)
+            if A.m == 11 then sx, land = sx + A.x1 - x, A.x1 elseif A.m == 6 then sx, sy, land = sx + A.x1 - x, sy - S.up, A.x1 end      -- (he is still on his way: the light goes with him)
             K.slash(sx, sy, d, M.b0, M.b1, max(0.03, (A.TT or M.swing) * M.bite * 0.9 / (S.F.pace * CONFIG.SPEED)), M.r * S.F.reach, A.m == 8, CONFIG.HEAVY[A.m] and 0.13 or 0.10, (A.m == 8) and 0 or 1, wait, land)
         end
         if LIGHT[A.m] and A.m ~= 6 then LIGHT[A.m](A, x, S.A.y, d) end
     end
     -- everything he hits: the sound, the moment in which all stands still, the camera that jumps nearer
-    local function felt(A, M, heavy)
-        playCues(heavy and CONFIG.CUE_SLAM or CONFIG.CUE_BITE)
-        K.hitStop(M.stop * ((A.gold and not heavy) and 0.7 or 1))
-        K.shake(heavy and 0.12 or 0.05, heavy and 0.28 or 0.15)
-        local N = CONFIG.PUNCH_NEAR
-        K.punch(S.hitX or S.A.x, S.hitY or S.A.y + 1.1, heavy and N[2] or A.gold and N[3] or N[1], (heavy and 0.12 or 0.07) + M.stop)
+    -- (last: the last blow of a row. It is the hardest one: everything stands still for longer, a ring of pressed air bursts off, the ground trembles, and who it hits flies furthest)
+    local function felt(A, M, heavy, last_)
+        local big_ = heavy or last_
+        playCues(last_ and CONFIG.CUE_FINISH or heavy and CONFIG.CUE_SLAM or CONFIG.CUE_BITE)
+        local stop = M.stop * (last_ and CONFIG.FINISH[2] or (A.gold and not heavy) and 0.7 or 1)
+        K.hitStop(stop)
+        K.shake(last_ and 0.22 or heavy and 0.16 or 0.08, last_ and 0.40 or heavy and 0.30 or 0.18)
+        local N, x, y = CONFIG.PUNCH_NEAR, S.hitX or S.A.x, S.hitY or S.A.y + 1.1
+        K.punch(x, y, (big_ and N[2] or A.gold and N[3] or N[1]) + (last_ and 0.14 or 0), (big_ and 0.10 or 0.05) + stop)
+        local w, k = M.ang * D2R, last_ and 0.36 or heavy and 0.27 or 0.12
+        K.kick(A.dir * cos(w) * k, sin(w) * k)
+        if last_ then
+            K.shockAt(x + A.dir * 0.3, y, 2.6, A.dir, 0.36, A.dir * 2.0)
+            K.dustAt(x, S.A.y, 2, 1.3)
+        end
     end
     -- WHO IS HIT
-    local LOW = { 0, 0 }
+    local PUSH = { 0, 0 }
     local function strike(A)
+        local last_ = not goesOn(A)                         -- (nothing follows: this is the last blow of the row)
         local m, d, x = A.m, A.dir, S.A.x
         local M, far = MOVE[m], CONFIG.REACH[m] * S.F.reach
         local x0, x1, from = x - d * 0.35, x + d * far, nil
-        if m == 6 then from = A.x1 + d * 1.25; x0, x1 = from - CONFIG.HAMMER_WIDE, from + CONFIG.HAMMER_WIDE
+        if m == 6 then from = A.x1 + d * M.tip; x0, x1 = from - CONFIG.HAMMER_WIDE, from + CONFIG.HAMMER_WIDE
         elseif m == 9 then from = x; x0, x1 = x - far, x + far
         elseif m == 5 or m == 11 then x0, x1 = A.x0 - d * 0.3, A.x1 + d * 0.7 end
         local heavy, push = CONFIG.HEAVY[m], CONFIG.THROW[m]
-        if push[2] > CONFIG.THROW_LOW and goesOn(A) then LOW[1], LOW[2] = push[1], CONFIG.THROW_LOW; push = LOW end        -- (he still needs it)
+        -- (as long as another weapon follows he throws nobody too far away or too high up: he still needs them)
+        if last_ then PUSH[1], PUSH[2] = push[1] * CONFIG.FINISH[1], push[2] * CONFIG.FINISH[1]
+        else PUSH[1], PUSH[2] = clamp(push[1], -CONFIG.THROW_FAR, CONFIG.THROW_FAR), min(push[2], CONFIG.THROW_LOW) end
+        push, S.finish = PUSH, last_
         if A.R and not A.R.gone then K.aimAt(A.R) end
         S.hitX, S.hitY = nil, nil
         if m == 8 then
@@ -527,19 +556,18 @@ do
             if V then
                 K.mow(V.x - 0.1, V.x + 0.1, d, nil, M.high, CONFIG.DAMAGE[m], 180 - M.ang, push, heavy, V)
                 A.V = V
-                felt(A, M, false)
+                felt(A, M, false, last_)
             end
             return
         end
         local n, no = K.mow(x0, x1, d, from, M.high, CONFIG.DAMAGE[m], M.ang, push, heavy, A.R, M.tall)
         if m == 6 then playCues(CONFIG.CUE_HAMMER)
-        elseif m == 7 or m == 4 then      -- (its point strikes the ground)
-            K.dustAt(x + d * far * 0.82, S.A.y, 1, 1.3)
-            K.embersAt(x + d * far * 0.84, S.A.y + 0.08, 90 - d * 40, (m == 7) and 2.2 or 1.5, 0.30, 0.02)
+        elseif M.tip then                                   -- (its point strikes the ground)
+            K.dustAt(x + d * M.tip * S.F.reach, S.A.y, 1, 1.3)
+            K.embersAt(x + d * M.tip * S.F.reach, S.A.y + 0.08, 90 - d * 40, (m == 7) and 2.2 or 1.5, 0.30, 0.02)
         end
         if n + no > 0 then
-            felt(A, M, heavy)
-            if heavy then K.kick(d * cos(M.ang * D2R) * 0.24, sin(M.ang * D2R) * 0.24) end
+            felt(A, M, heavy, last_)
         elseif m == 6 or m == 7 then K.shake(0.10, 0.22) end
     end
 
@@ -602,7 +630,7 @@ do
         else
             -- (he keeps looking at it while he hops back)
             K.turnNow(d)
-            local T_ = clamp(far / 6, 0.12, 0.22) / S.F.pace
+            local T_ = clamp(far / 9, 0.08, 0.15) / S.F.pace
             A.backT, A.back0 = T_, S.t
             K.dustAt(x0, S.A.y, 1, 0.7)
             K.rushTo(x1, T_)
@@ -621,7 +649,7 @@ do
             A.x1 = K.freeSpot(y_ and y_ - d * CONFIG.STAND[6] or x0 + d * 1.2, -d)
             A.hop = clamp(abs(A.x1 - x0) / 7.5, 0.34, 0.46) / S.F.pace
             A.hop0 = S.t
-            K.copyAt("c_stand", x0, S.A.y, d, CONFIG.FADE, CONFIG.COPY_ALPHA * 0.8)
+            K.copyAt("c_run", x0, S.A.y, d, CONFIG.FADE, CONFIG.COPY_ALPHA * 0.8)
             K.dustAt(x0, S.A.y, 1, 1.0); playCues(CONFIG.CUE_JUMP)
             K.rushTo(A.x1, A.hop)
             return
@@ -635,7 +663,7 @@ do
         x1 = K.freeSpot(x1, -d)
         local far = abs(x1 - x0)
         if far < 0.15 then return end
-        local T_ = clamp(far / (CONFIG.RUN_IN * 1.1 * S.F.pace), 0.045, 0.16)
+        local T_ = clamp(far / (CONFIG.RUN_IN * 1.1 * S.F.pace), 0.035, 0.12)
         if far > 4 then streak(x1, T_); return end
         K.copyAt("c_run", x0, S.A.y, (x1 >= x0) and 1 or -1, CONFIG.FADE, CONFIG.COPY_ALPHA * 0.8, 0)
         playCues(CONFIG.CUE_GO)
@@ -649,7 +677,6 @@ do
         K.flakesAt(S.A.x, S.A.y + 0.9, 1.7, 0.42)
         playCues(CONFIG.CUE_THERE)
     end
-    local function legs(D) T.drop, T.f1x, T.f1p, T.f1y, T.f2x, T.f2p, T.f2y = D.drop or 0, D.f1x or 0, D.f1p or 0, D.f1y or 0, D.f2x or 0, D.f2p or 0, D.f2y or 0 end
 
     function K.attackStep(A)
         local m, W, P1 = A.m, S.wp, POSE[A.m]
@@ -661,16 +688,17 @@ do
         if A.p == "draw" then
             local pour, F = max(0.02, A.T - 0.07), CONFIG.FORM_TIME * (A.count > 1 and 0.8 or 1)
             local wait = q < pour or (S.rush and not A.placed)
-            if S.hidden and not S.rush then there(A, (A.count == 1 and wait) and POSE.stand or READY[m]) end
+            if S.hidden and not S.rush then there(A, (A.count == 1 and wait) and POSE.toss or READY[m]) end
             if wait then
                 -- he says the number; what is left of the last weapon flows back
                 if A.old then melt(q / min(pour, 0.09)) end
                 if A.did == 0 and q >= 0 then               -- (before that he takes the handle out)
                     A.did = 1
                     if A.old then playCues(CONFIG.CUE_MELT) end
-                    if A.count == 1 then runIn(A) else place(A) end      -- (in a chain he is already on his way back)
+                    if A.count == 1 then TOSS.t0, TOSS.T = S.t, max(0.03, pour / fast); S.toss = TOSS; runIn(A) else place(A) end        -- (in a chain he is already on his way back)
                 end
-                if A.count == 1 then T.arm, T.fore, T.aim, T.quick = STILL.arm, STILL.fore, STILL.aim, 1.4
+                if A.count == 1 and q >= 0 then K.pose(POSE.toss); T.quick = 7
+                elseif A.count == 1 then T.arm, T.fore, T.aim, T.quick = STILL.arm, STILL.fore, STILL.aim, 1.4
                 else K.pose(READY[m]); T.quick = 4 end
             else
                 if not A.pourT then
@@ -693,21 +721,22 @@ do
                 -- the little hop
                 local k = (S.t - A.back0) / A.backT
                 if k >= 1 then A.backT = nil; S.up = 0
-                else S.up = CONFIG.HOP * 4 * k * (1 - k); if k < 0.72 then legs(POSE.hop); T.quick = 6 end end
+                else S.up = CONFIG.HOP * 4 * k * (1 - k) end
             end
         elseif A.p == "wind" then
-            -- dead still
+            -- dead still (for longer before the first blow of a row)
+            local wind = M.wind * (A.gold and 0.85 or CONFIG.WIND[(A.count - (A.from or 0) > 1) and 2 or 1])
             K.pose(HOLD[m]); T.quick = 7
             if A.did == 0 then
                 A.did = 1
-                if m == 11 then K.boltAt(1.0, M.wind / fast + 0.1); playCues(CONFIG.CUE_BOLT)
-                elseif m == 5 or m == 3 then A.glint = S.t + 0.45 * M.wind / fast end
+                if m == 11 then K.boltAt(1.0, wind / fast + 0.1); playCues(CONFIG.CUE_BOLT)
+                elseif m == 5 or m == 3 then A.glint = S.t + 0.45 * wind / fast end
             end
             if A.glint and S.t >= A.glint then A.glint = nil; local tx, ty = K.onWeapon(A.n, 1); K.star(tx, ty, 0.55, 0.16) end      -- (its point glints)
-            if q > M.wind * 0.5 then local z = clamp(q / M.wind * 2 - 1, 0, 1); K.stretch(-0.07 * z, 0.07 * z, true) end       -- (it gathers itself before the strike)
+            if q > wind * 0.5 then local z = clamp(q / wind * 2 - 1, 0, 1); K.stretch(-0.07 * z, 0.07 * z, true) end       -- (it gathers itself before the strike)
             -- (the last blow threw it high up: he waits until it comes down to him)
             local R = A.R
-            if q >= M.wind and not (R and R.y and not R.gone and R.y - S.A.y > 2.3 and q < M.wind + CONFIG.WAIT_FALL * fast) then phase(A, "go"); K.whirlEnd(); go(A) end
+            if q >= wind and not (R and R.y and not R.gone and R.y - S.A.y > 2.3 and q < wind + CONFIG.WAIT_FALL * fast) then phase(A, "go"); K.whirlEnd(); go(A) end
         elseif A.p == "go" then
             K.pose(P1.wind); T.quick = 9
             if m == 6 then
@@ -732,7 +761,7 @@ do
                 A.did, A.TT = 1, TT
                 A.x0, A.x1 = S.A.x, (m == 6) and A.x1 or S.A.x
                 use(A)
-                if S.gold then S.duskT = S.t + TT / fast + 0.24 end        -- (in his golden form he is only a dark shape before his own light as long as the cut stands)
+                if S.gold and A.gold then S.duskT = S.t + TT / fast + 0.24 end        -- (the red skill in his golden form: he is only a dark shape before his own light as long as the cut stands)
                 playCues(CONFIG.CUE_SWING[m])
                 if m == 5 or m == 11 then
                     -- right through it, to the other side
@@ -750,7 +779,7 @@ do
             local e = hit and 1 or K.swing(k / M.bite)
             K.between(P1.wind, P1.hit, e, min(1, e * 1.35))
             T.snap = true
-            if m == 8 and e > 0.55 then W.st = 5 end
+            if m == 8 and e > 0.55 then W.st = 2 end
             local D, g = PULL[m], min(1, e * 1.6)
             if m ~= 6 or A.did < 2 then K.stretch(D[1] * g, D[2] * g * ((D[2] > 0) and 1 + 0.8 * (1 - e) or 1), true) end      -- (widest while it is fastest)
             if hit and A.did < 2 then
@@ -763,17 +792,16 @@ do
             local D = P1.hit
             if P1.stay and q > ((m == 8) and 0.02 or 0.20) then D = P1.stay end
             K.pose(D); T.quick = 5
-            if (m == 2 or m == 11) and q > 0.05 and A.did < 1 then A.did = 1; S.face = -A.dir; S.wantFace = S.face end
             if m == 8 then
                 -- he pulls the one he has caught to him; then the whip hangs loose again
                 if A.V and q < CONFIG.WHIP_HOLDS then
                     if A.did < 1 then A.did = 1; playCues(CONFIG.CUE_PULL) end
                     if not K.pull(A.V, A.dir, CONFIG.THROW[8][1]) then A.V = nil end
                 end
-                W.st = (q < 0.14) and 5 or 4
+                W.st = (q < 0.14) and 2 or 1
             end
             if (A.gold and A.count < A.most) or (not A.gold and goesOn(A)) then
-                if q > (A.gold and 0.20 or 0.26) then
+                if q > (A.gold and 0.18 or CONFIG.NEXT_AFTER) then
                     if A.count >= A.most and pressed(A) then goOn(A) end
                     nextWeapon(A, CONFIG.COUNT_NEXT)
                 end
@@ -961,8 +989,7 @@ do
         S.F.pace = CONFIG.GOLDEN_RUSH
         K.newPack(); newRow()
         if CONFIG.DARK > 0 then K.night(min(0.9, CONFIG.DARK * 1.2), 40, "black", 0.25) end
-        local first = K.takeOut()
-        nextWeapon(A, (first > 0) and CONFIG.COUNT_TAKEN or CONFIG.COUNT_TIME, first)
+        nextWeapon(A, CONFIG.TOSS_TIME + 0.07, K.takeOut())
     end
     -- after the eighth attack: the scythe
     function K.lastAct(A)
@@ -997,7 +1024,7 @@ do
                 shape(9, (k - 0.3) / 0.7)
                 if A.did == 0 then A.did = 1; playCues(CONFIG.CUE_POUR); K.whirl(0.18) end
             end
-            if q > 0.30 then W.st = 4; phase(A, "flurry"); K.whirlEnd() end
+            if q > 0.30 then W.st, W.form = 1, 1; phase(A, "flurry"); K.whirlEnd() end
         elseif A.p == "flurry" then
             -- from one side of it to the other, each time once all the way round
             local each = 0.19
@@ -1139,7 +1166,7 @@ do
                 phase(A, "stand")
                 local B, W_ = SHAPE.behind, S.wp
                 S.hidden, S.blank, S.behind, S.shade, S.rush = false, false, true, 1, nil
-                S.wp.n, S.wp.st, S.wp.al = 9, 4, 1
+                S.wp.n, S.wp.st, S.wp.form, S.wp.al = 9, 1, 1, 1
                 W_.ax, W_.ay, W_.t0 = 0, B.flat - 1, 1e9           -- (it lies on its flat side)
                 S.wantFace = A.dir; K.turnNow(A.dir)
                 K.pose(POSE.finish); T.snap = true

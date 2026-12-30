@@ -167,12 +167,6 @@ do
             end
         end
     end
-    -- a power that needs a living: the best one, and if there is none (or only a dead one) the map is looked through
-    function K.seek(range)
-        local R = K.findTarget(range)
-        if not R or R.dead then S.life.mapAsk = true end
-        return R
-    end
     function K.scanStep()
         local L = S.life
         L.cls, L.seen, L.fresh, L.big = L.cls or {}, L.seen or {}, L.fresh or {}, L.big or {}
@@ -375,9 +369,11 @@ function K.hurtBody(R, dmg, light)
 end
 -- a living is thrown: its first parts (trunk, head, the tops of the limbs) get the speed and, being tied
 -- together, take the rest of the body with them
-local function pushBody(R, vx, vy)
+-- (tilt: its head and chest fly off quicker than its legs, so it turns over in the air)
+local function pushBody(R, vx, vy, tilt)
     R.mineT = S.t
-    for i = 1, min(seqLen(R.parts), 8) do setVel(R.parts[i], vx * 1.15, vy * 1.15) end
+    local n = min(seqLen(R.parts), 8)
+    for i = 1, n do setVel(R.parts[i], vx * (1.15 + (tilt or 0) * (1 - 2 * (i - 1) / max(1, n - 1))), vy * 1.15) end
 end
 -- the three parts of its trunk (what he freezes when it has to stand still)
 local TRUNK3 = { "upperbody", "middlebody", "lowerbody" }
@@ -747,8 +743,8 @@ do
             -- (it does not go quite as far as he does, so it stays calm while he jumps from one side of them to the other)
             local h = 0.45 * lim * z
             local tx, ty = (abs(dx) > h) and C.px - (dx > 0 and h or -h) or x, (abs(dy) > h) and C.py + 1 - (dy > 0 and h or -h) or y
-            nx, C.vx = spring(x, tx, C.vx, 0.17, dt)
-            ny, C.vy = spring(y, ty, C.vy, 0.17, dt)
+            nx, C.vx = spring(x, tx, C.vx, 0.13, dt)
+            ny, C.vy = spring(y, ty, C.vy, 0.13, dt)
             if abs(tx - nx) + abs(ty - ny) < 0.02 and abs(C.vx) + abs(C.vy) < 0.1 then C.go = false end
         end
         C.ax, C.ay = nx, ny
@@ -988,7 +984,8 @@ do
         -- came at him fast, or it is a saw, then every bit counts)
         local struck = t - S.blowT < 0.4 or t - S.fastT < 0.4
         if not struck and per < CONFIG.HIT_RUN and touched(i, B) and not toolAt(i) then least = fast and CONFIG.HIT_RUN or CONFIG.HIT_TOUCH end
-        if t < S.hitFrom or t < B.ownT or t - S.ramT < 0.3 or per < least or (dmg <= CONFIG.FIRE_PROOF and t - B.hotT < 1) then
+        local ram = t - S.ramT + 0.2                         -- (since he shot along somewhere)
+        if t < S.hitFrom or t < B.ownT or ram < CONFIG.DASH_SAFE or (ram < 0.5 and per < CONFIG.HIT_RUN) or per < least or (dmg <= CONFIG.FIRE_PROOF and t - B.hotT < 1) then
             B.used = max(B.sa, B.sb)                         -- (his own doing, or only a touch: not counted)
             return 0
         end

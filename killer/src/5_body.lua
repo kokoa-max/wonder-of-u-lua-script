@@ -15,117 +15,84 @@ do
     local function way(a, b) return boneAngle(a[1], a[2], b[1], b[2]) end
     local THIGH0, SHIN0, LEG0 = way(RS.leg, RS.knee), way(RS.knee, RS.ankle), way(RS.leg, RS.ankle)
     -- everything a pose consists of, and how quickly he goes there (0..1 in 1/60 s)
-    local CHAN = { "drop", "lean", "look", "arm", "fore", "hand", "farm", "ffore", "fhand", "aim", "f1x", "f1y", "f1p", "f2x", "f2y", "f2p", "fshort", "nshort", "st", "deep", "hx" }
+    local CHAN = { "drop", "lean", "look", "arm", "fore", "hand", "farm", "ffore", "fhand", "aim", "f1x", "f1y", "f1p", "f2x", "f2y", "f2p", "fshort", "nshort", "deep", "hx" }
     local POSED = 18                                    -- (the first 18 stand in the poses of 2_shapes.lua)
     local RATE = { drop = 0.26, lean = 0.24, look = 0.22, arm = 0.28, fore = 0.28, hand = 0.28, farm = 0.28, ffore = 0.28, fhand = 0.28, aim = 0.28,
-                   f1x = 0.32, f1y = 0.32, f1p = 0.32, f2x = 0.32, f2y = 0.32, f2p = 0.32, fshort = 0.28, nshort = 0.28, st = 0.30, deep = 0.30, hx = 0.25 }
-    S.walk = { ph = 0, w = 0, q = 0 }                   -- where he is in his step; how much he walks (0..1), how much of that is running
-    -- what a pose does not name is 0
-    local function filled(D) for i = 1, POSED do if D[CHAN[i]] == nil then D[CHAN[i]] = 0 end end end
-    for _, D in pairs(POSE) do
-        if D.arm then filled(D) else for _, E in pairs(D) do if type(E) == "table" then filled(E) end end end
-    end
+                   f1x = 0.32, f1y = 0.32, f1p = 0.32, f2x = 0.32, f2y = 0.32, f2p = 0.32, fshort = 0.28, nshort = 0.28, deep = 0.30, hx = 0.32 }
+    -- what else a pose says (yes, no or a kind): the forearm in front of his chest, which way he is turned, in which hand the weapon is ... (see 2_shapes.lua)
+    local FLAG = { "over", "behind", "low", "turn", "open", "pocket", "view", "swap", "round", "toe", "toes", "nape" }
+    local FLAGS = 12
+    function K.flags(D) for i = 1, FLAGS do local n = FLAG[i]; T[n] = D and D[n] or nil end end          -- (nil: he stands as you drew him)
+    S.walk = { ph = 0, w = 0, q = 0, x = 0, vx = 0, v = 0, on = 0 }        -- where he is in his beat (0..1); how much he is in the pose of his run (0..1), 0 = walking .. 1 = running; his weight (see below)
     -- he goes into the pose D. k = how much of the way (nil = all of it)
     function K.pose(D, k)
         k = k or 1
         for i = 1, POSED do local n = CHAN[i]; T[n] = lerp(T[n], D[n], k) end
-        T.st, T.deep = lerp(T.st, 1, k), lerp(T.deep, 5, k)
-        T.over, T.behind, T.low, T.turn, T.away, T.open, T.pocket = D.over, D.behind, D.low, D.turn, D.away, D.open, D.pocket
+        T.deep = lerp(T.deep, 5, k)
+        K.flags(D)
     end
     -- a moment of a swing: q = 0 (pose A) .. 1 (pose B). body: his body is so much earlier or later than his arm (his hips lead, the weapon follows)
     function K.between(A, B, q, body)
         body = body or q
         for i = 1, POSED do local n = CHAN[i]; T[n] = lerp(A[n], B[n], (i <= 3 or (i >= 11 and i <= 16)) and body or q) end
-        T.st, T.deep = 1, 5
-        local D = (q < 0.5) and A or B
-        T.over, T.behind, T.low, T.turn, T.away, T.open, T.pocket = D.over, D.behind, D.low, D.turn, D.away, D.open, D.pocket
+        T.deep = 5
+        K.flags((q < 0.5) and A or B)
     end
-    -- ONE FOOT in its step: p = 0..1 (0 = it comes down), st = the part of the step it stands, len = the way of a step, lift = how high it goes,
-    -- r = 0 walking .. 1 running. Gives the ankle and the pitch of the foot (+ = toes up)
-    local function footAt(p, st, len, lift, r)
-        local far = st * len
-        local half = far * 0.5
-        local heel, toes = lerp(CONFIG.HEEL[1], CONFIG.HEEL[2], r), lerp(CONFIG.TOES[1], CONFIG.TOES[2], r)
-        if p < st then
-            -- it stands: the ground carries it back. First the heel, then the whole foot, at the end only the toes
-            local q = p / st
-            local x = half - far * q
-            local up = clamp((q - 0.62) / 0.38, 0, 1)
-            local pitch = heel * (1 - easeIO(q * 5)) - up * up * toes
-            local a = pitch * D2R
-            local c, s = cos(a), sin(a)
-            local F = (pitch < 0) and TOE or HEEL
-            -- (it turns about its toes or its heel, which stay where they are)
-            return x + F[1] - (F[1] * c - F[2] * s), 1 - (F[1] * s + F[2] * c), pitch
-        end
-        -- it swings forward: still going back for a moment, then to the front
-        local q = (p - st) / (1 - st)
-        local q2, q3 = q * q, q * q * q
-        local m = -far * (1 - st) / st * 0.35
-        local x = (2 * q3 - 3 * q2 + 1) * -half + (q3 - 2 * q2 + q) * m + (3 * q2 - 2 * q3) * half + (q3 - q2) * m
-        local pitch = lerp(-toes, heel, smoother01(clamp(q * 1.15, 0, 1)))
-        -- (at both ends it is just as high as the standing foot is there)
-        local s0, c0 = sin(-toes * D2R), cos(toes * D2R)
-        local y0 = 1 - (TOE[1] * s0 + TOE[2] * c0)
-        local a1 = heel * D2R
-        local y1 = 1 - (HEEL[1] * sin(a1) + HEEL[2] * cos(a1))
-        local x0 = TOE[1] - (TOE[1] * c0 - TOE[2] * s0)
-        return x + x0 * (1 - smoother01(q)), lerp(y0, y1, smoother01(q)) + lift * sin(pi * q), pitch
+    -- WALKING AND RUNNING HE IS THE POSE OF YOUR PICTURE, and it is always this one pose. But it lives: with every push he stretches out to the front, his rear comes after it a moment later, and he
+    -- gathers again. Only to the front and to the back: his head stays at its height. Walking is the same, only slower and softer
+    local W = S.walk
+    local function stretched(D, a, b, k)                    -- the numbers a..b of a pose: k = 1 all the way to D, 0 = the run pose itself
+        local R = POSE.run
+        for i = a, b do local n = CHAN[i]; T[n] = T[n] + (D[n] - R[n]) * k end
     end
-    -- THE POSE HE HAS BY HIMSELF: standing (exactly as you drew him), walking, running, in the air. An action changes it afterwards
+    local function runPose(k, r)
+        K.pose(POSE.run, k)
+        if k < 0.9 or S.out then T.pocket = nil end
+        local a = 2 * pi * (W.ph - 0.25)
+        local b = a - CONFIG.RUN_LATE
+        k = k * lerp(CONFIG.RUN_TWEEN[1], CONFIG.RUN_TWEEN[2], r)
+        local f, h = sin(a + 0.4 * sin(a)) * k, sin(b + 0.4 * sin(b)) * k         -- (his front, his rear: quickly out, slowly back)
+        local F, H = (f > 0) and POSE.long or POSE.short, (h > 0) and POSE.long or POSE.short
+        stretched(F, 1, 13, abs(f)); stretched(F, 17, 18, abs(f)); stretched(H, 14, 16, abs(h))
+        T.hx, T.f1x, T.f2x = T.hx + CONFIG.RUN_SWAY * f, T.f1x + CONFIG.RUN_SWAY * f, T.f2x + CONFIG.RUN_SWAY * f
+    end
+    -- THE POSE HE HAS BY HIMSELF: standing (exactly as you drew him), walking, running. A JUMP HAS NO POSE OF ITS OWN: only his body goes up, and he goes on with whatever he was doing on the ground.
+    -- An action changes it afterwards
     function K.basePose()
-        local A, W, dt = S.A, S.walk, S.dt
-        local v = (S.vx or 0) * S.face                  -- how quickly he goes forward
+        local dt, f, vx = S.dt, S.face, S.vx or 0
+        local v = vx * f                                    -- how quickly he goes forward
         local av = abs(v)
-        local w = S.air and 0 or clamp(av / 0.55, 0, 1)
-        local r = CONFIG.RUN_FRAME and easeIO(av / CONFIG.RUN_FROM) or easeIO((av - CONFIG.RUN_BLEND[1]) / (CONFIG.RUN_BLEND[2] - CONFIG.RUN_BLEND[1]))
-        W.w = W.w + (w - W.w) * perTick(0.12, dt)
-        W.q = (W.q or 0) + (r - (W.q or 0)) * perTick(0.20, dt)     -- how much he runs (0..1)
-        r, w = W.q, W.w
-        local len = lerp(CONFIG.STRIDE[1] * clamp(av / CONFIG.WALK_SPEED, 0.55, 1.1), CONFIG.STRIDE[2], r)
-        W.len = len
-        local most = lerp(CONFIG.STEPS[1], CONFIG.STEPS[2], r)      -- (double steps a second)
-        if av > 0.05 then W.ph = frac(W.ph + clamp(v / (len * PXM), -most, most) * dt) end
-        local br = sin(S.t * 1.5)                       -- his breath: only his chest moves, never his hips
-        T.lean = lerp(0, lerp(CONFIG.LEAN[1], CONFIG.LEAN[2], r), w) + 0.4 * br
-        T.drop = lerp(0, lerp(CONFIG.CROUCH[1], CONFIG.CROUCH[2], r), w)
-        T.look = lerp(CONFIG.LOOK[1], CONFIG.LOOK[2], r * w)
-        T.hx, T.st, T.quick, T.snap = 0, 0, 1 + 1.4 * r, false
-        T.f1x, T.f1y, T.f1p, T.f2x, T.f2y, T.f2p, T.fshort, T.nshort = 0, 0, 0, 0, 0, 0, 0, 0
-        T.over, T.behind, T.low, T.turn, T.away, T.open, T.pocket, T.reach = nil, nil, nil, nil, nil, nil, nil, nil
-        -- his arms swing a little, each with the leg of the other side, a moment late; running they trail behind him
-        local s1 = -cos(2 * pi * (W.ph - 0.05))
-        local k = lerp(CONFIG.ARM_SWING[1], CONFIG.ARM_SWING[2], r) * w
-        local back, bend = lerp(CONFIG.ARM_BACK[1], CONFIG.ARM_BACK[2], r) * w, lerp(CONFIG.ARM_BEND[1], CONFIG.ARM_BEND[2], r) * w
-        T.arm, T.fore = -back + s1 * k, bend * (1 + 0.5 * s1)
-        T.farm, T.ffore = -back * 0.94 - s1 * k, bend * (1 - 0.5 * s1)
-        T.hand, T.fhand, T.deep = 0, 0, 4 * w
-        T.aim = 45 + T.arm + T.fore                     -- (the handle goes with his hand: 45 degrees down as he stands)
-        if S.air then
-            -- a jump: one knee up, the other leg behind; falling he stretches his legs for the ground
-            local q = 1 - (clamp((S.vy or 0) / 5, -1, 1) + 1) * 0.5
-            T.st, T.deep, T.lean, T.look = 1, 5, 6 + 10 * clamp(av / 6, 0, 1), 0.85
-            T.f1x, T.f1y, T.f1p = lerp(22, 12, q), lerp(40, 9, q), lerp(-28, 2, q)
-            T.f2x, T.f2y, T.f2p = lerp(-24, -16, q), lerp(14, 12, q), lerp(-50, -28, q)
-            T.arm, T.fore, T.farm, T.ffore = lerp(-58, -34, q), 22, lerp(38, 58, q), 34
-            T.aim = 45 + T.arm + T.fore
-        elseif S.landT and S.t - S.landT < 0.28 then
-            local q = (S.t - S.landT) / 0.28
-            T.drop = T.drop + 24 * sin(pi * min(1, q * 1.4)) * (1 - w * 0.6)
-            T.lean = T.lean + 12 * (1 - q)
-        end
-        -- (he throws himself into the pose of your picture: far forward, a hand over his face)
-        if CONFIG.RUN_FRAME and not S.air and r * w > 0.03 then
-            local k = easeIO(min(1, r * w * 1.5))
-            K.pose(POSE.run, k)
-            if k < 0.9 or S.out then T.pocket = nil end
-        end
+        local on = not S.air
+        if on then W.on = easeIO(av / CONFIG.RUN_FROM) end                          -- (in the air it stays what it was when he left the ground)
+        W.w = W.w + (W.on - W.w) * perTick(0.15, dt)
+        W.q = W.q + (clamp((av - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1) - W.q) * perTick(0.15, dt)
+        T.lean, T.drop, T.look = 0.4 * sin(S.t * 1.5), 0, CONFIG.LOOK        -- (his breath: only his chest moves, never his hips)
+        T.arm, T.fore, T.hand, T.farm, T.ffore, T.fhand, T.deep, T.aim = 0, 0, 0, 0, 0, 0, 0, 45           -- (the handle goes with his hand: 45 degrees down as he stands)
+        T.f1x, T.f1y, T.f1p, T.f2x, T.f2y, T.f2p, T.fshort, T.nshort, T.hx = 0, 0, 0, 0, 0, 0, 0, 0, 0
+        K.flags(); T.reach = nil
+        T.quick, T.snap = 1 + 1.6 * W.w, false
+        local free = not (S.act or S.rush or S.hidden or S.down)
+        if W.w > 0.02 then
+            W.ph = W.ph + min(dt, 0.1) * lerp(CONFIG.RUN_BEAT[1], CONFIG.RUN_BEAT[2], W.q)
+            if W.ph >= 1 then                               -- (the next push)
+                W.ph = frac(W.ph)
+                if free and on and v > CONFIG.RUN_FROM and abs(S.fs) > 0.9 then K.heelAt(f, lerp(CONFIG.RUN_HARD[1], CONFIG.RUN_HARD[2], W.q), W.q) end
+            end
+            runPose(W.w, W.q)
+        else W.ph = 0.99 end
+        -- WHAT HE WEIGHS: when he shoots off his body stays behind for a moment, when he stops it swings on to the front and back again (one spring, to the left and to the right)
+        local dv = clamp(vx - W.v, -3, 3); W.v = vx
+        W.vx = W.vx - (free and dv or 0) * CONFIG.RUN_WEIGHT
+        local n = dt > 0.02 and math.ceil(dt / 0.02) or 1
+        local h = dt / n
+        for _ = 1, n do W.vx = W.vx - (190 * W.x + 11 * W.vx) * h; W.x = W.x + W.vx * h end
+        if not S.act then local x = clamp(W.x * f, -14, 14); T.hx, T.lean = T.hx + 0.45 * x, T.lean + 0.85 * x end
     end
     -- HOW HE STANDS AROUND: one hand goes into his trouser pocket, the other one lies on his chest. Now and then he lowers or lifts his head a little
     S.idle = { k = 0, still = 0, at = 6, t0 = -99, len = 1, nod = 0 }
     function K.idlePose()
         local I = S.idle
-        local calm = CONFIG.IDLE_POSE and not (S.act or S.down or S.air or S.hidden or S.rush or S.out) and S.reach == 0 and S.walk.w < 0.25 and abs(S.wantVx or 0) < 0.1 and S.t - S.painT > CONFIG.HURT_TIME
+        local calm = CONFIG.IDLE_POSE and not (S.act or S.down or S.hidden or S.rush or S.out) and S.reach == 0 and S.walk.w < 0.25 and (S.air or abs(S.wantVx or 0) < 0.1) and S.t - S.painT > CONFIG.HURT_TIME
         I.still = calm and I.still + S.dt or 0
         -- (calmly there, and out again at once when something happens)
         I.k = clamp(I.k + ((I.still > CONFIG.IDLE_AFTER) and S.dt / 0.45 or calm and 0 or -S.dt / 0.13), 0, 1)
@@ -224,56 +191,6 @@ do
         if q < 0.11 then T.hx = ((S.pic % 4 < 2) and 2.4 or -2.4) * (1 - q / 0.11) end                -- (the blow goes through him)
         if S.painInk ~= S.painT then S.painInk = S.painT; K.painAt(CONFIG.HURT_TIME, 0.26) end
     end
-    -- WALKING AND RUNNING HE IS ONE STILL PICTURE, the pose of yours, that gives a little: with every push his front goes ahead and his rear comes after it (two springs). Forwards and backwards
-    -- only. Walking is the same, only slower and softer
-    local F = { on = false, a = 0, va = 0, b = 0, vb = 0, v = 0, f = 1, k = 1, high = 1, x = 0, next = 0, late = false, hard = 1, air = 0 }
-    local REAR, FRONT = SHAPE.run.at[1] * PXM, (SHAPE.run.w - SHAPE.run.at[1]) * PXM         -- so far it reaches behind his hips and before them (metres)
-    local W1, Z1, W2, Z2 = 25, 0.42, 17, 0.36               -- the two springs: how quick, how soon they are still
-    local function push(f, hard, v)
-        local run = clamp((v - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1)
-        hard = hard * lerp(CONFIG.RUN_HARD[1], CONFIG.RUN_HARD[2], run)
-        F.va, F.vb = F.va + f * 8.5 * hard, F.vb - f * 4.2 * hard
-        F.late, F.hard, F.next = S.t + 0.10, hard, S.t + lerp(CONFIG.RUN_PUSH[1], CONFIG.RUN_PUSH[2], run)
-        K.heelAt(f, hard, run)
-    end
-    function K.runStep()
-        local dt, v, want, f = S.dt, S.vx or 0, S.wantVx or 0, S.face
-        F.air = S.air and F.air + dt or 0
-        -- is he the picture just now? Not while he does something else, is hurt, jumps or falls; and before he is it for the first time he has to lean into it
-        local on = CONFIG.RUN_FRAME and not (S.act or S.down or S.hidden or S.rush or S.spin or S.out) and S.reach == 0 and (S.body or 1) > 0.99 and S.t - S.painT >= CONFIG.HURT_TIME and F.air < 0.14
-        if on then
-            local fast, wants = abs(v) > CONFIG.RUN_FROM, abs(want) > CONFIG.RUN_FROM
-            if F.on then on = fast or wants else on = fast and wants and v * want > 0 and not S.air and (P.lean or 0) > 0.55 * POSE.run.lean end
-        end
-        if not on then
-            F.on, F.a, F.va, F.b, F.vb, F.v, F.late, F.k = false, 0, 0, 0, 0, v, false, 1
-            S.runF = nil
-            return
-        end
-        K.pose(POSE.run)
-        T.snap = true
-        if f ~= F.f then F.f = f; F.a, F.va, F.b, F.vb = F.b, F.vb, F.a, F.va end           -- (he turned round: his front is his rear now)
-        if not F.on then F.on, F.v = true, v; push(f, 1.3, abs(v)) end
-        -- the two weights: what is behind lags when he gets quicker, and runs on when he gets slower
-        local dv = clamp(v - F.v, -4, 4); F.v = v
-        if dv * f > 0 then F.vb = F.vb - 0.50 * dv else F.vb, F.va = F.vb - 0.55 * dv, F.va - 0.10 * dv end
-        if F.late and S.t >= F.late then F.late = false; F.vb = F.vb + f * 6.6 * F.hard end
-        if S.t >= F.next and abs(v) > CONFIG.RUN_FROM and v * f > 0 then push(f, rand(0.9, 1.15), abs(v)) end
-        local n = dt > 0.02 and math.ceil(dt / 0.02) or 1
-        local s = dt / n
-        for _ = 1, n do
-            F.va = F.va - (W1 * W1 * F.a + 2 * Z1 * W1 * F.va) * s; F.a = F.a + F.va * s
-            F.vb = F.vb - (W2 * W2 * F.b + 2 * Z2 * W2 * F.vb) * s; F.b = F.b + F.vb * s
-        end
-        -- (he is drawn out much more than he is pushed together: short at the same height he would only look thin)
-        local G = CONFIG.RUN_STRETCH
-        local k = 1 + G * f * (F.a - F.b) / (REAR + FRONT)
-        local most = CONFIG.RUN_MOST
-        k = (k > 1) and min(k, 1 + most) or max(1 - 0.5 * most, 1 - 0.40 * (1 - k))
-        F.k, F.high = k, k ^ -CONFIG.RUN_SQUASH
-        F.x = (G * F.b * f + REAR * (k - 1)) / PXM              -- (the point on the floor under his hips, in his pixels ahead of him)
-        S.runF = F
-    end
     -- THE SHARP CORNER of a bent knee or elbow: the outer edges of both pieces run on until they meet. (x, y) = the joint, a1, a2 = the angles of the upper and the lower piece (radians),
     -- side = 1: the outside is in front (knee), -1: behind (elbow). Gives the tip, the angle of the small piece of cloth, and how wide and high it has to be
     local BENT = CONFIG.BENT * D2R
@@ -324,18 +241,28 @@ do
     end
     J.L1, J.L2 = L1, L2
     -- one arm from the shoulder: a = the upper arm, f = the forearm against it, h = the hand against that; cr = the chest's angle (radians), deep = so much further away its shoulder is.
-    -- A FREE SHOULDER: it slides on his chest, forward when he reaches out, back when he swings back, up when he lifts the arm. While the arm hangs nothing moves
+    -- A FREE SHOULDER: it slides on his chest, forward when he reaches out, back when he swings back, up when he lifts the arm. While the arm hangs nothing moves.
+    -- spot: his trunk is turned, and there each arm has a shoulder of its own (from his hips; m = -1: turned over). A pad sits on it, a piece of its own: it turns with the arm only a little, so it stays square
+    local VIEW = SHAPE.view
     local A1, A2 = {}, {}
     J.A1, J.A2 = A1, A2
     local function rv(p, q) return { q[1] - p[1], q[2] - p[2] } end
     local TOSH, TOEL, TOWR, TOGR = rv(RS.chest, RS.shoulder), rv(RS.shoulder, RS.elbow), rv(RS.elbow, RS.wrist), rv(RS.wrist, RS.grip)
-    local function armAt(Q, a, f, h, cr, deep, short)
+    local function armAt(Q, a, f, h, cr, deep, short, spot, m)
         local rel = a * D2R - cr
         local s = sin(rel)
-        local ox = TOSH[1] + s * ((s > 0) and CONFIG.SHOULDER[1] or CONFIG.SHOULDER[2]) + deep
-        local oy = TOSH[2] + CONFIG.SHOULDER[3] * (1 - cos(rel)) * ((s > 0) and 0.5 or 0.25)
         local c, n = cos(cr), sin(cr)
-        Q.sx, Q.sy, Q.a = J.cx + ox * c - oy * n, J.cy + ox * n + oy * c, a
+        Q.a, Q.pad = a, nil
+        if spot then
+            local ox, oy = spot[1] * m + VIEW.slide[1] * s, spot[2] + VIEW.slide[2] * (1 - cos(rel)) / 2
+            Q.sx, Q.sy = J.hx + ox * c - oy * n, J.hy + ox * n + oy * c
+            local w = (rel + pi) % (2 * pi) - pi
+            if abs(w) < VIEW.hide then Q.pad = (cr + clamp(w * 0.22, -VIEW.pad, VIEW.pad)) / D2R end
+        else
+            local ox = TOSH[1] + s * ((s > 0) and CONFIG.SHOULDER[1] or CONFIG.SHOULDER[2]) + deep
+            local oy = TOSH[2] + CONFIG.SHOULDER[3] * (1 - cos(rel)) * ((s > 0) and 0.5 or 0.25)
+            Q.sx, Q.sy = J.cx + ox * c - oy * n, J.cy + ox * n + oy * c
+        end
         c, n = cos(a * D2R), sin(a * D2R)
         Q.ex, Q.ey, Q.f = Q.sx + TOEL[1] * c - TOEL[2] * n, Q.sy + TOEL[1] * n + TOEL[2] * c, a + f
         c, n = cos(Q.f * D2R), sin(Q.f * D2R)
@@ -347,12 +274,12 @@ do
     -- FROM THE WANTED POSE TO THE JOINTS
     local SHN, SEL = SHAPE.knee, SHAPE.elbow
     function K.solve()
-        local dt, W = S.dt, S.walk
+        local dt = S.dt
         local quick = (T.quick or 1) * S.F.pace
         if P.arm then
             P.arm, P.farm, P.aim = near(P.arm, T.arm, 150), near(P.farm, T.farm, 150), near(P.aim, T.aim, 180)
         end
-        for i = 1, POSED + 3 do
+        for i = 1, POSED + 2 do
             local n = CHAN[i]
             local a, b = P[n], T[n]
             if a == nil or not fin(a) then P[n] = b
@@ -360,43 +287,35 @@ do
         end
         P.nod = (P.nod or 0) + ((T.nod or 0) - (P.nod or 0)) * perTick(0.16, dt)
         T.nod = 0
-        if T.snap then for i = 1, POSED + 3 do local n = CHAN[i]; P[n] = T[n] end; P.nod = 0 end
-        -- the feet: in their step, or where the pose wants them
-        local r, w, st = W.q or 0, W.w, P.st
-        local stance, lift = lerp(CONFIG.STANCE[1], CONFIG.STANCE[2], r), lerp(CONFIG.STEP_LIFT[1], CONFIG.STEP_LIFT[2], r)
-        local len = W.len or CONFIG.STRIDE[1]
+        if T.snap then for i = 1, POSED + 2 do local n = CHAN[i]; P[n] = T[n] end; P.nod = 0 end
+        -- the feet, where the pose wants them (a turned shoe stands on its toes or on its heel)
         for n = 1, 2 do
-            local x, y, pitch = ANKLE[1], ANKLE[2], 0
-            if w > 0.01 then
-                local gx, gy, gp = footAt(frac(W.ph + (n - 1) * 0.5), stance, len, lift, r)
-                x, y, pitch = lerp(x, gx + ANKLE[1], w), lerp(y, gy, w), gp * w
-            end
-            if st > 0.01 then
-                local sx, sy, sp = P[n == 1 and "f1x" or "f2x"], P[n == 1 and "f1y" or "f2y"], P[n == 1 and "f1p" or "f2p"]
-                local a = sp * D2R
-                local c, s = cos(a), sin(a)
-                local ay = 1 - min(TOE[1] * s + TOE[2] * c, HEEL[1] * s + HEEL[2] * c) + sy
-                x, y, pitch = lerp(x, ANKLE[1] + sx, st), lerp(y, ay, st), lerp(pitch, sp, st)
-            end
+            local x, y, pitch = P[n == 1 and "f1x" or "f2x"], P[n == 1 and "f1y" or "f2y"], P[n == 1 and "f1p" or "f2p"]
+            local a = pitch * D2R
+            local c, s = cos(a), sin(a)
+            x, y = ANKLE[1] + x, 1 - min(TOE[1] * s + TOE[2] * c, HEEL[1] * s + HEEL[2] * c) + y
             if n == 1 then J.ax1, J.ay1, J.fp1 = x, y, pitch else J.ax2, J.ay2, J.fp2 = x, y, pitch end
         end
-        -- the hips: he is highest over the standing leg, and never higher than both legs reach
+        -- the hips: never higher than both legs reach (running he flies over the ground: there his rear foot may hang free)
         local lean = P.lean
         local wr = -lean * 0.62 * D2R
-        local lx, ly = -RS.leg[2] * sin(wr), RS.leg[2] * cos(wr)                       -- (where his legs hang, from the hips)
+        local V = T.view and VIEW[T.view]                                              -- (his trunk is turned)
+        local lx, ly, ux, uy = -RS.leg[2] * sin(wr), RS.leg[2] * cos(wr), 0, 0         -- (where his legs hang, from the hips. Turned, one hangs a little to the left and one a little to the right: ux, uy)
+        if V then local w = VIEW.root[1] * (T.toe and -1 or 1); ux, uy = w * cos(wr), w * sin(wr) end
         local hx = P.hx
-        local hy = HIPY - P.drop + lerp(CONFIG.BOB[1], CONFIG.BOB[2], r) * (cos(4 * pi * (W.ph - stance * 0.5)) - 1) * w * (1 - st)
+        local hy, slack = HIPY - P.drop, 1.2 + ((S.act or S.down) and 0 or 60 * W.w)
         if not S.air then
             for n = 1, 2 do
-                local dx = (n == 1 and J.ax1 or J.ax2) - hx - lx
-                local most = (n == 1 and J.ay1 or J.ay2) + sqrt(max(400, WHOLE * WHOLE - dx * dx)) - ly
-                if hy > most + 1.2 then hy = most + 1.2 end                             -- (a foot may lift its heel by a pixel for that)
+                local w = n == 1 and 1 or -1
+                local dx = (n == 1 and J.ax1 or J.ax2) - hx - lx - ux * w
+                local most = (n == 1 and J.ay1 or J.ay2) + sqrt(max(400, WHOLE * WHOLE - dx * dx)) - ly - uy * w
+                if hy > most + slack then hy = most + slack end                         -- (a foot may lift its heel by a pixel for that)
             end
         end
         J.hx, J.hy, J.wr = hx, hy, wr / D2R
-        J.rx, J.ry = hx + lx, hy + ly
-        leg(L1, J.rx, J.ry, J.ax1, J.ay1)
-        leg(L2, J.rx, J.ry, J.ax2, J.ay2)
+        J.rx1, J.ry1, J.rx2, J.ry2 = hx + lx + ux, hy + ly + uy, hx + lx - ux, hy + ly - uy
+        leg(L1, J.rx1, J.ry1, J.ax1, J.ay1)
+        leg(L2, J.rx2, J.ry2, J.ax2, J.ay2)
         J.ax1, J.ay1, J.ax2, J.ay2 = L1.x, L1.y, L2.x, L2.y
         corner(J.knee, SHN, L1.kx, L1.ky, L1.a * D2R, L1.b * D2R, 1)
         corner(J.knee_far, SHN, L2.kx, L2.ky, L2.a * D2R, L2.b * D2R, 1)
@@ -409,8 +328,17 @@ do
         c, s, y = cos(cr), sin(cr), RS.neck[2] - RS.chest[2]
         J.nx, J.ny = J.cx - y * s, J.cy + y * c
         J.headA = -lean + P.look * lean + P.nod         -- (he keeps looking ahead)
-        armAt(A1, P.arm, P.fore, P.hand, cr, 0, P.nshort)
-        armAt(A2, P.farm, P.ffore, P.fhand, cr, P.deep, P.fshort)
+        if V then
+            -- (his trunk is one piece then, it turns about his hips)
+            local m, D = T.round and -1 or 1, V.neck
+            c, s = cos(cr), sin(cr)
+            J.nx, J.ny = hx + D[1] * m * c - D[2] * s, hy + D[1] * m * s + D[2] * c
+            armAt(A1, P.arm, P.fore, P.hand, cr, 0, P.nshort, T.swap and V.far or V.near, m)
+            armAt(A2, P.farm, P.ffore, P.fhand, cr, 0, P.fshort, T.swap and V.near or V.far, m)
+        else
+            armAt(A1, P.arm, P.fore, P.hand, cr, 0, P.nshort)
+            armAt(A2, P.farm, P.ffore, P.fhand, cr, P.deep, P.fshort)
+        end
         J.sx, J.sy, J.gx, J.gy = A1.sx, A1.sy, A1.gx, A1.gy
         corner(J.elbow, SEL, A1.ex, A1.ey, A1.a * D2R, A1.f * D2R, -1)
         corner(J.elbow_far, SEL, A2.ex, A2.ey, A2.a * D2R, A2.f * D2R, -1)
@@ -486,7 +414,7 @@ do
         for n = 1, 9 do
             for i = 1, seqLen(WEAPON[n]) do
                 if not WP[n][i] then
-                    local c = take("w" .. n .. ("abcde"):sub(i, i))
+                    local c = take("w" .. n .. ("de"):sub(i, i))
                     if c then WP[n][i] = c; c.sx = nil else all = false end
                 end
             end
@@ -526,7 +454,7 @@ do
         if Q.c.al == nil and N.r then local d = Q.dim or 1; sprColor(Q.c, N.r * d, N.g * d, N.b * d, N.al) end
     end
     local function putOff(name) local c = PIECE[name].c; if c then sprHide(c) end end
-    local function putCorner(name) local Q = J[name]; if Q.on then put(name, Q.x, Q.y, Q.a, 1, Q.kx, Q.ky) else putOff(name) end end
+    local function putCorner(name, Q) if Q.on then put(name, Q.x, Q.y, Q.a, 1, Q.kx, Q.ky) else putOff(name) end end
     -- the drawing order: second = the other one of its two (behind his head / in front of his chest)
     local function order(c, second)
         if c and c.lowO and (c.low or false) ~= (second or false) then
@@ -534,9 +462,9 @@ do
             call(c.e, "setSortingLayer", "Default", second and c.lowO or c.ord)
         end
     end
-    -- HIS WEAPON. n = which one, st = 1..4 the moment in which it takes its shape (4 = finished, 5 = the whip stretched out), al = how much of it can be seen
+    -- HIS WEAPON. n = which one, st = 0: none, 1: it is there, 2: the whip stretched out; al = how much of it can be seen; form = how far it has taken its shape (0..1)
     -- lx, ly = how far it is drawn out just now along itself and across (1 = just as it is drawn)
-    S.wp = { n = 0, st = 0, al = 1, lx = 1, ly = 1, ax = 0, ay = 0, t0 = -9 }
+    S.wp = { n = 0, st = 0, form = 1, al = 1, lx = 1, ly = 1, ax = 0, ay = 0, t0 = -9 }
     -- STRETCHED BY ITS SPEED: it is liquid. While it moves it is drawn out the way it goes; as soon as he lets it go it springs back, swings a little past its size and stands still in its own shape.
     -- ax, ay = by how much (0.4 = 40 % longer, -0.2 = 20 % shorter). hold = true: it stays like that until the next call
     function K.stretch(ax, ay, hold)
@@ -554,6 +482,21 @@ do
         end
         Q.lx, Q.ly = 1 + Q.ax * k, 1 + Q.ay * k
     end
+    local TRUNK, VIEW = { "turned", "half", "rear" }, SHAPE.view
+    -- THE GOLDEN HANDLE in his hand. S.slide = so far it is pushed up out of his fist: he looks at it. S.toss = { t0, T } : HE TOSSES IT from his near hand, which has taken it out of the pocket, over to
+    -- the other one; it flies up in a bow, turns over once and lands where the weapon will be
+    local function drawHandle()
+        if not S.out then putOff("handle"); return end
+        local x, y, rot, Q, G = J.gx, J.gy, P.aim - 180, PIECE.handle.c, S.toss
+        local k = G and clamp((S.t - G.t0) / G.T, 0, 1) or 1
+        if k < 1 then
+            x, y = lerp(J.A2.gx, x, k), lerp(J.A2.gy, y, k) + CONFIG.TOSS_HIGH * 4 * k * (1 - k)
+            rot = rot - 360 * CONFIG.TOSS_TURNS * (1 - k)
+        elseif G then S.toss = nil
+        elseif S.slide then x, y = x + J.dx * S.slide, y + J.dy * S.slide end
+        put("handle", x, y, rot, T.turn and -1 or 1)
+        order(Q, T.swap and k >= 1)                     -- (in his far hand it lies behind the fingers of that one)
+    end
     local shown = { n = 0, st = 0 }
     local function drawWeapon()
         local Q = S.wp
@@ -565,39 +508,43 @@ do
         if Q.st < 1 or Q.n < 1 then return end
         local c, D = WP[Q.n][Q.st], WEAPON[Q.n][Q.st]
         if not c then return end
-        order(c, T.low)
+        order(c, T.low or T.swap)
         -- (its sharp side is on the lower side of its picture; turned over it is on the other one)
         local up = T.turn and -1 or 1
         stretchStep()
-        local mx, my = (D[3] + D[1] / 2) * Q.lx, (D[4] + D[2] / 2) * up * Q.ly
-        local k = PXM / TEXEL
+        local lx, ly, d, z = Q.lx, Q.ly, 1, Q.form or 1
+        if z < 1 then
+            -- THE LIQUID SHOOTS OUT OF THE HANDLE as a thin black jet, a little too far, then it swells to its width and gets its own colours. (Flowing back it is the same the other way round)
+            local e = 1 - (1 - clamp(z / 0.5, 0, 1)) ^ 3
+            lx = lx * (0.06 + 0.94 * e + 0.12 * sin(pi * clamp(z, 0, 1)) * e)
+            ly = ly * (0.14 + 0.86 * easeIO((z - 0.30) / 0.60) + 0.10 * sin(pi * clamp((z - 0.55) / 0.45, 0, 1)))
+            d = lerp(0.10, 1, easeIO((z - 0.55) / 0.45))
+        end
+        -- (your drawing is finer than he is: D[5] of its pixels are one of his)
+        local mx, my = (D[3] + D[1] / D[5] / 2) * lx, (D[4] + D[2] / D[5] / 2) * up * ly
+        local k = PXM / TEXEL / D[5]
         local x, y, rot = J.ox + J.dx * mx + J.dy * my, J.oy + J.dy * mx - J.dx * my, P.aim - 90
-        if up < 0 then lay(c, x, y, rot + 180, -k * Q.lx, k * Q.ly, true) else lay(c, x, y, rot, k * Q.lx, k * Q.ly, true) end
+        if up < 0 then lay(c, x, y, rot + 180, -k * lx, k * ly, true) else lay(c, x, y, rot, k * lx, k * ly, true) end
         local G = S.gold and CONFIG.WEAPON_BLUE
-        if G then sprColor(c, G[1], G[2], G[3], Q.al) else sprAlpha(c, Q.al) end
+        d = floor(d * 8 + 0.5) / 8
+        if G then sprColor(c, G[1] * d, G[2] * d, G[3] * d, Q.al) else sprColor(c, d, d, d, Q.al) end
     end
-    local ALL = { "knee", "knee_far", "elbow", "elbow_far" }
     -- HIS HEAD: which side of his face is seen depends on where he looks on the screen (behind: he looks back over his shoulder, the same head turned round on his neck)
     -- In his golden form (S.aged: already behind the smoke on the way there, and still when he lies on the ground afterwards) the burn on it is worse and his hair gets grey
-    local HEADS = { head = true, head_m = true, head2 = true, head2_m = true }
+    -- nape: he looks away from us, so it is the back of his head (you drew it with his black hair: in his golden form he looks to the side instead)
+    local HEADS = { head = true, head_m = true, head2 = true, head2_m = true, nape = true }
     local function drawHead(x, y, rot, wide, high)
         local back = T.behind and -1 or 1
         local left, aged = (S.fs < 0) ~= (back < 0), (S.gold or S.aged) and true or false
-        local name = left and (aged and "head2_m" or "head_m") or (aged and "head2" or "head")
+        local name = (T.nape and not aged) and "nape" or left and (aged and "head2_m" or "head_m") or (aged and "head2" or "head")
         for n in pairs(HEADS) do if n ~= name then putOff(n) end end
         put(name, x, y, rot * back, back, wide, high)
     end
-    -- THE RUN: all of him but his head is one picture. His head is stretched only half as much
+    -- (one picture in place of all his pieces but his head)
     local function only(name)
         if S.still == name then return end
         for n, Q in pairs(PIECE) do if Q.c and n ~= name and not HEADS[n] then sprHide(Q.c) end end
         S.still = name
-    end
-    local function drawRun(F)
-        only("run")
-        put("run", F.x, 0, 0, 1, F.k, F.high)
-        drawHead(F.x + J.nx * F.k, J.ny * F.high, J.headA, 0.5 + 0.5 * F.k, F.high)
-        drawWeapon()
     end
     -- FROM BEHIND: at the end of his last attack his back is turned to you; all of him but his head and the scythe is one picture. The scythe lies on the ground on its flat side, its shaft goes
     -- past him on the other side, so it is behind him
@@ -625,32 +572,48 @@ do
         end
         S.isHidden = false
         if S.behind then drawBack(); return end
-        if S.runF then drawRun(S.runF); return end
         if S.still then
-            putOff(S.still)
-            if S.still == "back" then putOff("back_low") end
+            putOff("back"); putOff("back_low")
             S.still = nil
         end
-        put("thigh_far", J.rx, J.ry, J.L2.a); put("shin_far", J.L2.kx, J.L2.ky, J.L2.b); put("foot_far", J.L2.x, J.L2.y, J.fp2)
-        put("thigh", J.rx, J.ry, J.L1.a); put("shin", J.L1.kx, J.L1.ky, J.L1.b); put("foot", J.L1.x, J.L1.y, J.fp1)
-        put("waist", J.hx, J.hy, J.wr); put("belly", J.bx, J.by, J.br)
-        put(S.out and "chest" or "chest_in", J.cx, J.cy, J.cr); putOff(S.out and "chest_in" or "chest")
+        put("thigh_far", J.rx2, J.ry2, J.L2.a); put("shin_far", J.L2.kx, J.L2.ky, J.L2.b); put("foot_far", J.L2.x, J.L2.y, J.fp2, T.toes and -1 or 1)
+        put("thigh", J.rx1, J.ry1, J.L1.a); put("shin", J.L1.kx, J.L1.ky, J.L1.b); put("foot", J.L1.x, J.L1.y, J.fp1, T.toe and -1 or 1)
+        putCorner("knee", J.knee); putCorner("knee_far", J.knee_far)
+        -- HIS TRUNK: the three pieces of your drawing, or one of the three pictures of it turned
+        local V, over_ = T.view and VIEW[T.view], T.over or false
+        local A, B = J.A1, J.A2                         -- (A: the arm with the weapon, B: the other one)
+        local ea, eb, ka, kb = J.elbow, J.elbow_far, 1 - P.nshort, 1 - P.fshort
+        local nearA, farA = A, B                        -- (the one in front of his trunk, the one behind it)
+        if T.swap then nearA, farA, ea, eb, ka, kb = B, A, eb, ea, kb, ka end
+        if V then
+            putOff("waist"); putOff("belly"); putOff("chest"); putOff("chest_in")
+            for i = 1, 3 do if TRUNK[i] ~= V.trunk then putOff(TRUNK[i]) end end
+            put(V.trunk, J.hx, J.hy, J.cr, T.round and -1 or 1)
+            -- (the seam of a pad lies on the side of his neck)
+            local c = cos(J.cr * D2R)
+            if nearA.pad then put("pad", nearA.sx, nearA.sy, nearA.pad, ((nearA.sx - J.hx) * c < J.nx - J.hx) and -1 or 1) else putOff("pad") end
+            if farA.pad then put("pad_far", farA.sx, farA.sy, farA.pad, ((farA.sx - J.hx) * c < J.nx - J.hx) and -1 or 1); order(PIECE.pad_far.c, T.view == -2) else putOff("pad_far") end
+        else
+            for i = 1, 3 do putOff(TRUNK[i]) end
+            putOff("pad"); putOff("pad_far")
+            put("waist", J.hx, J.hy, J.wr); put("belly", J.bx, J.by, J.br)
+            put(S.out and "chest" or "chest_in", J.cx, J.cy, J.cr); putOff(S.out and "chest_in" or "chest")
+        end
         drawHead(J.nx, J.ny, J.headA, 1, 1)
-        local A, B, over_ = J.A1, J.A2, T.over or false
-        put("arm_far", B.sx, B.sy, B.a); put("fore_far", B.ex, B.ey, B.f, 1, 1, 1 - P.fshort)
+        put("arm_far", farA.sx, farA.sy, farA.a); put("fore_far", farA.ex, farA.ey, farA.f, 1, 1, kb); putCorner("elbow_far", eb)
         order(PIECE.fore_far.c, over_); order(PIECE.elbow_far.c, over_)
+        put("arm", nearA.sx, nearA.sy, nearA.a); put("fore", nearA.ex, nearA.ey, nearA.f, 1, 1, ka); putCorner("elbow", ea)
+        order(PIECE.arm.c, T.reach)
         -- (his free hand is open, or it is the closed one; behind him it is a little darker, like his whole far arm)
-        local free = CONFIG.OPEN_HAND and T.open
+        local free, front = CONFIG.OPEN_HAND and T.open, over_ or T.swap or false
         if free then
-            local Q, d = PIECE.palm, over_ and 1 or 0.86
+            local Q, d = PIECE.palm, front and 1 or 0.86
             if Q.dim ~= d then Q.dim = d; if Q.c then Q.c.al = nil end end
-            put("palm", B.wx, B.wy, B.h, free); order(Q.c, over_); putOff("hand_far")
-        else put("hand_far", B.wx, B.wy, B.h); order(PIECE.hand_far.c, over_); putOff("palm") end
-        order(PIECE.hand.c, T.pocket); order(PIECE.arm.c, T.reach)
-        put("arm", A.sx, A.sy, A.a); put("fore", A.ex, A.ey, A.f, 1, 1, 1 - P.nshort); put("hand", A.wx, A.wy, A.h)
-        for i = 1, 4 do putCorner(ALL[i]) end
-        local up = S.slide or 0                         -- (so far it is pushed up out of his fist: he looks at it)
-        if S.out then put("handle", J.gx + J.dx * up, J.gy + J.dy * up, P.aim - 180, T.turn and -1 or 1) else putOff("handle") end
+            put("palm", B.wx, B.wy, B.h, free); order(Q.c, front)
+        else putOff("palm") end
+        if free and not T.swap then putOff("hand_far") else put("hand_far", farA.wx, farA.wy, farA.h); order(PIECE.hand_far.c, over_) end
+        if free and T.swap then putOff("hand") else put("hand", nearA.wx, nearA.wy, nearA.h); order(PIECE.hand.c, T.pocket) end
+        drawHandle()
         drawWeapon()
     end
     -- red for a moment when he was hurt; thin air while he shoots through somebody

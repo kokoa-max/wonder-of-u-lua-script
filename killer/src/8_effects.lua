@@ -280,23 +280,25 @@ do
         pin(q, q.x or S.A.x, (q.y or S.A.y + S.up) + 0.98 + 0.05 * sin(n * 2.1), (n % 3 - 1) * 5, m * ((n % 2 == 1) and -1 or 1), m * (1 + 0.22 * sin(n * 1.7)) * (1 + 0.15 * z), 1, 1, 1, 1 - z)
     end
     STEP.whirlF, STEP.whirlB = whirlStep, whirlStep
-    -- THE CURTAIN OF SMOKE behind which his face changes, in twelve moments (tools/veil.py): it wells up from his collar, is closed from 0.25 to 0.58 s, and lifts, so that his face is seen from the chin
+    -- THE CURTAIN OF SMOKE behind which his face changes, in five moments (tools/veil.py): it wells up from his collar, is closed from 0.24 to 0.60 s, and lifts, so that his face is seen from the chin
     -- upwards. Each moment fades away in front of the next one. (x, y) = the middle of his head
-    local VEIL = { 0, 0.06, 0.12, 0.18, 0.25, 0.42, 0.58, 0.67, 0.76, 0.86, 0.98, 1.11, 1.30 }     -- when each of them begins; the last number: when it is all over
+    local VEIL = { 0, 0.10, 0.21, 0.60, 0.82, 1.30 }           -- when each of them begins (the third one is the closed one); the last number: when it is all over
     function K.veil(x, y, side)
         if not (fin(x) and fin(y)) then return end
-        for i = 1, 12 do
-            local q = new("veil" .. i, VEIL[i + 1] - VEIL[i] + 0.07, VEIL[i])
+        for i = 1, 5 do
+            local q = new("veil" .. i, VEIL[i + 1] - VEIL[i] + 0.12, VEIL[i])
             if q then q.x, q.y, q.n, q.side = x - S.A.x, y - S.A.y, i, side end
         end
     end
     local function veilStep(q, age)
         local own = VEIL[q.n + 1] - VEIL[q.n]
-        local m = PXM * (1 + 0.04 * age / own)
-        local al = clamp(1 - (age - own) / 0.07, 0, 1) * (1 - 0.85 * clamp((VEIL[q.n] + age - 0.84) / 0.46, 0, 1))
-        pin(q, S.A.x + q.x, S.A.y + q.y + 0.022 * age / own, 0, m * q.side, m, 1, 1, 1, al)
+        local k = age / own
+        local m = PXM * (0.97 + 0.07 * k)
+        local al = clamp(1 - (age - own) / 0.12, 0, 1) * (1 - 0.90 * clamp((VEIL[q.n] + age - 0.84) / 0.46, 0, 1))
+        local high = (q.n == 5) and 1 + 0.12 * k or (q.n == 3) and 0.80 + 0.20 * easeIO(age / 0.16) or 1        -- (it closes, and at the end it is drawn upwards)
+        pin(q, S.A.x + q.x, S.A.y + q.y + ((q.n == 5) and 0.16 or 0.05) * k, 0, m * q.side, m * high, 1, 1, 1, al)
     end
-    for i = 1, 12 do STEP["veil" .. i] = veilStep end
+    for i = 1, 5 do STEP["veil" .. i] = veilStep end
     -- THE INK DISC in which he sinks away: it opens, spins and closes to nothing
     function K.discAt(x, y, r, life, wait)
         if not (fin(x) and fin(y)) then return end
@@ -376,7 +378,7 @@ do
         K.fine(q.c, q.x + q.vx * (age - 0.5 * k * age), q.y + q.up * k, q.a, s * q.flip, s * q.low, C[1], C[2], C[3], min(1, age / 0.05) * (1 - k ^ 1.5) * q.al)
     end
 
-    -- A PALE GHOST OF HIM stays behind where he was: kind = c_stand or c_run. It stands on the floor at (x, y) and glides on with vx;
+    -- A PALE GHOST OF HIM stays behind where he was: kind = c_run. It stands on the floor at (x, y) and glides on with vx;
     -- with: it goes where he goes (all that is seen of him on a long way)
     function K.copyAt(kind, x, y, dir, life, a0, vx, with)
         if not (fin(x) and fin(y)) then return end
@@ -391,7 +393,7 @@ do
         K.fine(q.c, q.x + (E[1] / 2 - E.at[1]) * PXM * wide * q.dir + q.vx * (age - 0.5 * k * age), q.y + (E.at[2] - E[2] / 2) * PXM * high, 0, PXM / TEXEL * wide * q.dir, PXM / TEXEL * high,
                C[1], C[2], C[3], q.a0 * (1 - k ^ 1.6))
     end
-    STEP.c_run, STEP.c_stand = copyStep, copyStep
+    STEP.c_run = copyStep
     -- HE IS HURT: the liquid runs out of his handle and winds round behind him down to the ground. It springs out at once and goes where he goes; then it lets go, falls and is gone
     function K.painAt(hold, after)
         local q = new("pain", hold + after)
@@ -556,23 +558,43 @@ do
     ---------------------------------------------------------------------
     -- 19f. HIS STEPS, and everything together
     ---------------------------------------------------------------------
-    local function stepsStep()
-        local W, v = S.walk, abs(S.vx or 0)
-        if v < 0.3 or S.act or S.down or S.hidden or S.air or S.rush or S.runF then S.stepH = nil; return end
-        local run = W.q or 0
-        local h = frac(W.ph * 2 + 0.06)                     -- (it starts again whenever a foot comes down)
-        if h < (S.stepH or 0) and S.t - (S.stepT or -9) > 0.11 then
-            S.stepT = S.t
-            playCues((run > 0.5) and CONFIG.CUE_RUN or CONFIG.CUE_STEP)
-            if run > 0.6 then K.smoke(S.A.x - S.face * 0.2, S.A.y + 0.10, 0.8, 0.4, -S.face * 0.8, DUSTY, 0.5) end
-        end
-        S.stepH = h
-    end
-    -- one push (K.runStep): the step is heard, dust flies up at his heels, and when he runs a pale ghost stays behind. run = 0 walking .. 1 running
+    -- one push of his run (K.basePose): the step is heard, dust flies up at his heels. run = 0 walking .. 1 running
     function K.heelAt(f, hard, run)
         playCues((run > 0.4) and CONFIG.CUE_RUN or CONFIG.CUE_STEP)
-        K.smoke(S.A.x - f * 0.62, S.A.y + 0.12, lerp(0.7, 1.0, run) * hard, 0.42, -f * 1.1, DUSTY, 0.5, 0.7)
-        if run > 0.4 and CONFIG.RUN_GHOST > 0 and abs(S.fs) > 0.9 then K.copyAt("c_run", S.A.x - f * 0.10, S.A.y, f, 0.24, CONFIG.RUN_GHOST, 0) end
+        K.smoke(S.A.x - f * 0.70, S.A.y + 0.12, lerp(0.75, 1.15, run) * hard, 0.40, -f * lerp(0.9, 2.2, run), DUSTY, 0.5, 0.65)
+    end
+    -- THE WIND OF HIS RUN: pale streaks tear off behind him, and pale ghosts of him stay behind, more and clearer ones the quicker he is.
+    -- (one picture that looks different eighteen times a second: upside down, a little longer or shorter, a little further ahead or back. So it never stands still)
+    local Wn = { a = 0, i = 1, t = 0, g = 0, body = 96, d = 1, q = 0 }
+    local WIND = { { 1, 1, 0 }, { -1, 0.90, 7 }, { 1, 1.14, -5 }, { -1, 1.05, 3 }, { 1, 0.86, 9 }, { -1, 1.18, -8 } }      -- { which way up, how long, how far ahead (his pixels) }
+    local function windStep()
+        local vx = S.vx or 0
+        local v = abs(vx)
+        local free = v > 1.5 and not (S.act or S.down or S.hidden or S.rush or S.blank) and S.t - S.painT > CONFIG.HURT_TIME
+        if free then                                        -- (when he stops, what is left of it stays as it was and fades)
+            Wn.d = (vx < 0) and -1 or 1
+            Wn.q = clamp((v - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1)
+        end
+        local d, q = Wn.d, Wn.q
+        local want = free and lerp(CONFIG.RUN_WIND[1], CONFIG.RUN_WIND[2], q) * clamp((v - 1.5) / 1.5, 0, 1) or 0
+        Wn.a = Wn.a + (want - Wn.a) * perTick((want > Wn.a) and 0.22 or 0.16, S.dt)
+        if free and S.t >= Wn.g and vx * S.face > 0 then
+            Wn.g = S.t + lerp(CONFIG.RUN_GHOST_EVERY[1], CONFIG.RUN_GHOST_EVERY[2], q)
+            K.copyAt("c_run", S.A.x - d * 0.12, S.A.y, d, lerp(0.30, 0.26, q), lerp(CONFIG.RUN_GHOST[1], CONFIG.RUN_GHOST[2], q), 0)
+        end
+        if Wn.a < 0.02 then
+            Wn.a = 0
+            if Wn.c and Wn.c.vis then sprHide(Wn.c) end
+            return
+        end
+        if S.t >= Wn.t then
+            Wn.t, Wn.i = S.t + 0.055, Wn.i % 6 + 1
+        end
+        local c = Wn.c
+        if not c then c = take("wind"); Wn.c = c; if not c then return end end
+        local E, L = EFFECT.wind, WIND[Wn.i]
+        local m, long = L[1], lerp(0.62, 1.30, q) * L[2]
+        K.fine(c, S.A.x + d * ((E[1] / 2 - E.at[1]) * long + L[3]) * PXM, S.A.y + (Wn.body + (E.at[2] - E[2] / 2 - Wn.body) * m) * PXM, 0, PXM / TEXEL * long * d, PXM / TEXEL * m, 1, 1, 1, Wn.a)
     end
     -- WHERE IT BITES: a jagged star, a long needle of light through the one he hit (along the cut; at a stab it stands across it), a ball of fire for a blink of an eye. Then burning splinters fly on,
     -- ink bursts out behind the one he hit, and chips of light hang in the air
@@ -580,16 +602,17 @@ do
     function K.bite(x, y, dir, ang, heavy)
         lean = -lean
         local across = abs(cos(ang * D2R)) > 0.9
-        K.star(x, y, heavy and 2.15 or 1.55, heavy and 0.22 or 0.17)
-        K.needle(x, y, across and ang + lean * rand(42, 58) or ang + rand(-10, 10), heavy and rand(5.2, 6.0) or rand(3.9, 4.6), 0.46, 0, heavy and 1.35 or 1)
-        K.blastAt(x, y, heavy and 2.3 or 1.3, 0.13)
-        K.glowAt(x, y, heavy and 3.1 or 2.3, 0.75)
+        local k = S.finish and 1.35 or 1.15                 -- (the last blow of a row flashes up biggest)
+        K.star(x, y, (heavy and 2.15 or 1.55) * k, heavy and 0.22 or 0.17)
+        K.needle(x, y, across and ang + lean * rand(42, 58) or ang + rand(-10, 10), (heavy and rand(5.2, 6.0) or rand(3.9, 4.6)) * k, 0.46, 0, heavy and 1.35 or 1)
+        K.blastAt(x, y, (heavy and 2.3 or 1.4) * k, 0.13)
+        K.glowAt(x, y, (heavy and 3.1 or 2.3) * k, 0.60)
         K.embersAt(x, y, ang, heavy and 2.7 or 2.0, 0.32, 0.05)
         K.flakesAt(x + dir * 0.35, y, heavy and 2.4 or 1.6, 0.52, dir * 2.4, 0.04)
     end
     function K.effectsStep()
         local dt = S.dt
-        nightStep(); bigStep(); markStep(); stepsStep()
+        nightStep(); bigStep(); markStep(); windStep()
         fxStep(S.drops, dt, 11, 0, true, 2, true)
         K.goreStep(dt)
         K.shakeStep()

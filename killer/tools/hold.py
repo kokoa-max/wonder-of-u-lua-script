@@ -1,7 +1,8 @@
-"""Outis with his handle and the liquid weapon in his hand. A pose says where his hand is and where the weapon points; the arms are bent by themselves.
+"""Outis with his handle and the weapon in his hand. A pose says where his hand is and where the weapon points; the arms are bent by themselves.
 Directions in degrees: 0 = down, 90 = the way he looks, 180 = up, 270 = behind him. Places in his pixels from his hip, y down."""
 import math, os
-import rig, liquid
+import rig, weapons, views
+views.add()                                                                         # his trunk from the front and from behind
 from PIL import Image
 J, rot, add, sub = rig.J, rig.rot, rig.add, rig.sub
 HANDLE = Image.open(os.path.join(rig.T, "handle.png")).convert("RGBA"); HANDLE = HANDLE.crop(HANDLE.getbbox())              # the user's picture: 1 picture pixel = 0.5 of his pixels, opening on top, chain on the side of his knuckles
@@ -32,7 +33,7 @@ def free(d):
 def make(d):
     """d = one entry of POSES -> all angles"""
     l = d.get("lean", 0); spine = dict(waist=-l * .62, belly=-l * .22, chest=-l * .16, head=l * d.get("look", .85) + d.get("nod", 0))        # lean = degrees he bends forward; his head keeps looking ahead
-    p = rig.feet(d["drop"], d["front"], d["back"], **spine) if "front" in d else dict(depth=0 if d.get("far") is None else 5, **spine)
+    seen = {k: d[k] for k in ("view", "round", "swap", "toes", "toe", "nape") if d.get(k)}; p = rig.feet(d["drop"], d["front"], d["back"], **spine, **seen) if "front" in d else dict(depth=0 if d.get("far") is None else 5, **spine, **seen)
     if "grip" in d: p = bend(p, d["grip"], False, d.get("hand", 0))
     if "on" in d: a = to(d["aim"]); g = d["grip"]; p = bend(p, (g[0] + a[0] * (REACH + d["on"]), g[1] + a[1] * (REACH + d["on"])), True, d.get("fhand", 0))
     elif "other" in d: p = bend(p, d["other"], True, d.get("fhand", 0))
@@ -48,18 +49,18 @@ def lay(canvas, im, corner, o, at, z, flip, aim, scale, turn=0):
     canvas.alpha_composite(im.transform(canvas.size, Image.AFFINE, m, Image.NEAREST))
 LYING = HANDLE.rotate(-90, expand=True)                                             # opening to the right, chain below
 CACHE = {}
-def picture(n, q, seed=0, flow=0.0):
-    key = (n, round(q, 3), seed, round(flow, 2))
-    if key not in CACHE: a, o = liquid.form(n, q, seed, None, flow); CACHE[key] = (Image.fromarray(a, "RGBA"), o)
-    return CACHE[key]
-def show(canvas, pose, at, z, n=0, q=1.0, flip=False, layer="hand", seed=0, flow=0.0, **more):
-    """draws him with the handle and, if n, weapon n out of its opening (q = how far it is formed)"""
+def picture(n):
+    if n not in CACHE: CACHE[n] = weapons.finished(n)
+    return CACHE[n]
+def show(canvas, pose, at, z, n=0, flip=False, layer="hand", **more):
+    """draws him with the handle and, if n, weapon n out of its opening"""
     aim, turn = pose["aim"], pose.get("turn", 0); p = {k: v for k, v in pose.items() if k not in ("aim", "turn")}
-    blade = (lambda c, o, a, zz, f: lay(c, *picture(n, q, seed, flow), o, a, zz, f, aim, 1, turn)) if n and q > 0 else None
+    blade = (lambda c, o, a, zz, f: lay(c, *picture(n)[:2], o, a, zz, f, aim, 1 / picture(n)[2], turn)) if n else None
     def front(c, o, a, zz, f):
         if blade and layer == "hand": blade(c, o, a, zz, f)
         if pose.get("inside"): return
         lay(c, LYING, (-HANDLE.height * SMALL, -MID[0] * SMALL), o, a, zz, f, aim, SMALL, turn)
     ex = {"fore" if pose.get("pocket") else "hand": front}      # (the hand in his pocket: the handle sticks out of it, in front of his trousers)
+    if pose.get("swap") and layer == "hand": layer = next(k for k in rig.layers(p) if k in ["head", "hand_far"] + rig.TRUNKS)      # (in his far hand: the weapon lies behind his trunk, in front of his legs)
     if blade and layer != "hand": ex[layer] = blade
     return rig.draw(canvas, p, at, z, flip=flip, extra=ex, **more)

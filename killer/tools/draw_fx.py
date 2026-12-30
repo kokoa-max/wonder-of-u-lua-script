@@ -3,7 +3,7 @@ All in his own pixel size (1 picture pixel = 1 of his pixels) with hard edges. u
 import math, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from PIL import Image
-import weapons, shine, light, aura, veil
+import weapons, shine, light, aura, veil, wind
 from weapons import Shape, SS, curve
 OUT = sys.argv[1] if __name__ == "__main__" else ""; ONLY = sys.argv[2:] if __name__ == "__main__" else []
 LIGHT = [(9, 9, 15), (24, 27, 44), (47, 57, 82), (100, 127, 190), (161, 187, 230), (211, 238, 255), (255, 255, 255)]            # ink ... rim ... white
@@ -78,7 +78,7 @@ def mark():
         a = math.radians(-60 + 60 * i); u, v = X * math.cos(a) + Y * math.sin(a), -X * math.sin(a) + Y * math.cos(a); t[small((abs(v) < .7) & (u > 6) & (u < 12))] = 4; h = np.hypot(u - 13.2, v); t[small(h < 2.8)] = 0; t[small(h < 1.9)] = 5
     tones = np.array([(20, 48, 150), (44, 98, 226), (84, 154, 255), (146, 198, 255), (210, 232, 255), (255, 255, 255)], np.uint8); m = (t >= 0).astype(np.float32); g = np.clip(cv2.GaussianBlur(m, (0, 0), 2.6) * 1.35 + cv2.GaussianBlur(m, (0, 0), 6) * .8, 0, 1); st = np.round(g * 5) / 5
     o = np.zeros((N, N, 4), np.uint8); o[..., :3] = (58, 122, 255); o[..., 3] = (st * 150).astype(np.uint8); o[t >= 0, :3] = tones[t[t >= 0]]; o[t >= 0, 3] = 255; save("mark", Image.fromarray(o, "RGBA"))
-ALL = dict({n: (lambda f=f: f(save)) for n, f in light.ALL.items()}, ribbon=ribbon, flakes=flakes, disc=disc, mark=mark, pain=pain, golden=lambda: aura.golden_pictures(save), black=lambda: aura.others(save), veil=lambda: veil.pictures(save))
+ALL = dict({n: (lambda f=f: f(save)) for n, f in light.ALL.items()}, ribbon=ribbon, flakes=flakes, wind=lambda: wind.pictures(save), disc=disc, mark=mark, pain=pain, golden=lambda: aura.golden_pictures(save), black=lambda: aura.others(save), veil=lambda: veil.pictures(save))
 if __name__ == "__main__":
     for n, f in ALL.items():
         if not ONLY or n in ONLY: f()

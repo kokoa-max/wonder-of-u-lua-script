@@ -10,18 +10,18 @@ He has his own look and his own weapons. Only the way of fighting comes from the
 
 - Calm. Stands with one hand in his trouser pocket and the other one on his chest. In a fight he waits a moment, completely still, about one body length in front of the target.
 - Comes in with one low, leaning run (about half a second), partly faded out.
-- After a combo he holds the last pose for half a second to a second, then stands up straight again.
+- After a combo he holds the last pose for a moment, then stands up straight again and puts the handle away.
 - Changes sides nearly every hit: in front, gone, behind the target, straight through again.
 
 ## How one attack runs
 
 1. A weapon is drawn, and he counts in French: "Un", "Deux", up to "Neuf", white letters on a black strip above his head.
-   With the first weapon he pulls the handle out of his pocket meanwhile (0.28 s).
-2. He hops back or appears on the other side. The black liquid comes out of the opening of his handle, whirls round his waist and hardens into the weapon.
-3. He stands dead still for a moment, then snaps through the target: the scene is dark, the camera punches in and everything stands still for a moment, only the light goes on.
+   Before the first weapon he pulls the handle out of his pocket (0.13 s) and tosses it from his raised hand into the other one; it turns over once (0.19 s).
+2. He hops back or appears on the other side. The black liquid shoots out of the opening of his handle as a thin jet, swells and hardens into the weapon, while ink whirls round his waist.
+3. He stands dead still for a moment, then snaps through the target: the camera punches in and everything stands still for a moment, only the light goes on. The map stays bright; it gets dark only in the red skill.
 4. The whole cut is there at once, bright white with a blue-violet rim, and a white star with one long thin needle line sits on the target. After 0.2 to 0.3 s it cools down to two thin lines, then it is torn black ink and breaks into flakes.
 5. Small glowing blue and white flakes, short orange streaks, blood on the ground. A strong hit gets a big orange burst.
-6. The weapon loses its shape, runs back into the handle and drips. The next one forms.
+6. The weapon loses its shape and runs back into the handle. The next one forms. The last blow of a row is the hardest: a bigger burst, a longer standstill, a harder push of the camera, a deep bang, and they fly further.
 
 ## The nine weapons
 
@@ -64,25 +64,28 @@ While a row carries him out of the middle of the screen the camera goes along wi
 
 What the study of a professional with one handle and many weapons taught me, and what Outis does with it in his own poses (`tools/poses.py`, one picture of all: `tools/sheet_poses.py`):
 
-1. One hand on the weapon. The other hand always says something: in the pocket, before his eyes, a fist stretched out in front, flat at the belt, or stretched far out behind him as a counterweight. Both hands only for the bastard sword, the hammer, the scythe before its big cut, and the finisher.
-2. Legs like a wide A, both straight, 25 to 40 degrees out. For the deep steps (rapier, bastard sword, hammer) the front thigh is nearly level and the rear leg is one straight line behind him.
-3. His body stays upright, his chin up, his eyes on the target, even over his shoulder. He bends forward only at the end of the scythe, the hammer and the bastard sword.
-4. Arms and weapon make one long line.
-5. He snaps. From the ready pose to the end of the strike it takes one to three pictures; the light of the cut shows the way of the blade. Then he stands dead still in the last pose for 0.4 to 1 second. That stillness is what makes him look sure of himself.
-6. He glides the last metres in his pose, without running legs. A pale copy of him stays where he started.
-7. While a weapon forms, a flat whirl of black ink turns round his waist for about 0.2 seconds and then flies apart.
+1. One hand on the weapon, nearly always. The other hand always says something: open and stretched far out behind him, a fist held up beside his head or stretched out in front, or in his pocket.
+2. He turns with the blow. While he raises a weapon you see half of his back (the axe, the hammer, the bastard sword) or all of it (the scythe), and when it lands you see his chest: his shirt and tie, one shoulder in front, the other one behind.
+3. Legs like a wide A, both straight, 25 to 40 degrees out. For the deep steps (lance, rapier, bastard sword, whip) the front thigh is nearly level and the rear leg is one straight line behind him. The same foot stays in front through a whole move, and the weapon stays in the same hand.
+4. His chin is up and his eyes are on the target, even over his shoulder.
+5. Arm and weapon make one long line.
+6. He snaps. From the ready pose to the end of the strike it takes one to three pictures; the light of the cut shows the way of the blade. Then he stands dead still in the last pose. That stillness is what makes him look sure of himself.
+7. He glides the last metres in his pose, without running legs. A pale copy of him stays where he started.
+8. While a weapon forms, a flat whirl of black ink turns round his waist and then flies apart.
 
 ## Standing, running, hurt
 
 - Standing: one hand in his trouser pocket, the other one flat on his chest, the handle in his breast pocket.
-- Running: one still picture, bent low, his open hand before his face. It stretches only a little with every push and leaves a pale ghost behind (`RUN_STRETCH`).
-- Walking: the same picture, but slower, with softer pushes and without ghosts.
+- Running: always the pose of the user's picture, bent low, his open hand before his face. It never sits still: with every push he stretches out to the front and gathers again, only left and right, never up and down (`RUN_TWEEN`, `RUN_BEAT`,
+  `RUN_SWAY`), and his body stays behind a little when he shoots off and swings on when he stops (`RUN_WEIGHT`). Pale streaks of wind, pale ghosts and dust stay behind him.
+- Walking: the same, slower and softer.
+- Jumping: only his body goes up. There is no animation for it; he keeps the pose and the movement he had before.
 - Hurt: he leans back, one knee up, his open hand over his face, and black ink runs out of his breast pocket and winds round him.
 - When he looks left you see the burnt side of his face: that is a second head (`head_m`), because the game can only mirror a picture.
 
 ## Whom he goes for
 
-- One target carries his mark. Alone or in a small group he goes straight for that one and stays on it for the whole combo.
+- Any living. For every weapon he takes the one that is nearest to him then. One of them carries his mark: at about the same distance that one comes first (`MARK_PULL`).
 - Whoever hits him becomes the target at once: he staggers, stands up calmly and answers with three strong hits (greatsword, lance, bastard sword). He also follows a target that is still flying.
 - In the golden finisher he jumps into the middle of a group and hits everybody else first. The marked one is kept for the finisher.
 
@@ -124,14 +127,17 @@ What the study of a professional with one handle and many weapons taught me, and
 - 1000 health in his first form, 3000 in the golden one. All of it can be set at the top of `src/1_config.lua`.
 - The four skill buttons carry the user's own pictures. They are not in this repository; `tools/skill_buttons.py <folder with the four icons> <textures folder>` prepares them for the save.
 - The red button exists twice in the same place, in its colours and gray; the chip says which one is on the screen ("Element shown").
-- 169 picture holders at 61 ticks a second, 33 of them on the screen at once on average, never more than 54.
-- Tested in a simulated world only, not yet in the real game.
+- 125 picture holders (version 4 had 169) at 61 ticks a second.
+- Version 4 was slowed down in the real game: the sign LUA CHIP OVERLOADED was on from the moment he was placed, and then the game lets a chip run only for about 0.2 seconds of every second. Nobody outside the game knows the exact limit, so version 5 makes everything small that
+  happens at the start: the main part runs 16,000 instructions instead of 89,000 (one table with all picture holders instead of counting the same list again and again), the pictures are taken over in small portions, and there are 44 fewer of them.
+- Version 5 is tested in a simulated world only, not yet in the real game.
 
 ## What is drawn so far
 
 - His body is the user's own drawing: black hair, golden eye, a bloody wound on his forehead, black suit, white shirt, white gloves, a gold V-shaped badge over two stripes on the sleeve. `tools/cut_parts.py` cuts it into jointed parts. Only what nobody sees while he stands is added: fillers inside the joints, and four small pieces of his own cloth that turn every bent knee and elbow into a sharp corner (`corner()` in `tools/rig.py`).
 - His weapon is the user's own drawing too: the golden handle with the chain, half as large as drawn so that it fits into his fist.
 - `tools/rig.py` puts him together and poses him (his shoulders are free: they slide up to 6 pixels forward, 4 back and 5 up with the arm, `FREE`), `tools/preview.py` makes the preview picture.
-- Seven of the nine weapons are the user's own drawings (`tools/cut_weapons.py` cuts them and puts them on the handle with one pixel of space on both sides); the hammer and the whip are drawn by `tools/weapons.py`. `tools/liquid.py` lets hundreds of small balls of liquid run out of the handle until they have become the weapon, `tools/shine.py` makes them wet, black and shining.
+- All nine weapons are the user's own drawings. `tools/cut_weapons.py` cuts them out of one sheet, all at the same scale, and puts them on the handle with one pixel of space on both sides. The whip is one drawn link that is repeated: a rod at the handle, five links and the tip, once hanging and once stretched out. Their pictures are finer than he is (about two of their pixels for one of his).
+- For his attacks he has three more views (`tools/views.py`): half turned to you, half turned away and from behind, each one picture of his jacket in the user's way of drawing cloth, with two square shoulders as pieces of their own, and the back of his head as the user drew it (`tools/cut_model.py`).
 - `tools/draw_fx.py` draws his cuts, stars, ink and the blue flower that marks his target, `tools/draw_buttons.py` the four small buttons and the picture of the save, `tools/bake_script.py` puts sizes and poses into the script.
-- `tools/hold.py` puts handle and weapon into his hand (his arms bend by themselves), `tools/poses.py` holds all his poses, `tools/sheet_poses.py` draws them, `tools/sheet_weapons.py` draws all nine weapons, `tools/clip_weapons.py` films them.
+- `tools/hold.py` puts handle and weapon into his hand (his arms bend by themselves), `tools/poses.py` holds all his poses, `tools/sheet_poses.py` draws them. `tools/weapons.py` hands out the finished weapon pictures, `tools/wind.py` draws the pale streaks behind him when he runs.
