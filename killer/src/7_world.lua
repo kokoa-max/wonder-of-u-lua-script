@@ -648,7 +648,7 @@ do
     -- after the other: it always goes back to where you had it
     function K.punch(hx, hy, f, stay)
         f = 1 + (f - 1) * CONFIG.PUNCH
-        if f < 1.02 or not (fin(hx) and fin(hy)) or (C.on and not C.pT) then return end     -- (in the last cut the camera has other things to do)
+        if f < 1.02 or S.ride or not (fin(hx) and fin(hy)) or (C.on and not C.pT) then return end     -- (in the last cut the camera has other things to do)
         if not C.pT then
             if not seen(hx, hy) or not K.camTake(3) then return end
             C.pk, C.still, C.hx, C.hy, C.pf = 0, follows(), hx, hy, f         -- (still: the game itself follows somebody; then only the zoom changes)
@@ -710,11 +710,14 @@ do
     -- how far it goes in this picture (sideways, up). While a hit punches it nearer it is the place it comes back to that goes along. A.eye: 1 = it goes along, 0 = it is yours
     local function along(t)
         local A, lim = S.act, CONFIG.CAMERA_ALONG
+        local Rd = CONFIG.BIKE_CAMERA and S.ride or nil                                 -- (on his motorcycle it goes along all the time, a little ahead of him)
+        if Rd and lim > 0 then A = Rd; if Rd.eye == 0 and t > (Rd.eyeT or 0) then Rd.eye = nil end end
         if not (A or C.go) or lim <= 0 or not CONFIG.CAMERA or C.back or (C.on and not C.pT) or not (S.A.x and camera and camera.getPosition and camera.setPosition) then C.go = false; return 0, 0 end
         if A and (A.eye == 0 or (A.eye and S.stop)) then return 0, 0 end                -- (in the hit stop everything stands still)
         local new = A and not A.eye
         if not (new or C.go or C.on) and t - C.aT < 0.08 then return 0, 0 end              -- (he is in the middle of it: a look now and then is enough)
         if A then C.px, C.py = S.A.x, S.A.y end                                         -- (after his last attack it still glides to where that ended)
+        if Rd then C.px = C.px + clamp((S.vx or 0) * 0.17, -0.55 * (C.az or 2), 0.55 * (C.az or 2)) + (S.vx or 0) * 0.13; Rd.eyeT = t + 1.5 end
         local dt = clamp(t - C.aT, 0, 0.034)
         local x, y = C.x0, C.y0
         if not C.on then
@@ -738,11 +741,11 @@ do
             C.dev = C.dev * 0.9 + abs(x - C.ax) + abs(y - C.ay)
             if C.dev > 0.10 * z then if A then A.eye = 0 end; C.go = false; return 0, 0 end           -- (you have moved it yourself: it is yours)
         end
-        if not C.go and (abs(dx) > lim * z or abs(dy) > lim * z) then C.go, C.vx, C.vy = true, 0, 0 end
+        if not C.go and (abs(dx) > (Rd and 0.2 or lim) * z or abs(dy) > lim * z) then C.go, C.vx, C.vy = true, 0, 0 end
         local nx, ny = x, y
         if C.go then
             -- (it does not go quite as far as he does, so it stays calm while he jumps from one side of them to the other)
-            local h = 0.45 * lim * z
+            local h = Rd and 0.12 * z or 0.45 * lim * z
             local tx, ty = (abs(dx) > h) and C.px - (dx > 0 and h or -h) or x, (abs(dy) > h) and C.py + 1 - (dy > 0 and h or -h) or y
             nx, C.vx = spring(x, tx, C.vx, 0.13, dt)
             ny, C.vy = spring(y, ty, C.vy, 0.13, dt)

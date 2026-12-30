@@ -142,11 +142,37 @@ ROWS = {
     # 9 scythe, the third move: low before him; he shoots through the target and takes it along with the blade: then it stands high behind him, as in the user's fifth picture
     "9c": [("carry", REAPED, 0), ("wind", side(REAPED, **wide(42, 6), narm=(36, 16, 0, .4), aim=80, flat=.44), 0), ("mid", dict(step(38, 76, 20, 1), view=-1, look=.9, narm=(-20, 0, 0, 0), aim=-24, farm=(70, 20, 0, 0), fist=1, flat=.55), 0), ("hit", CARRIED, 0)],
 }
+# ON HIS MOTORCYCLE (tools/bike.py says where its seat, its grips, its pegs and the socket for the golden handle are). He sits on it quite normally, seen from the side: both hands on the grips, back nearly upright, his near
+# foot on its peg while it drives and on the ground while it stands. His far hand never lets go of its grip; with the other one he pulls the handle out of the flank and whips
+SEAT, GRIPS, PEG, PLUG = (-27, 84), ((36, 123), (43, 126.4)), (45, 25), ((-46, 68), 40)          # (the numbers of tools/bike.py; bake_script.py checks that they are the same)
+def saddle(lean=7, foot=PEG, **k):
+    at = lambda p: (round(p[0] - SEAT[0], 1), round(SEAT[1] - p[1], 1)); f = lambda p: (p[0] - SEAT[0] - 4, 0, p[1])
+    return {**dict(drop=121 - SEAT[1], front=f(foot), back=f((foot[0] + 5, foot[1] + 2)), lean=lean, look=.9, grip=at(GRIPS[0]), other=at(GRIPS[1]), aim=PLUG[1], fist=1), **k}
+def lash(lean, *narm, aim, **k): d = saddle(lean, narm=(*narm, *(0,) * (4 - len(narm))), aim=aim, pic="8e", **k); del d["grip"]; return d
+def middle(up=8): r = math.radians(PLUG[1]); return (PLUG[0][0] - SEAT[0] - up * math.sin(r), SEAT[1] - PLUG[0][1] - up * math.cos(r))      # the middle of the handle while it sticks in the bike
+BIKE = dict(ride=saddle(), rest=saddle(3, (-12, 0)), grab=saddle(5, grip=middle(), look=.4), race=saddle(21, look=1))       # (race: at full speed he leans to the front)
+BROWS = {
+    # over his head like a lasso, then forward
+    "lasso": [("carry", BIKE["grab"], 0), ("wind", lash(0, 176, -4, aim=268), 1), ("hit", lash(15, 82, 2, aim=80), -1)],
+    # over his head to the rear, onto somebody he has already passed: he looks back
+    "back": [("carry", BIKE["grab"], 0), ("wind", lash(12, 72, 50, 0, .2, aim=118), 0), ("hit", lash(-4, -92, -4, aim=266, behind=1, look=.2), 1)],
+    # from behind him along the ground and up: it throws them high over him
+    "low": [("carry", BIKE["grab"], 0), ("wind", lash(13, -64, -6, aim=-76), 0), ("hit", lash(-3, 122, 2, aim=114), 1)],
+    # two lashes across: down, and up again
+    "cross": [("carry", BIKE["grab"], 0), ("wind", lash(-3, 156, 8, aim=214), 1), ("one", lash(17, 64, 2, aim=75), -1), ("hit", lash(2, 132, 2, aim=130), 1)],
+    # it catches somebody, drags them along behind the bike and throws them over his head to the front
+    "drag": [("carry", BIKE["grab"], 0), ("wind", lash(0, 160, 6, aim=222), 1), ("catch", lash(16, 78, 2, aim=80), -1), ("drag", lash(15, -76, -8, aim=-84, behind=1, look=.2), 0), ("hit", lash(20, 70, 2, aim=74), -1)],
+    # low past his leg to the rear
+    "rear": [("carry", BIKE["grab"], 0), ("wind", lash(17, 88, 10, aim=74), 0), ("hit", lash(4, -66, -4, aim=-72, behind=1, look=.2), -1)],
+}
 def weapon(move): return int(str(move).strip("bc"))      # "2b" = the second move of weapon 2
 def row(n):
     """the poses of such a row as angles, each one reached from the one before"""
     o, b = {}, None
-    for name, d, way in ROWS[n]: b = o[name] = angles(d, b, way) if b else angles(d)
+    for name, d, way in ROWS[n] if n in ROWS else BROWS[n]:
+        c = angles(d, b, way) if b else angles(d)
+        if b and n in BROWS: c["farm"] = (c["farm"] - b["farm"] + 180) % 360 - 180 + b["farm"]          # (on his motorcycle only the near arm swings round: the other hand stays at its grip)
+        b = o[name] = c
     return o
 HIGH = dict(A(38, -12), lean=-4, look=.3, grip=reach(-4, 96), aim=240, turn=1, on=-34, layer="head")      # the finisher: the scythe high over his head, in both hands
 FINISH = dict(A(15, -7), grip=(24, 12), aim=70, other=POCKET, layer="head")      # it is over. He is seen from behind then (tools/back_view.py is his picture); of this pose only the place of his body and the way the scythe points are needed

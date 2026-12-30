@@ -1,6 +1,6 @@
 # words.py: HE COUNTS IN FRENCH. Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf: white letters on a black strip, one picture for each word (say1.png ... say9.png). My own letters, drawn
 # pixel by pixel below: ten pixels tall (seven for the small ones), all their strokes two pixels wide, so that they can still be read on a phone. The strip is a stroke of his black ink with torn ends.
-# And the two words on THE LITTLE SCREEN OF HIS GOLDEN HANDLE: CLEAR_ (say10.png) and MISSION_ (say11.png), a black pane in a thin golden frame, with a point that shows down to the handle
+# And the two words on THE LITTLE SCREEN OF HIS GOLDEN HANDLE: CLEAR_ (say10.png) and PRESCRIPT_ (say11.png), a black pane in a thin golden frame, with a point that shows down to the handle
 #   python words.py <textures folder> [sheet.png]
 import os, sys
 import numpy as np
@@ -39,6 +39,7 @@ L = {
     "R": "######../#######./##...###/##....##/##...###/#######./######../##..##../##...##./##....##",
     "M": "##......##/###....###/####..####/##.####.##/##..##..##/##......##/##......##/##......##/##......##/##......##",
     "I": "##/##/##/##/##/##/##/##/##/##",
+    "P": "######../#######./##...###/##....##/##...###/#######./######../##....../##....../##......",
     "O": "..####../.######./##....##/##....##/##....##/##....##/##....##/##....##/.######./..####..",
     "_": "....../....../....../....../....../....../....../....../######/######",
 }
@@ -84,7 +85,7 @@ def pane(word):
 def pictures(save, same=True):
     wide = max(letters(w).shape[1] for w in WORDS) + 2 * SIDE if same else None
     for n, w in enumerate(WORDS, 1): save("say%d" % n, Image.fromarray(strip(w, wide)).resize(((wide or strip(w).shape[1]) * FINE, (TOP + CAP + BOTTOM) * FINE), Image.NEAREST))
-    for n, w in ((10, "CLEAR_"), (11, "MISSION_")): a = pane(w); save("say%d" % n, Image.fromarray(a).resize((a.shape[1] * FINE, a.shape[0] * FINE), Image.NEAREST))
+    for n, w in ((10, "CLEAR_"), (11, "PRESCRIPT_")): a = pane(w); save("say%d" % n, Image.fromarray(a).resize((a.shape[1] * FINE, a.shape[0] * FINE), Image.NEAREST))
 
 
 if __name__ == "__main__":

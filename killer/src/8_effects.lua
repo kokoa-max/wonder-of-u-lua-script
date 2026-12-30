@@ -97,7 +97,7 @@ do
         local x, y, al = q.x, q.y, q.al * (1 - z * z)
         if q.wx then                                        -- (he is still flying: it flies with him until he is there)
             x, y = x + S.A.x - q.wx, y + S.up
-            if abs(S.A.x - q.wx) < 0.03 and S.up < 0.01 then q.wx = nil end
+            if (abs(S.A.x - q.wx) < 0.03 and S.up < 0.01) or (S.ride and (S.A.x - q.wx) * (S.vx or 0) >= 0) then q.x, q.y, q.wx = x, y, nil end
         end
         if q.kind == "cutK" then
             -- torn ink: it flies off a little and sinks
@@ -640,7 +640,7 @@ do
     local function windStep()
         local vx = S.vx or 0
         local v = abs(vx)
-        local free = v > 1.5 and not (S.act or S.down or S.hidden or S.rush or S.blank) and S.t - S.painT > CONFIG.HURT_TIME
+        local free = v > 1.5 and not (S.act or S.ride or S.down or S.hidden or S.rush or S.blank) and S.t - S.painT > CONFIG.HURT_TIME
         if free then                                        -- (when he stops, what is left of it stays as it was and fades)
             Wn.d = (vx < 0) and -1 or 1
             Wn.q = clamp((v - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1)

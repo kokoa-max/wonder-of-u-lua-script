@@ -64,14 +64,16 @@ do
         local want = S.wantVx or 0
         if S.down or S.hidden or (A and A.still) then want = 0 end
         -- (a hit that hurts stops him on the spot, unless he is just doing something with a weapon)
-        local stopped = S.t - S.stopT < CONFIG.HURT_TIME and not S.down and not (A and A.still)
+        local Rd = S.ride and S.ride.k >= 1 and S.ride or nil                          -- (his motorcycle rolls on)
+        local stopped = S.t - S.stopT < CONFIG.HURT_TIME and not S.down and not (A and A.still) and not Rd
+        if Rd then want = K.steer(Rd, want) end
         if stopped then want = 0 end
         if not rushCheck() then
             if stopped then if abs(Wk.vx) > 0.03 then setVel(Wk.e, 0, Wk.vy); Wk.vx = 0 end else K.walkerDrive(want) end
         end
-        if S.wantFace and S.wantFace ~= S.face and not S.down and not (A and A.still) and S.t - S.turnT > 0.12 then S.face, S.turnT = S.wantFace, S.t end
+        if S.wantFace and S.wantFace ~= S.face and not S.down and not (A and A.still) and not Rd and S.t - S.turnT > 0.12 then S.face, S.turnT = S.wantFace, S.t end
         -- coming down from a jump: a thud and a little dust
-        if S.wasAir and not S.air and (S.fallV or 0) < -3 then playCues(CONFIG.CUE_LAND); K.dustAt(S.A.x, S.A.y, 2, 1.0) end
+        if S.wasAir and not S.air and (S.fallV or 0) < -3 then playCues(CONFIG.CUE_LAND); K.dustAt(S.A.x, S.A.y, 2, 1.0); if Rd then Rd.dipV = Rd.dipV + min(260, -20 * S.fallV) end end
         if S.air then S.fallV = min(S.fallV or 0, Wk.vy) else S.fallV = 0 end
         S.wasAir = S.air
     end
@@ -161,7 +163,7 @@ do
     end
     function K.hitStop(time)
         time = time * CONFIG.HIT_STOP
-        if time < 0.01 then return end
+        if time < 0.01 or S.ride then return end            -- (his motorcycle never stands still in the middle of the road)
         S.stop = max(S.stop or 0, time)
         for i = 1, THROWN.n do local R = THROWN[i].R; if R and not R.gone then K.hold(R, 0.6) end end
         local Wk = S.walker
@@ -172,7 +174,7 @@ do
         if not R or R.gone or not x then return end
         local mx, my = cos(ang * D2R), sin(ang * D2R)
         K.hurtBody(R, dmg * S.F.dmg, not heavy)
-        K.hitBy(R, dmg * S.F.dmg, not S.small and S.act and S.act.n or nil)        -- (his mission counts his hits)
+        K.hitBy(R, dmg * S.F.dmg, not S.small and (S.act and S.act.n or S.with) or nil)        -- (his mission counts his hits. S.with: the whip from his motorcycle)
         if S.pin then K.hold(R, S.pin) elseif push then throw(R, dir * push[1], push[2]) end
         if S.small then                                     -- (one of many quick stabs: a small star, a few drops)
             if nth == 1 then S.hitX, S.hitY, S.hitR = x, y, R; K.star(x + rand(-0.08, 0.16), y + rand(-0.28, 0.28), rand(0.55, 0.85), 0.07) end
@@ -253,6 +255,10 @@ do
             if S.t - S.deadT > 1.2 then S.mark = nil; R = nil end          -- (it is done: the flower goes)
         else S.deadT = nil end
         if not R and not S.down then S.mark = K.findTarget(CONFIG.SEEK, true) end
+        -- it does not stay on the same one: after a while the next one gets it, by itself (not in the middle of his red skill)
+        R = S.mark
+        if R ~= S.marked then S.marked, S.markT = R, S.t
+        elseif R and CONFIG.MARK_EVERY > 0 and S.t - S.markT >= CONFIG.MARK_EVERY and not (S.act and (S.act.red or S.act.gold)) then S.markT = S.t; K.nextMark() end
     end
     -- the living he goes for now: whoever is nearest, on either side of him; the marked one counts as if it stood a little nearer. A loose piece of a body only if there is no whole one, somebody who
     -- is surely dead only if there is nobody else. (keep: the one he was after already: he does not turn round for a hand's breadth)
@@ -273,7 +279,7 @@ do
         elseif not good(M, 45) or M.dead then S.mark = best end -- (nobody carries his mark: this one gets it)
         return best
     end
-    -- the button MARK: the next living gets it (from the left to the right, then from the beginning)
+    -- the next living gets it (from the left to the right, then from the beginning)
     function K.nextMark()
         local now_, best, first = S.mark, nil, nil
         for _, R in pairs(S.life.roots) do
@@ -283,10 +289,9 @@ do
             end
         end
         local R = best or first
-        if not R then S.life.mapAsk = true; log("[Outis] MARK: he knows of nobody else"); return end
-        S.mark = R
-        K.faceTo(R.x)
-        log("[Outis] MARK: the next one carries his flower now")
+        if not R then return end                            -- (there is nobody else)
+        S.mark, S.marked, S.markT = R, R, S.t
+        log("[Outis] his mark goes on to the next one")
     end
     -- THE RED SKILL IN HIS GOLDEN FORM: somebody else than the marked one, near him or near the marked one. It is the turn of the one he has left alone for the longest time, so nobody is forgotten
     -- (among equals: by chance)
@@ -937,13 +942,19 @@ do
     -- he stands there and has nothing to do (or only something that can be broken off at any time)
     function K.idles()
         local A = S.act
-        return not ((A and not A.free) or S.next or S.air or S.rush or S.hidden or S.down or abs(S.wantVx or 0) > 0.1 or abs(S.vx or 0) > 0.8 or S.t - S.painT < CONFIG.HURT_TIME)
+        return not ((A and not A.free) or S.ride or S.gear == "bike" or S.next or S.air or S.rush or S.hidden or S.down or abs(S.wantVx or 0) > 0.1 or abs(S.vx or 0) > 0.8 or S.t - S.painT < CONFIG.HURT_TIME)
     end
-    function K.switch(quiet)
-        local w = S.yellow or 0
-        for _ = 1, 9 do w = w % 9 + 1; if K.can(w) then break end end
+    -- (after his nine weapons come the secret ones, as many as he has: 24d. only9: none of those)
+    function K.switch(quiet, only9)
+        local w, g = S.yellow or 0, nil
+        if quiet or only9 then
+            for _ = 1, 9 do w = w % 9 + 1; if K.can(w) then break end end
+        else
+            w, g = K.nextGear(w)
+        end
         S.yellow = w
         if quiet then return end
+        if K.setGear(g) then K.did("switch", 1); return end -- (it was a secret one, or he puts one away)
         playCues(CONFIG.CUE_SWITCH)
         local A = S.act
         if A and A.kind == "show" then                      -- (he is still showing you the one before: it takes the new shape)
@@ -1337,6 +1348,7 @@ do
     end
     -- whatever he was doing: it is over
     function K.breakOff()
+        if S.ride then K.rideOver() end                     -- (his motorcycle falls apart under him)
         local A = S.act
         if A and A.kind == "change" and S.form ~= 2 then K.setForm(2); S.hp = K.fullHealth() end        -- (something went wrong on the way into his golden form: he is in it all the same)
         if A then K.endAct() end

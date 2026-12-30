@@ -38,6 +38,7 @@ do
     -- seen so much shorter; pull = how it is drawn out { along itself, across }; whip = 1, 2: the whip loose, stretched out
     -- bite = when in it it hits (0..1), hit = so much of the damage of the move. small = one of many: only a spark; pin = who is hit stands still for so long and is not thrown (without it: thrown);
     -- way = everybody on the way he shot along; spot = { ahead, wide }: to both sides of the place it strikes; one = only the one he goes for, the whip's length away; ang, high = the way the weapon goes there, how high
+    -- rear = it strikes behind him; need = this beat only comes if the whip has caught somebody; each = done with every picture of it (A, how much of it is over 0..1, the way he looks)
     -- go = what he does with his legs; arc = the round cut { b0, b1, r, cx, cy, slim, how much ink is left of it }; light = what else is seen of it, when it begins; mark = ... when it hits; cue = its sound }
     local ROW = {
         -- LANCE: up into the air, and down on it like a hawk; the lance goes through it into the ground
@@ -110,23 +111,24 @@ do
     -- WHO IS HIT by a beat
     local PUSH = { 0, 0 }
     function K.blow(A, B, last)
-        local m, d, x = A.m, A.dir, S.A.x
+        local m, d, x = A.m, A.dir * (B.rear and -1 or 1), S.A.x          -- (rear: it strikes behind him)
         local M, far = MOVE[m], (B.far or REACH[m]) * S.F.reach
         local x0, x1, from = x - d * 0.35, x + d * far, nil
         if B.way then x0, x1 = A.x0 - d * 0.3, A.x1 + d * 0.7
         elseif B.spot then from = x + d * B.spot[1]; x0, x1 = from - B.spot[2], from + B.spot[2] end
-        local last_ = last and not K.goesOn(A)              -- (nothing follows: this is the last blow of the row)
+        local last_ = last and A.kind ~= "lash" and not K.goesOn(A)              -- (nothing follows: this is the last blow of the row)
         local heavy, push, dmg = CONFIG.HEAVY[m] and not B.small, B.push or CONFIG.THROW[m], CONFIG.DAMAGE[m] * B.hit
         if last_ then PUSH[1], PUSH[2] = push[1] * CONFIG.FINISH[1], push[2] * CONFIG.FINISH[1]
         else PUSH[1], PUSH[2] = clamp(push[1], -CONFIG.THROW_FAR, CONFIG.THROW_FAR), min(push[2], CONFIG.THROW_LOW) end
+        if S.ride then PUSH[1], PUSH[2] = push[1] + max(0, (S.vx or 0) * d) * 0.5, push[2] end        -- (from his motorcycle: so much further)
         if A.R and not A.R.gone then K.aimAt(A.R) end
         S.hitX, S.hitY, S.finish = nil, nil, last_
         S.small, S.pin = B.small or false, B.pin or nil
         local n, no = 0, 0
         if B.one then
             -- the whip: only the one he goes for (or the nearest one in its way)
-            local V = A.R
-            if not (V and V.x and not V.gone and (V.x - x) * d > 0.3 and (V.x - x) * d < far + 0.3) then V = K.nearestIn(x + d * far * 0.5, far * 0.5) end
+            local V = B.held and A.V or A.R                 -- (held: the one it has caught, wherever that is)
+            if not (V and V.x and not V.gone and (B.held or (V.x - x) * d > 0.3 and (V.x - x) * d < far + 0.3)) then V = K.nearestIn(x + d * far * 0.5, far * 0.5) end
             A.V = V
             if V then n, no = K.mow(V.x - 0.1, V.x + 0.1, d, nil, B.high or M.high, dmg, B.ang or M.ang, not B.pin and PUSH or nil, heavy, V) end
         else n, no = K.mow(x0, x1, d, from, B.high or M.high, dmg, B.ang or M.ang, not B.pin and PUSH or nil, heavy, A.R, B.tall or M.tall) end
@@ -152,11 +154,19 @@ do
 
     -- one beat after the other. (What is left over of one beat's time belongs to the next one, so a quick row takes exactly as long as it should, however many pictures the phone draws)
     local FLIP = { a = 0, c = 1, s = 0, h = 0 }
+    local function rowEnd(A)
+        S.up, S.flip = 0, nil
+        K.stretch(S.wp.px or 0, S.wp.py or 0)               -- (it springs back into its shape)
+        S.wp.px, S.wp.py = 0, 0
+        K.phase(A, "stay")
+    end
     function K.rowStep(A, L, P1, fast)
         for _ = 1, 3 do
             local many = L.n or 1                           -- (the first beat of a barrage comes so many times)
             local i = (A.beat <= many) and 1 or A.beat - many + 1
             local B = L[i]
+            while B and B.need and A.did == 0 and not (A.V and not A.V.gone) do A.beat, i = A.beat + 1, i + 1; B = L[i] end       -- (the whip has caught nobody: those beats don't come)
+            if not B then rowEnd(A); return end
             local T_ = B.T / fast
             local x, y, d = S.A.x, S.A.y, A.dir
             local late = min(0, A.p0 - S.t)
@@ -170,7 +180,7 @@ do
                 if B.cue then playCues(B.cue) end
                 local C = B.arc
                 if C then
-                    local land = S.rush and A.x1 or nil
+                    local land = S.rush and A.x1 or S.ride and x + (S.vx or 0) * (T_ * (B.bite or 1) + 0.09) or nil           -- (from his motorcycle: it goes along with him until it has struck)
                     K.slash((land or x) + d * C[4], y + C[5], d, C[1], C[2], max(0.03, T_ * (B.bite or 1) * 0.9), C[3] * S.F.reach, C[6] or false, CONFIG.HEAVY[A.m] and 0.13 or 0.10, C[7] or (C[6] and 0 or 1), late, land)
                 end
                 if B.light then B.light(A, x, y, d, T_) end
@@ -195,6 +205,7 @@ do
             S.wp.px, S.wp.py = lx, ly
             if B.side then lx = (1 + lx) * (1 - B.side * sin(e * pi)) - 1 end
             K.stretch(lx, ly, true)
+            if B.each then B.each(A, k, d, B) end
             if B.jab and A.did < 2 and k > 0.4 then local gx, gy = K.W(J.A1 and J.A1.sx or 0, J.A1 and J.A1.sy or 130); K.jabAt(gx, gy, d, P.aim or 90, 0.115) end
             if hit and A.did < 2 then
                 A.did = 2
@@ -205,10 +216,7 @@ do
             if k < 1 then return end
             A.p0, A.did, A.beat = A.p0 + T_, 0, A.beat + 1
             if not L[(A.beat <= many) and 1 or A.beat - many + 1] then
-                S.up, S.flip = 0, nil
-                K.stretch(S.wp.px or 0, S.wp.py or 0)       -- (it springs back into its shape)
-                S.wp.px, S.wp.py = 0, 0
-                K.phase(A, "stay")
+                rowEnd(A)
                 return
             end
         end

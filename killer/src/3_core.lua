@@ -256,13 +256,14 @@ end
 local AT, TOTAL_CAR = {}, 0
 CONFIG.TEX_PX = {}
 do
-    local function add(k, o, n, low, px, body)
-        local Q = { k = k, o = o, low = low, body = body }
+    local function add(k, o, n, low, px, body, more)
+        local Q = { k = k, o = o, low = low, more = more, body = body }
         for j = 0, n - 1 do AT[o + 10 * j] = Q end
         if low then AT[low] = Q end                         -- (a weapon that was just resting on his shoulder when the chip was started again)
+        if more then AT[more] = Q end                       -- (the golden handle, plugged into his motorcycle)
         S.pool[k], CONFIG.TEX_PX[k], TOTAL_CAR = {}, px, TOTAL_CAR + n
     end
-    for _, d in ipairs(CONFIG.PIECES) do local s = SHAPE[d[2]]; add(d[1], d[3], 1, d[4], { s.w * 2, s.h * 2 }, true) end
+    for _, d in ipairs(CONFIG.PIECES) do local s = SHAPE[d[2]]; add(d[1], d[3], 1, d[4], { s.w * 2, s.h * 2 }, true, d[5]) end
     for _, d in ipairs(CONFIG.FX) do add(d[1], d[3], d[4], d[5], EFFECT[d[2]]) end
 end
 -- several chips share the map: each carrier is claimed by one of them
@@ -372,7 +373,7 @@ local function tryCarrier(v)
     local Q = AT[o]
     if not Q then return end
     local kind, low = Q.k, Q.low
-    local stored = (o == low) and Q.o or o
+    local stored = (o == low or o == Q.more) and Q.o or o
     local cl = claims()
     local c0 = cl[e._id]
     if type(c0) == "table" and c0.key ~= S.key and abs(S.real - (c0.t or -99)) < 2.5 then
@@ -381,7 +382,7 @@ local function tryCarrier(v)
     end
     local mine = { key = S.key, t = S.real }
     cl[e._id] = mine
-    local c = { e = e, kind = kind, ord = stored, lowO = low, low = o ~= stored, claim = mine, raw = true, vis = false, okT = S.t + 10 }
+    local c = { e = e, kind = kind, ord = stored, lowO = low, low = (o == Q.more and o) or o ~= stored, claim = mine, raw = true, vis = false, okT = S.t + 10 }
     S.own[e._id] = true
     S.nCar = S.nCar + 1
     S.allCar[S.nCar] = c

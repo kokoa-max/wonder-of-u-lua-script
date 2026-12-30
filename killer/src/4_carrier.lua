@@ -181,6 +181,7 @@ function K.walkerDrive(want)
     if not W then return end
     local k = perTick(CONFIG.ACCEL, S.dt)
     local nv = W.vx + (want - W.vx) * min(1, k * 2)
+    if S.ride and S.ride.k >= 1 then nv = K.rideSpeed(W.vx, want) end            -- (his motorcycle has its own way of getting faster and slower)
     if abs(want) < 0.05 and abs(W.vx) < 0.15 then nv = 0 end
     local nvy = W.vy
     local way = (want > 0.5) and 1 or (want < -0.5) and -1 or 0

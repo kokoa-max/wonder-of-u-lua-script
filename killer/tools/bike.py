@@ -184,7 +184,7 @@ def ribbon(b, P, W, phase, seed, licks, swing=2.2, long=1.0):
     for k in range(5): a0 = (k + .15 + phase) / 5; j = (u > a0 - .055) & (u < a0 + .055); b.stroke([tuple(z) for z in M[j]], [.2, 1, .2], 3.4) if j.sum() > 3 else None          # a cold shine that runs along
 # where it drips from: x, y of the place, how long the thread gets, how thick it is, when its turn is
 DRIPS = [(-122, 24, 17, 3.4, .1), (-108, 23, 11, 2.8, .6), (-93, 22.6, 18, 3.8, .35), (-79, 22, 10, 2.8, .85), (-63, 21.6, 15, 3.2, .5), (-47, 21, 18, 4.6, .0), (-33, 20.6, 16, 4, .7), (-19, 19, 11, 3, .25), (-5, 18.4, 16, 3.6, .55), (9, 18, 9, 2.8, .9), (22, 18.6, 16, 4, .15), (36, 20, 10, 2.8, .45), (47, 22, 17, 3.4, .8),
-         (-136, 40, 17, 3.2, .3), (-142, 57, 14, 3, .75), (-99, 38, 7, 2.8, .2), (87.6, 90, 19, 3.6, .4), (71, 101, 10, 2.8, .95), (57.6, 81, 13, 3.2, .05), (122, 65, 10, 2.8, .65), (-131.6, 61, 9, 2.8, .1), (109, 69, 8, 2.6, .5)]
+         (-136, 40, 17, 3.2, .3), (-142, 57, 14, 3, .75), (-99, 38, 7, 2.8, .2), (87.6, 90, 19, 3.6, .4), (71, 101, 10, 2.8, .95), (57.6, 81, 13, 3.2, .05), (106, 66, 10, 2.8, .65), (-131.6, 61, 9, 2.8, .1)]
 COLLAR = [([(-44, 68.6), (-39.6, 64)], [6, 8], 0), ([(-41, 65), (-44, 59)], [8, 8], 0)]      # it closes round the opening of his handle
 def leak(i, n=4):
     """it drips: every thread grows longer, gets thin, lets its drop fall and draws back. i = 0 .. n - 1, then from the beginning"""
@@ -199,11 +199,15 @@ def blow(i, n=3):
     b = Board(-262, -2, -20, 104); f = i / n
     ribbon(b, [(-128, 84), (-150, 86), (-172, 78), (-198, 84), (-226, 77)], [4, 6, 5, 3.4, .4], f, 1, 5, swing=3); ribbon(b, [(-138, 46), (-158, 48), (-180, 41), (-206, 46), (-236, 40)], [5, 6.4, 5.4, 4, .4], f, 3, 6, swing=3)
     ribbon(b, [(-130, 28), (-152, 26), (-176, 30), (-202, 22), (-220, 24)], [4, 5.4, 4.4, 3, .4], f, 5, 5, swing=2.4); ribbon(b, [(-46, 22), (-64, 15), (-90, 14), (-118, 9), (-140, 12)], [3.4, 5, 4.4, 3, .4], f, 2, 4, swing=1.6, long=.7); ribbon(b, [(-144, 62), (-162, 66), (-184, 61), (-204, 65)], [3, 4.4, 3.4, .4], f, 6, 3, swing=2, long=.8); return b
-def lick(i):
-    """a single wisp that has come off, it flies to the left; its middle is 0"""
-    b = Board(-26, -13, 22, 13); P = [[(19, -3), (8, 1.4), (-6, -.6), (-23, 5)], [(17, 4), (6, -1), (-8, 1.6), (-24, -5)]][i]; ribbon(b, P, [.4, 5.4, 4, .3], .2 + i * .4, 2 + i * 3, 3, swing=1.4, long=.8); return b
+def cut(b, x0=None, x1=None):
+    """a part of a board as a picture with 2 empty pixels round it, and where the point (0, 0) of the bike (on the ground between its wheels) lies in it, from its left top corner"""
+    im = b.picture(); a = ((x0 if x0 is not None else b.x0) - b.x0) * F; e = (b.w // SS if x1 is None else (x1 - b.x0) * F); q = im.crop((a, 0, e, im.height)).getbbox(); l, t, r, d = a + q[0] // F * F, q[1] // F * F, a + -(-q[2] // F) * F, -(-q[3] // F) * F
+    o = Image.new('RGBA', (r - l + 2 * F, d - t + 2 * F), (0, 0, 0, 0)); o.paste(im.crop((l, t, r, d)), (F, F)); return o, ((0 - b.x0) * F - l + F, (b.y1 - 0) * F - t + F)
 def paint(out):
-    w, m = wheel(), bike(); o = {'wheel': w, 'bike': m, **{'leak%d' % (i + 1): leak(i) for i in range(4)}, **{'blow%d' % (i + 1): blow(i) for i in range(3)}}
-    for n, b in o.items(): b.picture().save(os.path.join(out, n + '.png')); print(n, (b.w // SS, b.h // SS), 'corner', (b.x0, b.y1), end=' | ')
-    print(); return o
-if __name__ == '__main__': paint(sys.argv[1])
+    """all pictures of it for the game (at most 512 px wide, so the bike itself is two halves that overlap a little). Gives for each one its size and where the bike's (0, 0) lies in it; a wheel has its axle there"""
+    m, w = bike(), wheel(); o = {'bike_r': cut(m, None, 2), 'bike_f': cut(m, -2, None)}; im = w.picture(); o['wheel'] = (im, (im.width / 2, im.height / 2))
+    for i in range(4): o['leak%d' % (i + 1)] = cut(leak(i))
+    for i in range(3): o['blow%d' % (i + 1)] = cut(blow(i))
+    for n, (im, at) in o.items(): assert im.width <= 512 and im.height <= 512, (n, im.size); im.save(os.path.join(out, n + '.png'))
+    return {n: dict(w=im.width, h=im.height, at=tuple(at), fine=F) for n, (im, at) in o.items()}
+if __name__ == '__main__': print(paint(sys.argv[1]))

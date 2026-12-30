@@ -35,8 +35,8 @@ for f, name, top, tip in ICONS:
     assert int((b[..., 3] > 0).sum()) == int((q[..., 3] > 0).sum()), name                       # (nothing is cut off)
     q[..., :3] *= q[..., 3:] / 255; m = int(round(2 * r * FRAME / (h + .5) / 2)) * 2; q = cv2.resize(q, (m, m), interpolation=cv2.INTER_AREA); q[..., :3] /= np.maximum(q[..., 3:], 1e-3) / 255
     im = Image.fromarray(np.clip(q + .5, 0, 255).astype(np.uint8), "RGBA"); os.makedirs(os.path.join(OUT, "buttons"), exist_ok=True); im.save(os.path.join(OUT, "buttons", name + ".png")); S.append((a, b, im)); print(name, im.size, "frame", h, "| pixels cleaned:", n)
-# the red ones in gray: they are shown as long as the red skill is locked. The same pictures, only without their colours and darker
-for i, name in ((3, "skill_red_gray"), (7, "skill_red2_gray")):
+# all of them in gray: the red one is shown like that as long as it is locked, all of them while he sits on his motorcycle. The same pictures, only without their colours and darker
+for i, name in enumerate(q[1] + "_gray" for q in ICONS):
     im = np.asarray(S[i][2]).astype(np.float32); v = im[..., :3].max(2) * .55 + im[..., :3] @ np.array([.30, .59, .11], np.float32) * .45; v = 24 + v * .52
     g = np.dstack([v * .97, v * .985, v * 1.03, im[..., 3]]); g[..., :3][im[..., 3] == 0] = 0
     gray = Image.fromarray(np.clip(g + .5, 0, 255).astype(np.uint8), "RGBA"); gray.save(os.path.join(OUT, "buttons", name + ".png")); print(name, gray.size)

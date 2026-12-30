@@ -41,6 +41,8 @@ local SHAPE = {
     -- they are not seen: the arm comes straight out of the corner of his jacket
     view = { [2] = { trunk = "turned", neck = { 3, 63 }, near = { -18, 50 }, far = { 16, 50 } }, [-2] = { trunk = "half", neck = { 3, 64 }, near = { 5, 50 }, far = { -16, 50 } }, [-1] = { trunk = "rear", neck = { 1, 64 }, near = { 18, 50 }, far = { -16, 50 } },
         root = { 1.5, 8 }, slide = { 2, 3 }, pad = 0.3, hide = 1.9 },
+    -- his motorcycle, from the point on the ground under his hips as he sits on it (y up): its own middle on the ground, its axles, how big a wheel is, the middle of the golden handle in its flank and which way that points
+    bike = { mid = { 27, 0 }, rear = { -74, 41 }, front = { 131, 41 }, wheel = 41, plug = { -24.142, 74.128 }, aim = 40, seat = 84 },
     -- his skeleton as he stands in the picture: the hip above the ground, and every joint from the hip (forward, up)
     rest = { hip = 121, belly = { 0, 14 }, chest = { 0, 31 }, neck = { 0, 62 }, shoulder = { -5, 47 }, elbow = { -5, 20 }, wrist = { -4, -18 }, grip = { -2, -26 }, leg = { 0, 8 }, knee = { -2, -43 }, ankle = { -4, -110 } },
     toe = { 22, -10 }, heel = { -6, -10 },      -- the lowest points of his shoe, from the ankle
@@ -82,6 +84,10 @@ local POSE = {
     scorch = { drop = 1.8, lean = -4, look = 0.4, arm = 20, fore = 92, hand = -6, farm = -34.4, ffore = 65.7, fhand = 0, aim = 152, f1x = 23.3, f1p = 0, f1y = 0, f2x = -28.4, f2p = -8, f2y = 0, fshort = 0, nshort = 0.34, flat = 0 },
     rise = { drop = 11.9, lean = -9, look = 0.1, arm = -41, fore = 0.6, hand = 0, farm = 39, ffore = 0.7, fhand = 0, aim = 8, f1x = 55.3, f1p = 0, f1y = 0, f2x = -55.4, f2p = -12, f2y = 0, fshort = 0, nshort = 0, flat = 0, open = 1 },
     finish = { drop = 4, lean = 0, look = 0.85, arm = -7.3, fore = 49.2, hand = 0, farm = -37.4, ffore = 66.3, fhand = 0, aim = 70, f1x = 33.8, f1p = 0, f1y = 0, f2x = -34.4, f2p = -7, f2y = 0, fshort = 0, nshort = 0, flat = 0, low = true },
+    ride = { drop = 37, lean = 7, look = 0.9, arm = 34.3, fore = 69.4, hand = 0, farm = 40.4, ffore = 66.1, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+    rest = { drop = 37, lean = 3, look = 0.9, arm = 39.9, fore = 61.4, hand = 0, farm = 45.8, ffore = 57.6, fhand = 0, aim = 40, f1x = 11, f1p = 0, f1y = 0, f2x = 16, f2p = 0, f2y = 2, fshort = 0, nshort = 0, flat = 0 },
+    grab = { drop = 37, lean = 5, look = 0.4, arm = -63.1, fore = 65.4, hand = 0, farm = 43.1, ffore = 62, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+    race = { drop = 37, lean = 21, look = 1, arm = 17.2, fore = 93.5, hand = 0, farm = 25.4, ffore = 90.6, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
     {      -- lance
       carry = { drop = 21.3, lean = -12, look = 0.7, arm = -80, fore = 0, hand = 0, farm = 97, ffore = 2, fhand = 0, aim = 87, f1x = -66.2, f1p = 0, f1y = 0, f2x = 71.6, f2p = 0, f2y = 0, fshort = 0, nshort = 0, flat = 0, swap = true, toe = true, view = -2 },
       wind = { drop = 20, lean = 2, look = 0.9, arm = -70, fore = 152, hand = 0, farm = 90, ffore = 0, fhand = 0, aim = 88, f1x = -62.6, f1p = 0, f1y = 0, f2x = 54, f2p = 0, f2y = 0, fshort = 0, nshort = 0, flat = 0, toe = true, view = -2 },
@@ -189,5 +195,38 @@ local POSE = {
       wind = { drop = 30.3, lean = 6, look = 1, arm = 36, fore = 16, hand = 0, farm = -78, ffore = -92, fhand = 0, aim = 80, f1x = 84.8, f1p = 0, f1y = 0, f2x = -75.5, f2p = 0, f2y = 0, fshort = 0.3, nshort = 0.4, flat = 0.56, toes = true, view = -2 },
       mid = { drop = 38, lean = 20, look = 0.9, arm = -20, fore = 0, hand = 0, farm = 70, ffore = 20, fhand = 0, aim = -24, f1x = -82.1, f1p = 0, f1y = 0, f2x = 76, f2p = 0, f2y = 0, fshort = 0, nshort = 0, flat = 0.45, toe = true, view = -1 },
       hit = { drop = 36, lean = -3, look = 1, arm = -75, fore = -2, hand = 0, farm = 78, ffore = 102, fhand = 0, aim = -75, f1x = 80, f1p = 0, f1y = 0, f2x = -82.4, f2p = 0, f2y = 0, fshort = 0.5, nshort = 0, flat = 0, toes = true, low = true, view = 2 },
+    },
+    {      -- whip, on the motorcycle: lasso
+      carry = { drop = 37, lean = 5, look = 0.4, arm = -63.1, fore = 65.4, hand = 0, farm = 43.1, ffore = 62, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      wind = { drop = 37, lean = 0, look = 0.9, arm = 176, fore = -4, hand = 0, farm = 50.4, ffore = 50.6, fhand = 0, aim = 268, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      hit = { drop = 37, lean = 15, look = 0.9, arm = 82, fore = 2, hand = 0, farm = 31.2, ffore = 80.8, fhand = 0, aim = 80, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+    },
+    {      -- whip, on the motorcycle: back
+      carry = { drop = 37, lean = 5, look = 0.4, arm = -63.1, fore = 65.4, hand = 0, farm = 43.1, ffore = 62, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      wind = { drop = 37, lean = 12, look = 0.9, arm = 72, fore = 50, hand = 0, farm = 34.4, ffore = 75.6, fhand = 0, aim = 118, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0.2, flat = 0 },
+      hit = { drop = 37, lean = -4, look = 0.2, arm = 268, fore = -4, hand = 0, farm = 57.3, ffore = 39.9, fhand = 0, aim = 266, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0, behind = true },
+    },
+    {      -- whip, on the motorcycle: low
+      carry = { drop = 37, lean = 5, look = 0.4, arm = -63.1, fore = 65.4, hand = 0, farm = 43.1, ffore = 62, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      wind = { drop = 37, lean = 13, look = 0.9, arm = -64, fore = -6, hand = 0, farm = 33.3, ffore = 77.3, fhand = 0, aim = -76, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      hit = { drop = 37, lean = -3, look = 0.9, arm = 122, fore = 2, hand = 0, farm = 55.5, ffore = 42.8, fhand = 0, aim = 114, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+    },
+    {      -- whip, on the motorcycle: cross
+      carry = { drop = 37, lean = 5, look = 0.4, arm = -63.1, fore = 65.4, hand = 0, farm = 43.1, ffore = 62, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      wind = { drop = 37, lean = -3, look = 0.9, arm = 156, fore = 8, hand = 0, farm = 55.5, ffore = 42.8, fhand = 0, aim = 214, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      one = { drop = 37, lean = 17, look = 0.9, arm = 64, fore = 2, hand = 0, farm = 29.2, ffore = 84.2, fhand = 0, aim = 75, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      hit = { drop = 37, lean = 2, look = 0.9, arm = 132, fore = 2, hand = 0, farm = 47.3, ffore = 55.4, fhand = 0, aim = 130, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+    },
+    {      -- whip, on the motorcycle: drag
+      carry = { drop = 37, lean = 5, look = 0.4, arm = -63.1, fore = 65.4, hand = 0, farm = 43.1, ffore = 62, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      wind = { drop = 37, lean = 0, look = 0.9, arm = 160, fore = 6, hand = 0, farm = 50.4, ffore = 50.6, fhand = 0, aim = 222, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      catch = { drop = 37, lean = 16, look = 0.9, arm = 78, fore = 2, hand = 0, farm = 30.2, ffore = 82.5, fhand = 0, aim = 80, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      drag = { drop = 37, lean = 15, look = 0.2, arm = -76, fore = -8, hand = 0, farm = 31.2, ffore = 80.8, fhand = 0, aim = -84, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0, behind = true },
+      hit = { drop = 37, lean = 20, look = 0.9, arm = -290, fore = 2, hand = 0, farm = 26.3, ffore = 89, fhand = 0, aim = -286, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+    },
+    {      -- whip, on the motorcycle: rear
+      carry = { drop = 37, lean = 5, look = 0.4, arm = -63.1, fore = 65.4, hand = 0, farm = 43.1, ffore = 62, fhand = 0, aim = 40, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      wind = { drop = 37, lean = 17, look = 0.9, arm = 88, fore = 10, hand = 0, farm = 29.2, ffore = 84.2, fhand = 0, aim = 74, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0 },
+      hit = { drop = 37, lean = 4, look = 0.2, arm = -66, fore = -4, hand = 0, farm = 44.4, ffore = 59.8, fhand = 0, aim = -72, f1x = 68, f1p = 0, f1y = 25, f2x = 73, f2p = 0, f2y = 27, fshort = 0, nshort = 0, flat = 0, behind = true },
     },
 }

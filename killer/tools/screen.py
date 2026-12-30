@@ -1,11 +1,11 @@
-"""What is on the player's screen besides the five skills, after the user's own sketch: the mission card, the debug window (tiles that lie side by side), the round buttons SWITCH, MISSION and DEBUG,
+"""What is on the player's screen besides the five skills, after the user's own sketch: the card with his prescript (cyan; red when it is a secret one), the debug window (tiles that lie side by side), the round buttons SWITCH, PRESCRIPT and DEBUG,
 and the golden fire that burns behind the red skill while it can be used. All of it drawn here; the weapons are the user's own pictures.
-The other round buttons (MARK, RUN, JUMP, AUTO) come from draw_buttons.py, the skills from skill_buttons.py.
+The other round buttons (RUN, JUMP, AUTO) come from draw_buttons.py, the skills from skill_buttons.py.
 usage: python screen.py <textures folder> [sheet.png]"""
 import math, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
-import hold
+import hold, poses
 from aura import smooth, noise, shades
 TEX = sys.argv[1]; OUT = os.path.join(TEX, "buttons"); os.makedirs(OUT, exist_ok=True); S = 256; Z = 2                       # Z: so many picture pixels for one unit of the panel (card and tiles)
 BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
@@ -44,30 +44,33 @@ def lens(h, w, x, y, half, thick):
 def save(name, a): im = Image.fromarray(np.clip(np.round(a), 0, 255).astype(np.uint8), "RGBA") if isinstance(a, np.ndarray) else a; im.save(os.path.join(OUT, name + ".png")); P[name] = im
 P = {}
 
-# ---------------------------------------------------------------- THE MISSION CARD: a thin frame of light with three pins; its fourth corner falls apart into streaks. The three lines are written into it by the game
-CW, CH = 470, 249
-def card():
+# ---------------------------------------------------------------- THE CARD OF HIS PRESCRIPT: a thin frame of light with three pins; its fourth corner falls apart into streaks. The three lines are written into it by the game.
+# There are two of them: the cyan one, and a red one for the three secret prescripts (its title is written by the game too: the name)
+CW, CH = 470, 249; COLD = dict(line=CYAN, pale=PALE, glow=(60, 180, 235), inside=(7, 12, 20), pin=(8, 22, 34)); HOT = dict(line=(246, 70, 64), pale=(255, 206, 190), glow=(222, 40, 40), inside=(20, 6, 9), pin=(40, 8, 12))
+def card(c, title):
     w, h = CW * Z, CH * Z; a = np.zeros((h, w, 4), np.float32); yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); m = 13 * Z; x0, y0, x1, y1 = m, 9 * Z, w - m, h - 9 * Z
     inside = smooth(0, 3, xx - x0) * smooth(0, 3, yy - y0) * smooth(0, 3, x1 - xx) * smooth(0, 3, y1 - yy)
-    over(a, (7, 12, 20), inside * .66 * (1 - smooth(.955, 1.045, (xx - x0) / (x1 - x0) * .62 + (yy - y0) / (y1 - y0) * .42)))
+    over(a, c["inside"], inside * .66 * (1 - smooth(.955, 1.045, (xx - x0) / (x1 - x0) * .62 + (yy - y0) / (y1 - y0) * .42)))
     L = [(x0, y0, x1, y0), (x0, y0, x0, y1), (x1, y0, x1, y0 + (y1 - y0) * .70), (x0, y1, x0 + (x1 - x0) * .86, y1)]; q = lines(h, w, L, 1.1 * Z)
-    over(a, (60, 180, 235), cv2.GaussianBlur(lines(h, w, L, 2.4 * Z), (0, 0), 3.4 * Z) * .60); over(a, CYAN, q); over(a, PALE, lines(h, w, L, .45 * Z) * .9)
+    over(a, c["glow"], cv2.GaussianBlur(lines(h, w, L, 2.4 * Z), (0, 0), 3.4 * Z) * .60); over(a, c["line"], q); over(a, c["pale"], lines(h, w, L, .45 * Z) * .9)
     r = np.random.default_rng(12)                                                                        # what is left of the fourth corner: streaks that lie level. (They stay clear of the longest line of words)
     for k in range(11):
         u = (k + .5) / 11; x = x0 + (x1 - x0) * (.895 + .105 * u ** .7) + r.uniform(-2, 4) * Z; y = y1 - (y1 - y0) * .29 * u ** 1.25 + r.uniform(-2, 2) * Z; half = r.uniform(6, 14) * Z; half = min(half, x1 + 4 * Z - x); v = lens(h, w, x, y, max(half, 3.5 * Z), r.uniform(.8, 1.9) * Z)
-        over(a, (60, 180, 235), cv2.GaussianBlur(v, (0, 0), 2.4 * Z) * .5); over(a, PALE if k % 3 == 0 else CYAN, v)
+        over(a, c["glow"], cv2.GaussianBlur(v, (0, 0), 2.4 * Z) * .5); over(a, c["pale"] if k % 3 == 0 else c["line"], v)
     for x, y in ((x0, y0), (x1, y0), (x0, y1)):                                                          # the pins
         s = np.maximum(np.abs(xx + .5 - x) - 8 * Z, np.abs(yy + .5 - y) - 5.5 * Z); hole = np.maximum(np.abs(xx + .5 - x) - 4 * Z, np.abs(yy + .5 - y) - 2 * Z)
-        over(a, (8, 22, 34), np.clip(1 - s, 0, 1)); over(a, CYAN, np.clip(1.6 * Z - np.abs(s + 1 * Z), 0, 1)); over(a, PALE, np.clip(1 - hole, 0, 1) * .9)
-    write(a, "MISSION", 5 * Z, w / 2, 23 * Z, WHITE); v = lines(h, w, [(60 * Z, 68 * Z, w - 60 * Z, 68 * Z)], .5 * Z) * smooth(w / 2 - 60 * Z, w * .22, np.abs(xx - w / 2)); over(a, CYAN, v * .6); return a
+        over(a, c["pin"], np.clip(1 - s, 0, 1)); over(a, c["line"], np.clip(1.6 * Z - np.abs(s + 1 * Z), 0, 1)); over(a, c["pale"], np.clip(1 - hole, 0, 1) * .9)
+    if title: write(a, title, 5 * Z, w / 2, 23 * Z, WHITE)
+    v = lines(h, w, [(60 * Z, 68 * Z, w - 60 * Z, 68 * Z)], .5 * Z) * smooth(w / 2 - 60 * Z, w * .22, np.abs(xx - w / 2)); over(a, c["line"], v * .6); return a
 # the card is cut into its title and three strips, one for each line: so every line of writing lies on a strip of its own, and nothing has to lie over anything else
-TOP, ROW = 78 * Z, 57 * Z; WHOLE = card(); save("card", WHOLE[:TOP])
-for i in range(3):
-    q = WHOLE[TOP + ROW * i:TOP + ROW * (i + 1)].copy(); yy, xx = np.mgrid[0:ROW, 0:CW * Z].astype(np.float32); over(q, CYAN, (yy < Z * .8) * smooth(CW * Z / 2 - 14 * Z, CW * Z * .30, np.abs(xx - CW * Z / 2)) * (.0 if i == 0 else .30)); save("line%d" % (i + 1), q)      # (a faint line between two of them)
-def cleared():
+TOP, ROW = 78 * Z, 57 * Z
+def cleared(whole, c, below, dot):
     """instead of the three lines, when all of them are done"""
-    a = WHOLE[TOP:].copy(); w = a.shape[1]; write(a, "CLEAR_", 10 * Z, w / 2, 26 * Z, WHITE); write(a, "POWER BOOST", 3 * Z, w / 2 - 12 * Z, 120 * Z, CYAN, shade=False); return a
-save("cleared", cleared())
+    a = whole[TOP:].copy(); w = a.shape[1]; write(a, "CLEAR_", 10 * Z, w / 2, 26 * Z, WHITE); write(a, below, dot, w / 2 - 12 * Z, 120 * Z, c["line"], shade=False); return a
+for pre, c, title, below in (("", COLD, "PRESCRIPT", "POWER BOOST"), ("s", HOT, None, "NEW WEAPON")):
+  whole = card(c, title); save(pre + "card", whole[:TOP]); save(pre + "cleared", cleared(whole, c, below, 3 * Z))
+  for i in range(3):
+    q = whole[TOP + ROW * i:TOP + ROW * (i + 1)].copy(); yy, xx = np.mgrid[0:ROW, 0:CW * Z].astype(np.float32); over(q, c["line"], (yy < Z * .8) * smooth(CW * Z / 2 - 14 * Z, CW * Z * .30, np.abs(xx - CW * Z / 2)) * (.0 if i == 0 else .30)); save(pre + "line%d" % (i + 1), q)      # (a faint line between two of them)
 
 # ---------------------------------------------------------------- THE DEBUG WINDOW: tiles without a gap between them. Bright = on, darkened by the script = off
 TILE, WIDE, HIGH = 112, 112, 168
@@ -97,8 +100,33 @@ def flame(w, h, seed):
     """a small golden flame"""
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); x = (xx + .5) / w * 2 - 1; y = 1 - (yy + .5) / h; n = noise(seed); c = .16 * np.sin(y * 5.2) * y; wd = .62 * np.clip(y * 5, 0, 1) ** .5 * (1 - y) ** .72 + .02; v = 1 - np.abs(x - c) / wd; v += (n(x * 2.2, y * 3 + 2) - .5) * .5; o = np.zeros((h, w, 4), np.float32); i = np.clip(v * 1.2, 0, 1)
     o[..., :3] = shades(i, [(0, (200, 110, 24)), (.35, (244, 178, 50)), (.7, (255, 226, 112)), (1, (255, 250, 216))]); o[..., 3] = smooth(.02, .22, v) * 255; return o
-for name, head, sign, foot in (("dbg_todo", "MISSION", "no", "NOT DONE"), ("dbg_done", "MISSION", "ok", "DONE"), ("dbg_form1", "MODE", "1", "PHASE 1"), ("dbg_form2", "MODE", "gold", "PHASE 2")):
-    a = tile(WIDE, HIGH); write(a, head, 2 * Z, WIDE * Z / 2, 14 * Z, CYAN, shade=False); ring(a, WIDE * Z / 2, 82 * Z, 36 * Z, sign); write(a, foot, 3 * Z if len(foot) < 6 else 2 * Z, WIDE * Z / 2, 130 * Z, WHITE); save(name, a)
+for name, head, sign, foot in (("dbg_todo", "PRESCRIPT", "no", "NOT DONE"), ("dbg_done", "PRESCRIPT", "ok", "DONE"), ("dbg_form1", "MODE", "1", "PHASE 1"), ("dbg_form2", "MODE", "gold", "PHASE 2")):
+    a = tile(WIDE, HIGH); write(a, head, 3 if len(head) > 8 else 2 * Z, WIDE * Z / 2, 14 * Z, CYAN, shade=False); ring(a, WIDE * Z / 2, 82 * Z, 36 * Z, sign); write(a, foot, 3 * Z if len(foot) < 6 else 2 * Z, WIDE * Z / 2, 130 * Z, WHITE); save(name, a)
+
+# HIS THREE SECRET WEAPONS: the clone (he, and his black double back to back with him), the gloves, the motorcycle. Bright = he has it
+def pale(im, w=2):
+    """a picture with a pale edge, like the weapons"""
+    b = cv2.copyMakeBorder(np.array(im), w + 1, w + 1, w + 1, w + 1, cv2.BORDER_CONSTANT); al = b[..., 3].astype(np.float32) / 255; o = np.zeros(b.shape, np.float32)
+    over(o, (206, 226, 240), cv2.dilate(np.minimum(1, al * 1.6), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * w + 1,) * 2))); over(o, (0, 0, 0), np.minimum(1, al * 1.3)); m = np.minimum(1, al * 1.3)[..., None]
+    o[..., :3] = o[..., :3] * (1 - m) + b[..., :3].astype(np.float32) * m; return o
+def fit(im, w, h): im = im.crop(im.getbbox()); k = min(w / im.width, h / im.height); return im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+def him(p): c = Image.new("RGBA", (900, 560), (0, 0, 0, 0)); hold.show(c, hold.make(p), (450, 530), 1.0, 0, layer=p.get("layer", "hand")); return c
+def part(n): return Image.open(os.path.join(TEX, n + ".png")).convert("RGBA")
+def ink(im, c=(10, 11, 16), k=.35): a = np.array(im).astype(np.float32); a[..., :3] = a[..., :3].mean(2, keepdims=True) * k * np.array((.8, .85, 1.1)) * .5 + np.array(c); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
+BROAD = 187                                                                                              # (three of them are as broad as five weapons)
+def secret(name, text, art):
+    a = tile(BROAD, TILE)
+    for im, cx, cy in art: stamp(a, im, cx * Z, cy * Z)
+    write(a, text, 4, a.shape[1] / 2, 90 * Z, WHITE); save(name, a)
+me = him(poses.IDLE); two = me.transpose(Image.FLIP_LEFT_RIGHT); q = Image.new("RGBA", (900, 560), (0, 0, 0, 0)); q.alpha_composite(ink(two, k=.0), (0, 0)); b0, b1 = me.getbbox(), q.getbbox(); W_ = Image.new("RGBA", (b0[2] - b0[0] + b1[2] - b1[0] + 6, b0[3] - b0[1]), (0, 0, 0, 0))
+W_.alpha_composite(q.crop(b1)); W_.alpha_composite(me.crop(b0), (b1[2] - b1[0] + 6, 0)); secret("dbg_clone", "CLONE", [(pale(fit(W_, 170 * Z, 78 * Z)), BROAD / 2, 46)])
+if os.path.exists(os.path.join(TEX, "bike_r.png")):
+    import bike                                                                                          # (its two halves and its wheels, put together the way the script does it)
+    c = Image.new("RGBA", (700, 420), (0, 0, 0, 0)); gx, gy = 340, 330                                     # (the point on the ground between the wheels)
+    for x, y in (bike.REAR, bike.FRONT): v = part("wheel"); c.alpha_composite(v, (round(gx + x * 2 - v.width / 2), round(gy - y * 2 - v.height / 2)))
+    for n, (ax, ay) in (("bike_r", (310, 226)), ("bike_f", (6, 284))): v = part(n); c.alpha_composite(v, (gx - ax, gy - ay))
+    secret("dbg_bike", "BIKE", [(pale(fit(c, 168 * Z, 78 * Z)), BROAD / 2, 47)])
+f = part("hand"); f = f.crop(f.getbbox()); f = ink(f.resize((f.width * 6, f.height * 6), Image.NEAREST), k=.9); g = f.transpose(Image.FLIP_LEFT_RIGHT); secret("dbg_gloves", "GLOVES", [(pale(fit(g, 62 * Z, 66 * Z)), 58, 46), (pale(fit(f, 62 * Z, 66 * Z)), 129, 46)])
 
 # ---------------------------------------------------------------- THE ROUND BUTTONS, in the look of the others
 def disc(a=(236, 240, 248), b=(150, 162, 188)):
@@ -106,9 +134,9 @@ def disc(a=(236, 240, 248), b=(150, 162, 188)):
     for lo, hi, c in ((.795, .985, INK), (.825, .955, GOLDEN), (.905, .935, LIGHT), (.825, .85, DARK)): o[(r > lo) & (r < hi), :3] = c
     o[..., 3] = np.where(r < .985, 255, 0); return Image.fromarray(o.astype(np.uint8), "RGBA").resize((S, S), Image.LANCZOS)
 def inside(im, layer): m = Image.new("L", (S * 2, S * 2), 0); ImageDraw.Draw(m).ellipse((54, 54, S * 2 - 55, S * 2 - 55), fill=255); m = m.resize((S, S), Image.LANCZOS); im.alpha_composite(Image.composite(layer, Image.new("RGBA", (S, S), (0, 0, 0, 0)), m)); return im
-def name(im, text):
+def name(im, text, wide=142):
     d = ImageDraw.Draw(im); size = 44
-    while d.textlength(text, font=ImageFont.truetype(BOLD, size)) > 142: size -= 1
+    while d.textlength(text, font=ImageFont.truetype(BOLD, size)) > wide: size -= 1
     f = ImageFont.truetype(BOLD, size); w = d.textlength(text, font=f); d.text(((S - w) / 2, 206 - size * .95), text, font=f, fill=(255, 250, 232), stroke_width=5, stroke_fill=INK); return im
 def shape(points, c, edge=INK, w=5):
     """a filled figure with a dark edge, drawn four times as big"""
@@ -120,11 +148,11 @@ NIGHT = ((46, 58, 98), (18, 22, 44))
 # SWITCH: two arrows; below them the game writes which weapon it is
 def arrow(x0, x1, y, r=7, tip=22): d = 1 if x1 > x0 else -1; return [(x0, y - r), (x1 - d * tip, y - r), (x1 - d * tip, y - r - 11), (x1, y), (x1 - d * tip, y + r + 11), (x1 - d * tip, y + r), (x0, y + r)]
 save("switch", name(inside(disc(*NIGHT), shape([arrow(84, 172, 54), arrow(172, 84, 88)], GOLDEN)), "SWITCH"))
-# MISSION: the golden handle and the little screen above it, as in the sketch
+# PRESCRIPT: the golden handle and the little screen above it, as in the sketch
 L = Image.new("RGBA", (S, S), (0, 0, 0, 0)); h_ = hold.HANDLE; k = 3; big = h_.resize((h_.width * k, h_.height * k), Image.NEAREST).rotate(-24, resample=Image.BICUBIC, expand=True); L.paste(big, (132 - big.width // 2, 128 - big.height // 2), big)
 c = np.zeros((92, 136, 4), np.float32); yy, xx = np.mgrid[0:92, 0:136].astype(np.float32); e = np.maximum(np.abs(xx - 67.5) - 56, np.abs(yy - 40) - 20); over(c, (8, 14, 24), np.clip(1 - e, 0, 1)); over(c, CYAN, np.clip(2.6 - np.abs(e), 0, 1)); q = Image.fromarray(c.astype(np.uint8), "RGBA"); d = ImageDraw.Draw(q)
 for i, (a_, b_) in enumerate(((20, 74), (20, 98), (20, 56))): d.rectangle((a_, 26 + i * 11, b_, 30 + i * 11), fill=(*WHITE, 255))
-L.alpha_composite(q, (60, 18)); save("mission", name(inside(disc(), L), "MISSION"))
+L.alpha_composite(q, (60, 18)); save("mission", name(inside(disc(), L), "PRESCRIPT", 166))
 # DEBUG: a cogwheel
 k = 4; yy, xx = np.mgrid[0:S * k, 0:S * k].astype(np.float32); x, y = (xx + .5) / k - 128, (yy + .5) / k - 100; r = np.hypot(x, y); t = np.arctan2(y, x); edge = 42 + 11 * smooth(-.25, .25, np.cos(t * 8)); g = np.zeros((S * k, S * k, 4), np.uint8); g[(r < edge + 5) & (r > 13)] = (*INK, 255); g[(r < edge) & (r > 18)] = (*GOLDEN, 255); g[(r < edge - 5) & (r > 24) & (y < -x * .4)] = (*LIGHT, 255)
 g[(r < 31) & (r > 18)] = (214, 158, 36, 255); save("debug", name(inside(disc(*NIGHT), Image.fromarray(cv2.resize(g, (S, S), interpolation=cv2.INTER_AREA), "RGBA")), "DEBUG"))

@@ -82,6 +82,7 @@ do
         if S.down then return end
         local aged = S.gold and true or nil
         K.breakOff(); K.letAllGo(); K.setForm(1)                -- (whatever he was doing: it is over, the fire goes out, and the light comes back)
+        S.gear = nil                                            -- (and when he comes back he has his nine weapons)
         S.aged = aged                                           -- (his face stays as it is until he comes back)
         K.lock(CONFIG.START_READY); K.missionReset()            -- (and the red skill has to be earned anew)
         S.down, S.downT, S.backT, S.fell = true, S.t, nil, false
@@ -189,6 +190,7 @@ end
 function K.actStep()
     if S.down then K.downStep(); return end
     K.echoStep()
+    if S.ride then K.rideStep(S.ride); return end           -- (his motorcycle: 24c)
     local A = S.act
     if not A then return end
     local k = A.kind
@@ -206,6 +208,7 @@ function K.refuse()
 end
 -- begins a skill if he is free for it; else it is kept and comes right after
 function K.ask(name)
+    if S.gear == "bike" or S.ride then playCues(CONFIG.CUE_LOCKED); return end                      -- (on his motorcycle he has no skills)
     if K.locked(name) then K.refuse(); return end
     local A = S.act
     if (A and not A.free) or S.air or S.rush then S.next, S.nextT = name, S.t; return end
@@ -244,7 +247,8 @@ end
 function K.aiStep()
     if not S.auto or S.down then return end
     if S.act then S.lookAt, S.wantVx = nil, 0; return end
-    K.missionHelp()
+    if S.gear == "bike" then K.rideMind(); return end
+    if K.missionHelp() then S.lookAt = nil; return end       -- (he is busy with what his prescript asks for)
     local R = K.target(CONFIG.AUTO_SEEK, S.after)
     S.after = R
     if not (R and R.x) then S.lookAt = nil; K.wander(); return end
@@ -267,6 +271,7 @@ function K.aiStep()
     local L = CONFIG.AUTO_ROW
     local n, name = seqLen(L), nil
     if S.ready then for i = 1, n do if K.isBig(L[i]) then name = L[i] end end end
+    if S.same and not name and not K.locked(S.same) then name = S.same end        -- (his prescript wants the same one again)
     for _ = 1, n do
         if name then break end
         S.row = (S.row or 0) % n + 1
@@ -280,11 +285,14 @@ end
 ---------------------------------------------------------------------
 do
     local B = {}                                            -- the buttons pressed just now (one table, filled again each time)
-    local OTHER = { "yellow", "run", "switch", "mission", "mark", "jump", "auto", "debug" }        -- (always on your screen)
-    local FIRST, SECOND = { "green", "darkblue", "lightblue", "red", "gray" }, { "green2", "darkblue2", "lightblue2", "red2", "gray2" }        -- (the skills: in his first form, in his golden form)
-    local TILE = { "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2" }
+    local OTHER = { "run", "switch", "mission", "jump", "auto", "debug" }        -- (always on your screen)
+    -- (the skills: in his first form, in his golden form, and all of them in gray while he sits on his motorcycle)
+    local SKILL = { "green", "darkblue", "lightblue", "yellow", "red", "gray" }
+    local SEEN = { { "green", "darkblue", "lightblue", "yellow", "red", "gray" }, { "green2", "darkblue2", "lightblue2", "yellow", "red2", "gray2" },
+                   { "green_g", "darkblue_g", "lightblue_g", "yellow_g", "red", "gray" }, { "green2_g", "darkblue2_g", "lightblue2_g", "yellow_g", "red2", "gray2" } }
+    local TILE = { "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "gloves", "bike" }
     local FLAME = { "fire1", "fire2", "fire3" }
-    -- THE DEBUG WINDOW: which of his weapons can come (one of them has to stay), the mission is done or not, his first or his golden form
+    -- THE DEBUG WINDOW: which of his weapons can come (one of them has to stay), the prescript is done or not, his first or his golden form, which of the three secret weapons he has
     function K.weaponSwitch(w)
         local n = 0
         for i = 1, 9 do if K.can(i) then n = n + 1 end end
@@ -310,7 +318,14 @@ do
         if i <= 9 then K.weaponSwitch(i)
         elseif i == 10 then playCues(CONFIG.CUE_BUTTON); K.missionBack()
         elseif i == 11 then if not S.down then playCues(CONFIG.CUE_BUTTON); K.clearMission("(you have chosen it)") end
-        else K.toForm(i - 11) end
+        elseif i <= 13 then K.toForm(i - 11)
+        else
+            local g = K.gears[i - 13]
+            playCues(CONFIG.CUE_BUTTON)
+            K.own(g, not S.secret[g])
+            if not S.secret[g] and S.gear == g then K.switch(true, true) end          -- (he was just using it: back to his nine)
+            log("[Outis] DEBUG: " .. (CONFIG.GEAR_NAMES[g] or g) .. (S.secret[g] and " on: SWITCH reaches it after the scythe" or " off"))
+        end
     end
     function K.controlStep()
         K.padWake()
@@ -322,16 +337,21 @@ do
             B[n] = K.pressed(n)
             any = any or (B[n] and n ~= "debug")
         end
-        if B.yellow then skill = "yellow" end
         -- (of the skills only those are asked that you can see: five in all, the red one or the gray one)
-        local two = S.gold ~= nil
-        if two ~= S.set then S.set = two; for i = 1, 5 do S.buttons[FIRST[i]], S.buttons[SECOND[i]] = nil, nil end end
-        local L = two and SECOND or FIRST
-        for i = 1, 5 do
-            local n = FIRST[i]
-            local see = i < 4 or (n == "red") == (S.redOn == true)
-            B[n] = see and K.pressed(L[i]) or false
-            if B[n] then any = true; if CONFIG.SKILLS[n] then skill = n end end
+        local gray = S.ride ~= nil or S.gear == "bike"
+        local set = (S.gold and 2 or 1) + (gray and 2 or 0)
+        local L = SEEN[set]
+        if set ~= S.set then S.set = set; for q = 1, 4 do for i = 1, 6 do S.buttons[SEEN[q][i]] = nil end end end
+        B.gray = false
+        for i = 1, 6 do
+            local n = SKILL[i]
+            local see = i < 5 or (n == "red") == (S.redOn == true)
+            local down = see and K.pressed(L[i]) or false
+            if n ~= "gray" then B[n] = down and not gray end
+            if down then
+                any = true
+                if gray or n == "gray" then B.gray = true elseif CONFIG.SKILLS[n] then skill = n end
+            end
         end
         -- (the golden flames reach over the upper half of the red button, and the game does not say which of the two would feel your finger: a tap on the flames is a tap on the red button)
         S.fireHeld = false
@@ -345,12 +365,12 @@ do
                 if S.buttons[FLAME[i]] and abs(S.real - (S.fireT or -9)) < 1.5 then S.fireHeld = true end
             end
         end
-        S.redHeld = S.redOn and (S.buttons[L[4]] or S.fireHeld) or false
+        S.redHeld = S.redOn and (S.buttons[L[5]] or S.fireHeld) or false
         if B.debug then
             S.window = not S.window
             playCues(CONFIG.CUE_BUTTON)
             log("[Outis] DEBUG " .. (S.window and "on" or "off"))
-        elseif S.window then for i = 1, 13 do if K.pressed(TILE[i]) then tile(i) end end end          -- (only while the window is open)
+        elseif S.window then for i = 1, 16 do if K.pressed(TILE[i]) then tile(i) end end end          -- (only while the window is open)
         if S.down then
             S.wantVx = 0
             if any then K.revive("a button was pressed") end
@@ -362,7 +382,6 @@ do
             playCues(CONFIG.CUE_BUTTON)
             log("[Outis] RUN " .. (S.running and "on: the joystick makes him run" or "off: he walks"))
         end
-        if B.mark then playCues(CONFIG.CUE_BUTTON); K.nextMark() end
         if B.switch then K.switch() end
         if B.mission then playCues(CONFIG.CUE_BUTTON); K.askMission() end
         if B.auto then
@@ -381,7 +400,8 @@ do
                 local f = (jx > 0) and 1 or -1
                 local p = clamp((abs(jx) - CONFIG.JOY_DEAD) / (CONFIG.JOY_FULL - CONFIG.JOY_DEAD), 0, 1)
                 local v
-                if S.running then v = lerp(CONFIG.RUN_SPEED * CONFIG.RUN_LEAST, CONFIG.RUN_SPEED, p) else v = lerp(CONFIG.WALK_LEAST, CONFIG.WALK_SPEED, p) end
+                if S.ride and S.ride.k >= 1 then v = CONFIG.BIKE_SPEED[S.running and 2 or 1] * lerp(0.35, 1, p)
+                elseif S.running then v = lerp(CONFIG.RUN_SPEED * CONFIG.RUN_LEAST, CONFIG.RUN_SPEED, p) else v = lerp(CONFIG.WALK_LEAST, CONFIG.WALK_SPEED, p) end
                 S.wantVx, S.wantFace = f * v, f
             end
             if B.jump or (CONFIG.JOY_JUMP and jy > CONFIG.JOY_UP and not S.stickUp) then K.jump() end
@@ -391,67 +411,83 @@ do
         if B.gray then K.refuse() end
         K.nextStep()
     end
-    -- WHAT IS ON YOUR SCREEN. The skills exist twice, for his first and for his golden form, and the red one also in gray; then there are the lines of the mission, CLEAR_ and the debug window. This chip has an
-    -- output for each of them, wired to "Element shown": 1 = you see it, 0 = you don't.
+    -- WHAT IS ON YOUR SCREEN. The skills exist twice, for his first and for his golden form, and all of them in gray as well; then there are the card of his prescript (cyan or red), its lines, CLEAR_ and the
+    -- debug window. This chip has an output for each of them, wired to "Element shown": 1 = you see it, 0 = you don't.
     -- (The game hands out new, empty outputs each tick: so they are written in every one. As long as your finger is still on the red one it stays, or it would vanish under it)
-    local function tell(on, two, st, win)
+    local function tell(on, two, gray, st, secret, win)
         local o = outputs.num
+        local open, done = st == "open", st == "done"
         o.red_on, o.red_off = (on and not two) and 1 or 0, (not on and not two) and 1 or 0
         o.red2_on, o.red2_off = (on and two) and 1 or 0, (not on and two) and 1 or 0
-        o.first_on, o.gold_on = two and 0 or 1, two and 1 or 0
-        o.lines_on, o.clear_on = (st == "open") and 1 or 0, (st == "done") and 1 or 0
+        o.first_on, o.gold_on, o.yellow_on = (two or gray) and 0 or 1, (two and not gray) and 1 or 0, gray and 0 or 1
+        o.ride1_on, o.ride2_on, o.yellow_off = (gray and not two) and 1 or 0, (gray and two) and 1 or 0, gray and 1 or 0
+        o.card_on, o.lines_on, o.clear_on = secret and 0 or 1, (open and not secret) and 1 or 0, (done and not secret) and 1 or 0
+        o.scard_on, o.slines_on, o.sclear_on = secret and 1 or 0, (open and secret) and 1 or 0, (done and secret) and 1 or 0
         o.debug_on = win and 1 or 0
     end
     local bad = 0
     function K.showButtons()
         if bad >= 5 and S.frame % 60 ~= 1 then return end   -- (it did not work: from now on it only tries again once a second)
-        local on = S.ready or (S.redOn and S.redHeld) or false
+        local gray = S.ride ~= nil or S.gear == "bike"      -- (on his motorcycle he can use none of them)
+        local on = not gray and (S.ready or (S.redOn and S.redHeld)) or false
         S.redOn = on
         BUD.n = BUD.n + 2
-        local ok, why = pcall(tell, on, S.gold ~= nil, S.mission.st, S.window)
+        local ok, why = pcall(tell, on, S.gold ~= nil, gray, S.mission.st, S.mission.secret ~= nil and S.mission.st ~= "none", S.window)
         if ok then bad = 0; return end
         bad = bad + 1
         if bad == 1 then log("[Outis] the buttons cannot be switched: " .. tostring(why)) end
     end
 
-    -- WHAT THE SCRIPT WRITES ON IT: the three lines of the mission, the weapon on SWITCH, the colours of the tiles in the debug window, and the flames behind the red button. Only what has changed, and
+    -- WHAT THE SCRIPT WRITES ON IT: the three lines of the prescript, the name of a secret one, the weapon on SWITCH, the colours of the tiles in the debug window, and the flames behind the red button. Only what has changed, and
     -- only a few things at a time, and nothing before the part of the panel it is on has been read. (Should the game not take it: every line then keeps what is stored in the save, and all buttons work all the same)
-    local LINES, FIRES = { "line1", "line2", "line3" }, { "fire1", "fire2", "fire3" }
-    local W = { tile = {}, yellow = nil, fire = 0, fireT = 0, col = {}, see = nil, of = nil, size = CONFIG.LINE_LETTERS[1], line = {} }
+    local LINES, FIRES = { "line1", "line2", "line3", "sline1", "sline2", "sline3" }, { "fire1", "fire2", "fire3" }
+    local W = { tile = {}, yellow = nil, fire = 0, fireT = 0, col = {}, see = nil, of = nil, size = CONFIG.LINE_LETTERS[1], line = {}, card = nil, cardSize = CONFIG.CARD_LETTERS[1] }
     local RGB = { x = 1, y = 1, z = 1, w = 1 }
     local function colour(n, gate, C) RGB.x, RGB.y, RGB.z = C[1], C[2], C[3]; return K.padSet(n, gate, RGB) end
     local function lit(i)                                   -- is this tile bright?
         if i <= 9 then return K.can(i) elseif i == 10 then return S.mission.st ~= "done" elseif i == 11 then return S.mission.st == "done" end
-        return S.form == i - 11
+        if i <= 13 then return S.form == i - 11 end
+        return S.secret[K.gears[i - 13]] == true
     end
     function K.panelStep()
         local left = 4
         if S.mission.st == "open" then
             if W.of ~= S.mission.n then W.of = S.mission.n; W.size = K.lineLetters() end      -- (another mission)
+            local Q = S.mission.secret
+            if Q and W.card ~= Q.name and K.padHas("scard") then
+                local size = K.fit(Q.name, CONFIG.CARD_LETTERS[1], CONFIG.CARD_LETTERS[2])
+                W.card = Q.name
+                K.padSet("scard", "Button text", Q.name); left = left - 1
+                if size ~= W.cardSize then W.cardSize = size; K.padSet("scard", "Font size", size); left = left - 1 end
+            end
             for i = 1, 3 do
-                local L = S.mission.line[i]
-                if L.fresh and left > 0 and K.padHas(LINES[i]) then
+                local L, j = S.mission.line[i], Q and i + 3 or i
+                if L.fresh and left > 0 and K.padHas(LINES[j]) then
                     local c = K.lineCount(L)
                     L.fresh = false
                     if L.shown ~= c or L.of ~= S.mission.n or L.sw ~= L.w then       -- (the metres of his run go up in fives)
                         L.shown, L.of, L.sw = c, S.mission.n, L.w
-                        K.padSet(LINES[i], "Button text", K.lineText(L)); left = left - 1
-                        if W.col[i] ~= L.done then W.col[i] = L.done; colour(LINES[i], "Text color", L.done and CONFIG.LINE_DONE or CONFIG.LINE_OPEN); left = left - 1 end
-                        if W.size ~= (W.line[i] or CONFIG.LINE_LETTERS[1]) then W.line[i] = W.size; K.padSet(LINES[i], "Font size", W.size); left = left - 1 end
+                        K.padSet(LINES[j], "Button text", K.lineText(L)); left = left - 1
+                        if W.col[j] ~= L.done then
+                            W.col[j] = L.done; left = left - 1
+                            if Q then colour(LINES[j], "Text color", L.done and CONFIG.SECRET_DONE or CONFIG.SECRET_OPEN) else colour(LINES[j], "Text color", L.done and CONFIG.LINE_DONE or CONFIG.LINE_OPEN) end
+                        end
+                        if W.size ~= (W.line[j] or CONFIG.LINE_LETTERS[1]) then W.line[j] = W.size; K.padSet(LINES[j], "Font size", W.size); left = left - 1 end
                     end
                 end
             end
         end
-        if S.yellow ~= W.yellow and left > 0 and K.padHas("switch") then
-            local name = CONFIG.SWITCH_NAMES[S.yellow] or CONFIG.WEAPON_NAMES[S.yellow] or tostring(S.yellow)
+        local now = S.gear or S.yellow                      -- (the secret weapon, or the number of the normal one)
+        if now ~= W.yellow and left > 0 and K.padHas("switch") then
+            local name = CONFIG.GEAR_NAMES[now] or CONFIG.SWITCH_NAMES[now] or CONFIG.WEAPON_NAMES[now] or tostring(now)
             local size = K.fit(name, CONFIG.SWITCH_LETTERS[1], CONFIG.SWITCH_LETTERS[2])      -- (a long name in smaller letters, so that it stays inside the round button)
-            W.yellow = S.yellow
+            W.yellow = now
             K.padSet("switch", "Button text", name); left = left - 1
             if not W.letters then W.letters = true; K.padSet("switch", "Use text", 1); left = left - 1 end      -- (in the save its letters are still switched off)
             if size ~= (W.name or CONFIG.SWITCH_LETTERS[1]) then W.name = size; K.padSet("switch", "Font size", size); left = left - 1 end
         end
         if S.window then
-            for i = 1, 13 do
+            for i = 1, 16 do
                 local on = lit(i)
                 if W.tile[i] ~= on and left > 0 and K.padHas(TILE[i]) then W.tile[i] = on; colour(TILE[i], "Color", on and CONFIG.TILE_ON or CONFIG.TILE_OFF); left = left - 1 end
             end

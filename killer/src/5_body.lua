@@ -81,6 +81,8 @@ do
     -- THE POSE HE HAS BY HIMSELF: standing (exactly as you drew him), walking, running. A JUMP HAS NO POSE OF ITS OWN: only his body goes up, and he goes on with whatever he was doing on the ground.
     -- An action changes it afterwards
     function K.basePose()
+        local Rd = S.ride                                   -- (on his motorcycle: 24c)
+        if Rd and Rd.k >= 1 then I.k, W.w, W.on, W.q, W.x, W.vx, W.v, W.ph = 0, 0, 0, 0, 0, 0, S.vx or 0, 0.99; K.ridePose(Rd, 1); return end
         local dt, f, vx = S.dt, S.face, S.vx or 0
         local v = vx * f                                    -- how quickly he goes forward
         local av = abs(v)
@@ -112,7 +114,9 @@ do
         local h, soft = dt / n, ends and 28 or 11
         for _ = 1, n do W.vx = W.vx - (190 * W.x + soft * W.vx) * h; W.x = W.x + W.vx * h end
         if not S.act then local x = clamp(W.x * f, -14, 14); T.hx, T.lean = T.hx + 0.45 * x, T.lean + 0.85 * x end
+        if Rd and Rd.k > 0 then K.ridePose(Rd, Rd.k) end    -- (he is just getting on or off)
     end
+    K.chan, K.posed = CHAN, POSED
     -- THE GOLDEN HANDLE. It sits in his breast pocket, and that is where it is while he stands, walks, runs and is hurt. For an attack his hand goes there and pulls it out; when he is done he
     -- puts it back. Only his near arm does that, whatever the rest of him does meanwhile (he can walk).
     -- S.out = it is in his hand. S.reach = 1: he is taking it out, -1: he is putting it back, 0: neither
@@ -135,6 +139,7 @@ do
     -- after the pose of his action: his near arm on its way to the pocket or away from it
     function K.pocketStep()
         if S.down then S.reach = 0; return end
+        if S.ride and S.ride.p ~= "call" then S.reach, Rc.wait = 0, S.t; return end                             -- (it is plugged into his motorcycle, or he whips with it)
         if S.hidden or S.rush then                          -- (he shoots off: there is no time for that)
             if S.reach == 1 then S.out = true end
             S.reach, Rc.wait = 0, S.t
@@ -179,7 +184,7 @@ do
     S.painIn = false                                    -- (it hit him in the middle of an attack)
     function K.flinch(x)                                -- x = where the hit came from (nil: he looks where the nearest living is)
         -- (many bullets at once are one hit; under constant fire he is himself again between two of them)
-        if S.t - S.painT < CONFIG.HURT_TIME + (S.act and 0 or CONFIG.HURT_AGAIN) then return end
+        if S.t - S.painT < CONFIG.HURT_TIME + ((S.act or S.ride) and 0 or CONFIG.HURT_AGAIN) then return end
         if not x then local R = K.findTarget(30, true); x = R and R.x end
         S.painT, S.painIn = S.t, S.act ~= nil
         S.painSide = (x and (x - S.A.x) * S.face < -0.2) and -1 or 1
@@ -188,8 +193,8 @@ do
         local q = S.t - S.painT
         if q < 0 or q >= CONFIG.HURT_TIME or S.down or S.hidden then return end
         local k = 1 - easeIO(clamp(q / CONFIG.HURT_TIME, 0, 1))
-        if S.act then
-            T.lean, T.quick = T.lean - 11 * k * S.painSide, max(T.quick or 1, 4)         -- (hit from behind it throws him forward)
+        if S.act or S.ride then
+            T.lean, T.quick = T.lean - (S.ride and 7 or 11) * k * S.painSide, max(T.quick or 1, 4)         -- (hit from behind it throws him forward)
             return
         end
         if S.air then T.lean, T.quick = T.lean - 18 * k * S.painSide, 6; return end
@@ -363,8 +368,9 @@ do
         x = x - F.px
         return F.px + F.dx + x * F.c + y * F.s, F.dy - x * F.s + y * F.c
     end
-    -- A SOMERSAULT: all of him, with the weapon, is turned about the middle of his body. S.flip = { a = how far (degrees, forward), c, s = its cosine and sine, h = how high above his feet that middle is }
-    function K.flipped(x, y) local F = S.flip; y = y - F.h; return x * F.c + y * F.s, F.h - x * F.s + y * F.c end
+    -- A SOMERSAULT: all of him, with the weapon, is turned about the middle of his body. S.flip = { a = how far (degrees, forward), c, s = its cosine and sine, h = how high above his feet that middle is,
+    -- x = how far ahead of him (without it: 0) }. His motorcycle uses it too: it turns about one of its axles when its front comes up
+    function K.flipped(x, y) local F = S.flip; local m = F.x or 0; x, y = x - m, y - F.h; return m + x * F.c + y * F.s, F.h - x * F.s + y * F.c end
     -- a point of his body in the world
     function K.W(x, y)
         if S.flip then x, y = K.flipped(x, y) end
@@ -395,7 +401,7 @@ function K.turnStep()
         return
     end
     if S.fs ~= want then
-        local f = S.fs + want * 2 * S.dt / CONFIG.TURN_TIME
+        local f = S.fs + want * 2 * S.dt / (S.ride and S.ride.k >= 1 and CONFIG.BIKE_TURN or CONFIG.TURN_TIME)
         if abs(f) < SLIM then f = SLIM * want end           -- (straight on to the other side: with very short steps he would be stuck halfway otherwise)
         S.fs = clamp(f, -1, 1)
     end
@@ -454,6 +460,7 @@ do
         sprMove(c, S.A.x + x * PXM * fs, S.A.y + S.up + y * PXM, rot * f)
         sprShow(c)
     end
+    K.lay = lay
     -- the piece with its joint at (x, y); m = -1: the picture is mirrored; kx, ky: so much wider and higher
     local function put(name, x, y, rot, m, kx, ky)
         local Q = PIECE[name]
@@ -468,11 +475,11 @@ do
     end
     local function putOff(name) local c = PIECE[name].c; if c then sprHide(c) end end
     local function putCorner(name, Q) if Q.on then put(name, Q.x, Q.y, Q.a, 1, Q.kx, Q.ky) else putOff(name) end end
-    -- the drawing order: second = the other one of its two (behind his head / in front of his chest)
+    -- the drawing order: second = the other one of its two (behind his head / in front of his chest), or a number: exactly that one
     local function order(c, second)
         if c and c.lowO and (c.low or false) ~= (second or false) then
             c.low = second or false
-            call(c.e, "setSortingLayer", "Default", second and c.lowO or c.ord)
+            call(c.e, "setSortingLayer", "Default", (second == true) and c.lowO or second or c.ord)
         end
     end
     -- HIS WEAPON. n = which one, st = 0: none, 1: it is there, 2: the whip stretched out; al = how much of it can be seen; form = how far it has taken its shape (0..1)
@@ -498,7 +505,11 @@ do
     local TRUNK, VIEW = { "turned", "half", "rear" }, SHAPE.view
     -- THE GOLDEN HANDLE in his hand. S.slide = so far it is pushed up out of his fist: he looks at it. S.toss = { t0, T } : HE TOSSES IT from his near hand, which has taken it out of the pocket, over to
     -- the other one; it flies up in a bow, turns over once and lands where the weapon will be
+    -- S.plug = a number: it is plugged into the flank of his motorcycle (and has gone down with it by so many pixels)
+    local PLUG, INFLANK = SHAPE.bike, nil
+    for i = 1, seqLen(CONFIG.PIECES) do if CONFIG.PIECES[i][1] == "handle" then INFLANK = CONFIG.PIECES[i][5] end end
     local function drawHandle()
+        if S.plug then put("handle", PLUG.plug[1], PLUG.plug[2] - S.plug, PLUG.aim - 180, 1); order(PIECE.handle.c, INFLANK); return end
         if not S.out then putOff("handle"); return end
         local x, y, rot, Q, G = J.gx, J.gy, P.aim - 180, PIECE.handle.c, S.toss
         local k = G and clamp((S.t - G.t0) / G.T, 0, 1) or 1
