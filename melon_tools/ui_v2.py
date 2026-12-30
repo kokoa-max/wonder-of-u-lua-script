@@ -9,7 +9,7 @@ still work) and gives every button its own position, size, icon and name.
             add "show": False for a button that is not on the screen at first
             add "w" and "h" instead of "size" for one that is not square, "touch": False for one that cannot be pressed,
             "tint": (r, g, b, a) for its colour, "ink": (r, g, b, a) for the colour of its text, "words": True if a script
-            writes on it later
+            writes on it later ("written": False then: its letters are still switched off, the script does that with "Use text")
             add "kind": "joystick" for a joystick (the game's Type 22 element; outputs "Joystick Direction",
             "Joystick Angle", "Joystick Activation")
     x, y are canvas pixels from the screen centre (right and up are positive), like the game's editor.
@@ -65,7 +65,7 @@ def _element(eid, name, L):
             try: _set(gates, key, (w, h, 0, 0))
             except KeyError: pass
     text = L.get("text") or ""
-    _set(ins, "Use text", 1.0 if text or L.get("words") else 0.0)
+    _set(ins, "Use text", 1.0 if text or (L.get("words") and L.get("written", True)) else 0.0)
     if L.get("words"): _set(ins, "Auto size", 0.0)       # (the size of the letters is the one given in "font")
     if L.get("ink"): _set(ins, "Text color", L["ink"])
     if L.get("tint"): _set(ins, "Color", L["tint"])

@@ -1,5 +1,5 @@
 """Build Outis.melsave: Lua chip + 20 hidden Synthesizers + two hidden triggers (Living, All) + a hidden walker block + two hidden hit blocks, each watched
-by a Damage Sensor + a spare walker block (metal, far above) + a hidden lamp (the glow of his golden aura) + the panel, made of three (tools/layout.py: joystick, five skills in two sets of pictures, the red one also in gray,
+by a Damage Sensor + a spare walker block (metal, far above) + a hidden lamp (the glow of his golden aura) + the panel, made of four (tools/layout.py: joystick, five skills in two sets of pictures, the red one also in gray,
 RUN, SWITCH, MISSION, MARK, JUMP, AUTO, DEBUG, the mission card, the debug window)
 + one-part picture holders for his body, his nine weapons and the effects.
 Everything (speed, buttons, blocks, pictures, drawing orders) is read from the script, so the save always matches it.
@@ -8,7 +8,7 @@ import io, json, os, re, sys, tempfile, zipfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "melon_tools"))
 from PIL import Image
 from melon_lua import MelsaveSession, UIControllerBuilder
-from sprite_carriers import finish_save
+from sprite_carriers import finish_save, own_numbers
 from ui_v2 import convert as ui_to_v2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from damage_sensor import sensor, STORED as SENSOR_STORED
@@ -43,7 +43,7 @@ OUTPUTS = ["red_on", "red_off", "red2_on", "red2_off", "first_on", "gold_on", "l
 def setting(n): return one(r"\b" + n + r"\s*= (true|false)") == "true"
 READY, GOLDEN = setting("START_READY") or not setting("RED_LOCKED"), setting("START_GOLDEN")
 FIRST = {"red_on": READY and not GOLDEN, "red_off": not READY and not GOLDEN, "red2_on": READY and GOLDEN, "red2_off": not READY and GOLDEN, "first_on": not GOLDEN, "gold_on": GOLDEN, "lines_on": False, "clear_on": False, "debug_on": setting("START_DEBUG"), None: True, "": False}
-PADS = tuple(re.findall(r'"(\w+)"', one(r"\bPAD_INPUTS\s*= \{([^}]*)\}"))); assert len(PADS) == len(SCREEN.PANELS) == 3, PADS
+PADS = tuple(re.findall(r'"(\w+)"', one(r"\bPAD_INPUTS\s*= \{([^}]*)\}"))); assert len(PADS) == len(SCREEN.PANELS) == 4, PADS
 s = MelsaveSession()
 chip = s.add_lua_chip(code, x=0.0, y=-1.0, title=NAME, tps=TPS, instruction_cost=LIMIT,
     inputs=[{"name": n, "type": "entity"} for n in SYNTHS + ("walker", "spare", "lamp") + PADS + ("self_chip",) + HB]
@@ -76,7 +76,7 @@ s.connect(trig_all, "entity array", chip, "inside", name="inside")
 s.connect(trig_all, "entity", chip, "all_trigger", name="all_trigger")
 synths = [s.add_item(262, x=0.8 + 0.6 * (i % 10), y=-1.0 - 0.6 * (i // 10)) for i in range(len(SYNTHS))]
 for dev, inp in zip(synths, SYNTHS): s.connect(dev, "entity", chip, inp, name=inp)
-# the panel: a joystick and the buttons (names from the script), on three UI controllers, each read by the chip through one wire
+# the panel: a joystick and the buttons (names from the script), on four UI controllers, each read by the chip through one wire
 names = dict(re.findall(r'(\w+) = "([A-Z0-9 ]+)"', one(r"BUTTON_NAMES\s*= \{([^}]*)\}")))
 BUTTONS = [(g, names[g]) for g in re.findall(r'"(\w+)"', one(r"BUTTONS\s*= \{([^}]*)\}"))]
 AT = SCREEN.A; assert {g for g, _ in BUTTONS} == set(AT) and len({t for _, t in BUTTONS}) == len(BUTTONS), {g for g, _ in BUTTONS} ^ set(AT)
@@ -108,7 +108,7 @@ panel = {}
 for g, text in BUTTONS:
     x, y, w, h, pic, by, _ = AT[g]; k = Image.open(os.path.join(tex, button_picture(g))).width / 256 if pic.startswith("skill_") else 1       # (a skill drawn past its round is shown that much bigger: the round itself keeps its size)
     panel[text] = {"x": x, "y": y, "w": round(w * k, 1), "h": round(h * k, 1), "icon": png(button_picture(g)), "text": WORDS.get(g, ""), "show": FIRST[by], "touch": g not in SCREEN.UNTOUCHED}
-    if g in SCREEN.WORDS: panel[text].update(words=True, font=SCREEN.WORDS[g], ink=INK)
+    if g in SCREEN.WORDS: panel[text].update(words=True, font=SCREEN.WORDS[g], ink=INK, written=g in WORDS)       # (SWITCH has no word yet: the script switches its letters on)
 x, y, w = SCREEN.JOYSTICK; panel[JOY] = {"kind": "joystick", "x": x, "y": y, "size": w}
 ui_to_v2(tmp2, tmp2 + ".v2", panel, slim=True)
 os.remove(tmp2); tmp2 += ".v2"
@@ -178,6 +178,8 @@ for c in data["saveObjectContainers"]:
         so_md = so["mechanicData"]; md = json.loads(so_md) if isinstance(so_md, str) else so_md
         md[0]["activationInput"] = 0.0; so["mechanicData"] = json.dumps(md) if isinstance(so_md, str) else md; ns += 1
 assert nt == 2 and sorted(modes) == ["All", "Living"] and ns == len(SYNTHS) and nb == 1 + NHB and nq == NHB and nm == nc == nl == 1 and np_ == len(PADS), (nt, modes, ns, nb, nq, nm, nc, np_, nl)
+assert own_numbers(data) == 0, "two objects had the same number"                  # (the game would leave the second one empty: that is how version 6 lost two of its panels)
+ALL_ = [o["instanceId"] for c in data["saveObjectContainers"] for o in [c["saveObjects"]] + (c.get("saveObjectChildren") or [])]; assert len(set(ALL_)) == len(ALL_) and all(-2 ** 31 <= n < 0 for n in ALL_), "numbers"
 files["Data"] = json.dumps(data, separators=(",", ":")).encode()
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for k, v in files.items(): z.writestr(k, v)

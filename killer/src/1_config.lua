@@ -401,7 +401,8 @@ local CONFIG = {
 
     -- THE BLOCKS he consists of for the game (hidden)
     WALKER_INPUT    = "walker", SPARE_INPUT = "spare", CHIP_INPUT = "self_chip", LAMP_INPUT = "lamp",
-    PAD_INPUTS      = { "pad", "pad2", "pad3" },         -- your panel is made of three (tools/layout.py says what is on which: the joystick and the skills are on the first)
+    PAD_INPUTS      = { "pad", "pad2", "pad3", "pad4" }, -- your panel is made of four (tools/layout.py says what is on which: 1 the joystick and the skills, 2 the small buttons, 3 the debug window and the flames, 4 the mission card)
+    PAD_ON          = { 0.5, 6, 2.0 },                   -- he switches all four on by himself: every so many seconds, so often; from then on he asks one of them every so many seconds, and switches it on again if it is off
     WALKER_SIZE     = { 0.42, 0.26 },
     STUCK_STEP      = 1.7, STUCK_TRIES = 2,     -- something low is in his way and he does not get on: a push upwards, so often at most
     FALL_LIMIT      = 400,

@@ -1446,10 +1446,31 @@ function K.arrived(requestId, first)
 end
 
 ---------------------------------------------------------------------
--- 18. YOUR PANEL: the joystick and the buttons (read through the game's UI controller). It is made of three: the biggest one in a save that is known to run has twelve things on it
+-- 18. YOUR PANEL: the joystick and the buttons (read through the game's UI controller). It is made of four: the biggest one in a save that is known to run has twelve things on it
 ---------------------------------------------------------------------
 -- els: name of a thing -> its id; at: its id -> on which of the panels it is; got: this panel has been read
 local PAD = { els = {}, at = {}, got = {}, err = {}, t = -99, tries = 0, n = 0, bad = 0, all = false, mute = false, joy = nil }
+-- he switches every part of it on by himself, a few times in the first seconds (a save with several panels may come up with only the first one open), and later whenever one says that it is off
+do
+    local n, at = 0, -99
+    function K.padWake()
+        local W, N = CONFIG.PAD_ON, seqLen(CONFIG.PAD_INPUTS)
+        local first = n < W[2] * N
+        local gap = first and W[1] / N or W[3]
+        if S.real >= at and S.real - at < gap then return end
+        n, at = n + 1, S.real
+        local id = devId(CONFIG.PAD_INPUTS[(n - 1) % N + 1])
+        if not id then return end
+        if not first then
+            if not (mechanic and mechanic.getActivation) then return end
+            BUD.n = BUD.n + 1
+            local ok, v = pcall(mechanic.getActivation, id)
+            if not ok or not (v == 0 or v == false) then return end
+        end
+        mact(id, true)
+        call(ent(id), "activate", 1)
+    end
+end
 function K.padElements()
     if PAD.all or S.t - PAD.t < (PAD.tries < 20 and 0.25 or 3) then return end
     PAD.t, PAD.tries = S.t, PAD.tries + 1

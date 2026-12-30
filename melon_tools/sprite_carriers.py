@@ -39,6 +39,20 @@ def _tex_name():
     return "Human_Texture_" + str(uuid.uuid4())
 
 
+def own_numbers(data):
+    """Gives every object of a save (and every part of one) a number, "instanceId", of its own. With a doubled one the game leaves the second object at its built-in default, without a word:
+    the melon-lua toolkit gives every UI panel the same number, so a second panel came up without any buttons. Returns how many had to be changed."""
+    things = [o for c in data["saveObjectContainers"] for o in [c["saveObjects"]] + list(c.get("saveObjectChildren") or [])]
+    seen, changed, free = set(), 0, -100001
+    taken = {o.get("instanceId") for o in things}
+    for o in things:
+        if o.get("instanceId") in seen or not o.get("instanceId"):
+            while free in taken: free -= 1
+            o["instanceId"] = free; taken.add(free); changed += 1
+        seen.add(o["instanceId"])
+    return changed
+
+
 def finish_save(src, out, sprites=(), first_order=20000, park=(0.0, 34.0),
                 hide_devices=False, hide_wire_names=True, keep_visible_ids=(507707712,),
                 orders=None, one_part=False):
@@ -51,9 +65,12 @@ def finish_save(src, out, sprites=(), first_order=20000, park=(0.0, 34.0),
     entries = {n: zin.read(n) for n in zin.namelist() if n != "Data"}
     tpl = json.load(open(TEMPLATE))
 
-    # unique, negative instance ids below anything already in the save
+    # unique, negative instance ids below anything already in the save (and never below what fits into 32 bits)
+    own_numbers(data)
     used = [c["saveObjects"]["instanceId"] for c in data["saveObjectContainers"]]
     base_id = min([0] + used) - 100000
+    if base_id - 30 * (len(sprites) + 1) < -2 ** 31:
+        base_id = next(b for b in range(-1000000, -2 ** 31, -1000000) if not any(b - 30 * (len(sprites) + 1) <= u <= b for u in used))
 
     blank = _tex_name()
     entries[blank] = _blank_png()

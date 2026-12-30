@@ -313,6 +313,7 @@ do
         else K.toForm(i - 11) end
     end
     function K.controlStep()
+        K.padWake()
         K.padElements()
         local jx, jy = K.stick()
         local any, skill = false, nil
@@ -444,6 +445,7 @@ do
             local size = CONFIG.SWITCH_LETTERS[string.len(name) > 8 and 2 or 1]               -- (a long name in smaller letters, so that it stays inside the round button)
             W.yellow = S.yellow
             K.padSet("switch", "Button text", name); left = left - 1
+            if not W.letters then W.letters = true; K.padSet("switch", "Use text", 1); left = left - 1 end      -- (in the save its letters are still switched off)
             if size ~= (W.size or CONFIG.SWITCH_LETTERS[1]) then W.size = size; K.padSet("switch", "Font size", size); left = left - 1 end
         end
         if S.window then

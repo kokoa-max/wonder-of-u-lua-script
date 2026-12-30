@@ -150,12 +150,13 @@ What the study of a professional with one handle and many weapons taught me, and
 - `src/` is the script in parts, `tools/join.sh` joins and compiles it (`outis.lua`, not in the repository), `tools/build_outis_save.py <script> <textures> <save>` builds the save.
 - 5000 health in both forms. All of it can be set at the top of `src/1_config.lua`.
 - The screen (`tools/layout.py`, after the user's own sketch): joystick; the five skills round the yellow one; RUN, SWITCH, MISSION and beside them MARK (the next living) and JUMP; AUTO (he hunts by himself and uses his skills one after the other; touch the joystick and he is yours again); DEBUG with its window; the mission card.
-- It is made of three of the game's UI controllers with 12, 12 and 16 things: the biggest panel in a save that is known to run has 12. The joystick and all skills are on the first. What is on the screen is told by wires from the chip ("Element shown"); texts and colours are written by the script.
+- It is made of four of the game's UI controllers with 12, 7, 16 and 5 things: the biggest panel in a save that is known to run has 12. 1 = the joystick and all skills, 2 = the small round buttons, 3 = the debug window and the flames, 4 = the mission card.
+  Every object in the save needs a number of its own ("instanceId"): in version 6 all panels had the same one, and the game left the second and third empty without a word. The builder now refuses to write such a save, and the script switches every panel on by itself (`PAD_ON`). What is on the screen is told by wires from the chip ("Element shown"); texts and colours are written by the script.
 - The skill buttons carry the user's own pictures, one set for each form. They are not in this repository; `tools/skill_buttons.py <folder with the icons> <textures folder>` prepares them for the save.
 - 127 picture holders (version 4 had 169) at 61 ticks a second.
 - Version 4 was slowed down in the real game: the sign LUA CHIP OVERLOADED was on from the moment he was placed, and then the game lets a chip run only for about 0.2 seconds of every second. Nobody outside the game knows the exact limit, so version 5 makes everything small that
-  happens at the start: the main part runs 17,000 instructions instead of 89,000 (one table with all picture holders instead of counting the same list again and again), the pictures are taken over in small portions, there are 42 fewer of them, and the three panels are read one after the other.
-- Versions 5 and 6 are tested in a simulated world only, not yet in the real game.
+  happens at the start: the main part runs 17,000 instructions instead of 89,000 (one table with all picture holders instead of counting the same list again and again), the pictures are taken over in small portions, there are 42 fewer of them, and the panels are read one after the other.
+- Seen in the real game: version 6 runs at full speed without the overload sign; joystick, skills, counting and effects are there, its second and third panel were missing. Version 7 (that repaired) is tested in a simulated world only so far.
 
 ## What is drawn so far
 

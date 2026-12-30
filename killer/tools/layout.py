@@ -27,9 +27,10 @@ for i, (g, pic) in enumerate((("todo", "dbg_todo"), ("done", "dbg_done"), ("form
 JOYSTICK = (-880, -250, 320)
 UNTOUCHED = {"card", "line1", "line2", "line3", "cleared"}  # only to look at. (The flames are a part of the red button: whichever of the two is on top, a tap there means RED)
 WORDS = {"line1": 30, "line2": 30, "line3": 30, "switch": 17}                       # the script writes on these: the size of the letters
-# three panels, so that none is much bigger than the biggest one that is known to run (12 things on one, three panels in one save): the joystick and all skills on the first, the small buttons and the mission card on the second
-def panel_of(g): return 1 if g.rstrip("2") in SKILL or g in ("gray", "gray2") else 2 if g in SMALL or g in ("card", "line1", "line2", "line3", "cleared") else 3
-PANELS = [[g for g in A if panel_of(g) == p] for p in (1, 2, 3)]
+# four panels, so that none is much bigger than the biggest one that is known to run (12 things on one): the joystick and all skills on the first, the small buttons on the second, the debug window and
+# the flames on the third, the mission card on the fourth (it is the only one that comes with words of its own: whatever the game should think of them, all buttons are there)
+def panel_of(g): return 1 if g.rstrip("2") in SKILL or g in ("gray", "gray2") else 2 if g in SMALL else 4 if g in UNTOUCHED else 3
+PANELS = [[g for g in A if panel_of(g) == p] for p in (1, 2, 3, 4)]
 def boxes(shown=None):
     """name -> (left, bottom, right, top) of everything (or of what is on the screen)"""
     return {g: (a[0] - a[2] / 2, a[1] - a[3] / 2, a[0] + a[2] / 2, a[1] + a[3] / 2) for g, a in A.items() if shown is None or g in shown}
@@ -46,4 +47,4 @@ if __name__ == "__main__":
                 if round_ and d > (ra[2] + rb[2]) / 2 * .985: continue                # (round buttons: only their corners, which are empty)
                 print("over each other:", p, q, [round(v) for v in o]); bad += 1
         out = [g for g, b in B.items() if b[0] < -1137 or b[2] > 1137 or b[1] < -556 or b[3] > 556]; print(len(S), "things at once, off the screen:", out)
-    print(len(A), "things and a joystick,", bad, "overlaps | on the three panels:", [len(p) + (i == 0) for i, p in enumerate(PANELS)])
+    print(len(A), "things and a joystick,", bad, "overlaps | on the four panels:", [len(p) + (i == 0) for i, p in enumerate(PANELS)])
