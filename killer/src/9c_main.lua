@@ -56,7 +56,9 @@ local function slowSteps()
     run("blows", K.blowStep)
     run("health", K.healthStep)
     run("controls", K.controlStep)
+    run("mission", K.missionStep)
     run("mind", K.aiStep)
+    run("your screen", K.panelStep)
     run("colliders", K.hbStep)
     run("blades", K.bladesStep)
     run("sound", updateSound)
@@ -64,7 +66,7 @@ end
 local function tick()
     local real = newPicture()
     if not real then return end
-    if not S.key then S.key = tostring(math.random(1, 1e9)); S.real = real - 1 / 60; S.t, S.halfT = S.real, S.real; K.setForm((CONFIG.GOLDEN_FORM and CONFIG.START_GOLDEN) and 2 or 1); S.hp = K.fullHealth(); K.lock(CONFIG.START_READY) end
+    if not S.key then S.key = tostring(math.random(1, 1e9)); S.real = real - 1 / 60; S.t, S.halfT = S.real, S.real; K.setForm((CONFIG.GOLDEN_FORM and CONFIG.START_GOLDEN) and 2 or 1); S.hp = K.fullHealth(); K.lock(CONFIG.START_READY); S.yellow = K.can(CONFIG.YELLOW_FIRST) and CONFIG.YELLOW_FIRST or math.random(9); if not K.can(S.yellow) then K.switch(true) end end
     local dt = real - S.real
     if dt <= 0 then dt = 1 / 60 elseif dt > CONFIG.LONGEST then dt = CONFIG.LONGEST end      -- (the clock was set back, or the game let him wait for a while: he makes up for a part of it)
     S.real = real
@@ -82,7 +84,7 @@ local function tick()
             S.dt = min(dt, 0.05)
             run("light", K.lightStep)
             run("camera", K.shakeStep)
-            run("word", K.sayStep, S.dt)
+            run("word", K.sayStep, S.dt); run("screen", K.screenStep, S.dt)
             run("auras", K.auraStep, S.dt)
             return
         end
@@ -131,6 +133,7 @@ local function tick()
     run("colour", K.tintStep)
     run("held", K.heldStep)
     run("effects", K.effectsStep)
+    run("screen", K.screenStep, dt)
     run("auras", K.auraStep, dt)
 end
 

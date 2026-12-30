@@ -1,5 +1,5 @@
 ---------------------------------------------------------------------
--- 27. HIS HEALTH. A hit on one of his two hidden blocks takes some of it: he turns red for a moment, staggers and bleeds, and whoever did it gets an answer (25)
+-- 27. HIS HEALTH. A hit on one of his two hidden blocks takes some of it: he turns red for a moment, staggers and bleeds
 ---------------------------------------------------------------------
 do
     -- nothing gets through while he is not there at all or on his way into his golden form, and nothing stops the last cut any more
@@ -40,7 +40,7 @@ do
             S.hurtLogT = S.t
             log(string.format("[Outis] hit: -%d, health %d of %d", floor(dmg + 0.5), floor(S.hp + 0.5), K.fullHealth()))
         end
-        if S.hp <= 0 then if S.form ~= 2 and CONFIG.GOLDEN_FORM then K.startChange() else K.die() end elseif dmg >= CONFIG.COUNTER_LEAST then K.answer(x) end
+        if S.hp <= 0 then if S.form ~= 2 and CONFIG.GOLDEN_FORM then K.startChange() else K.die() end end
     end
     function K.healthStep()
         if S.down then return end
@@ -83,7 +83,7 @@ do
         local aged = S.gold and true or nil
         K.breakOff(); K.letAllGo(); K.setForm(1)                -- (whatever he was doing: it is over, the fire goes out, and the light comes back)
         S.aged = aged                                           -- (his face stays as it is until he comes back)
-        K.lock(CONFIG.START_READY)                              -- (and the red skill has to be earned anew)
+        K.lock(CONFIG.START_READY); K.missionReset()            -- (and the red skill has to be earned anew)
         S.down, S.downT, S.backT, S.fell = true, S.t, nil, false
         Q.q, Q.hit, Q.n, Q.drip = 0, nil, 0, 0
         D.a, D.c, D.s, D.dx, D.dy = 0, 1, 0, 0, 0
@@ -188,15 +188,21 @@ end
 ---------------------------------------------------------------------
 function K.actStep()
     if S.down then K.downStep(); return end
-    if S.answerAt then K.answerStep() end
+    K.echoStep()
     local A = S.act
     if not A then return end
-    if A.kind == "attack" then K.attackStep(A) elseif A.kind == "golden" then K.goldenStep(A) elseif A.kind == "change" then K.changeStep(A) else K.endAct() end
+    local k = A.kind
+    if k == "attack" then K.attackStep(A) elseif k == "golden" then K.goldenStep(A) elseif k == "change" then K.changeStep(A) elseif k == "check" then K.checkStep(A) elseif k == "show" then K.showStep(A) else K.endAct() end
 end
--- the red skill while it is still locked: a dull click, nothing more
+-- the red skill while it is still locked: a dull click. When only the mission is missing, the handle says so
 function K.refuse()
     playCues(CONFIG.CUE_LOCKED)
-    if S.t - (S.lockLogT or -9) > 0.8 then S.lockLogT = S.t; local k, n = K.used(); log("[Outis] RED is still locked: " .. k .. " of his " .. n .. " weapons used") end
+    if S.t - (S.lockLogT or -9) > 0.8 then
+        S.lockLogT = S.t
+        local k, n = K.used()
+        if k >= n and not K.missionDone() then K.screen("new") end
+        log("[Outis] RED is still locked: " .. k .. " of his " .. n .. " weapons used, his mission is " .. (K.missionDone() and "done" or "not done"))
+    end
 end
 -- begins a skill if he is free for it; else it is kept and comes right after
 function K.ask(name)
@@ -209,7 +215,7 @@ function K.ask(name)
         elseif S.t - (S.cdLogT or -9) > 0.8 then S.cdLogT = S.t; log(string.format("[Outis] %s: not ready yet (%.1f s)", CONFIG.BUTTON_NAMES[name] or name, wait)) end
         return
     end
-    S.next, S.answerAt = nil, nil
+    S.next = nil
     if A then K.endAct() end
     K.startSkill(name, K.target())
 end
@@ -238,7 +244,7 @@ end
 function K.aiStep()
     if not S.auto or S.down then return end
     if S.act then S.lookAt, S.wantVx = nil, 0; return end
-    if S.answerAt then S.wantVx = 0; return end
+    K.missionHelp()
     local R = K.target(CONFIG.AUTO_SEEK, S.after)
     S.after = R
     if not (R and R.x) then S.lookAt = nil; K.wander(); return end
@@ -274,16 +280,76 @@ end
 ---------------------------------------------------------------------
 do
     local B = {}                                            -- the buttons pressed just now (one table, filled again each time)
+    local OTHER = { "yellow", "run", "switch", "mission", "mark", "jump", "auto", "debug" }        -- (always on your screen)
+    local FIRST, SECOND = { "green", "darkblue", "lightblue", "red", "gray" }, { "green2", "darkblue2", "lightblue2", "red2", "gray2" }        -- (the skills: in his first form, in his golden form)
+    local TILE = { "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2" }
+    local FLAME = { "fire1", "fire2", "fire3" }
+    -- THE DEBUG WINDOW: which of his weapons can come (one of them has to stay), the mission is done or not, his first or his golden form
+    function K.weaponSwitch(w)
+        local n = 0
+        for i = 1, 9 do if K.can(i) then n = n + 1 end end
+        if not S.off[w] and n <= 1 then playCues(CONFIG.CUE_LOCKED); log("[Outis] DEBUG: one weapon has to stay"); return end
+        if S.off[w] then S.off[w] = nil else S.off[w] = true end
+        playCues(CONFIG.CUE_BUTTON)
+        if S.off[S.yellow] then K.switch(true) end          -- (the yellow skill takes the next one)
+        K.missionCare()
+        K.unlock()                                          -- (all that are left may have been used already)
+        log("[Outis] DEBUG: " .. (CONFIG.WEAPON_NAMES[w] or w) .. (S.off[w] and " off" or " on"))
+    end
+    function K.toForm(n)
+        if S.down or S.form == n or (S.act and S.act.kind == "change") then playCues(CONFIG.CUE_LOCKED); return end
+        playCues(CONFIG.CUE_BUTTON)
+        log("[Outis] DEBUG: phase " .. n)
+        if n == 2 then K.startChange(true); return end
+        K.breakOff(); K.letAllGo(); K.setForm(1)            -- (the fire goes out, at once)
+        S.hp = K.fullHealth()
+        K.whirl(0.25); K.flakesAt(S.A.x, S.A.y + 0.9, 2.0, 0.55)
+        playCues(CONFIG.CUE_GONE)
+    end
+    local function tile(i)
+        if i <= 9 then K.weaponSwitch(i)
+        elseif i == 10 then playCues(CONFIG.CUE_BUTTON); K.missionBack()
+        elseif i == 11 then if not S.down then playCues(CONFIG.CUE_BUTTON); K.clearMission("(you have chosen it)") end
+        else K.toForm(i - 11) end
+    end
     function K.controlStep()
         K.padElements()
         local jx, jy = K.stick()
         local any, skill = false, nil
-        for i = 1, seqLen(CONFIG.BUTTONS) do
-            local n = CONFIG.BUTTONS[i]
+        for i = 1, seqLen(OTHER) do
+            local n = OTHER[i]
             B[n] = K.pressed(n)
-            any = any or B[n]
-            if B[n] and CONFIG.SKILLS[n] then skill = n end
+            any = any or (B[n] and n ~= "debug")
         end
+        if B.yellow then skill = "yellow" end
+        -- (of the skills only those are asked that you can see: five in all, the red one or the gray one)
+        local two = S.gold ~= nil
+        if two ~= S.set then S.set = two; for i = 1, 5 do S.buttons[FIRST[i]], S.buttons[SECOND[i]] = nil, nil end end
+        local L = two and SECOND or FIRST
+        for i = 1, 5 do
+            local n = FIRST[i]
+            local see = i < 4 or (n == "red") == (S.redOn == true)
+            B[n] = see and K.pressed(L[i]) or false
+            if B[n] then any = true; if CONFIG.SKILLS[n] then skill = n end end
+        end
+        -- (the golden flames reach over the upper half of the red button, and the game does not say which of the two would feel your finger: a tap on the flames is a tap on the red button)
+        S.fireHeld = false
+        if S.redOn then
+            for i = 1, 3 do
+                if K.pressed(FLAME[i]) then
+                    S.fireT = S.real
+                    if not B.red then B.red = true; any = true; if CONFIG.SKILLS.red then skill = "red" end end
+                end
+                -- (not longer than a second and a half: a flame that goes out under your finger might never tell that you let go)
+                if S.buttons[FLAME[i]] and abs(S.real - (S.fireT or -9)) < 1.5 then S.fireHeld = true end
+            end
+        end
+        S.redHeld = S.redOn and (S.buttons[L[4]] or S.fireHeld) or false
+        if B.debug then
+            S.window = not S.window
+            playCues(CONFIG.CUE_BUTTON)
+            log("[Outis] DEBUG " .. (S.window and "on" or "off"))
+        elseif S.window then for i = 1, 13 do if K.pressed(TILE[i]) then tile(i) end end end          -- (only while the window is open)
         if S.down then
             S.wantVx = 0
             if any then K.revive("a button was pressed") end
@@ -296,6 +362,8 @@ do
             log("[Outis] RUN " .. (S.running and "on: the joystick makes him run" or "off: he walks"))
         end
         if B.mark then playCues(CONFIG.CUE_BUTTON); K.nextMark() end
+        if B.switch then K.switch() end
+        if B.mission then playCues(CONFIG.CUE_BUTTON); K.askMission() end
         if B.auto then
             S.auto, S.autoT, S.lookAt, S.chaseT = not S.auto, S.t, nil, nil
             S.wantVx, S.next = 0, nil
@@ -322,18 +390,78 @@ do
         if B.gray then K.refuse() end
         K.nextStep()
     end
-    -- THE BUTTON OF THE RED SKILL exists twice: in its colours, and gray. This chip has two outputs for that, wired to "Element shown" of the two: 1 = you see it, 0 = you don't.
+    -- WHAT IS ON YOUR SCREEN. The skills exist twice, for his first and for his golden form, and the red one also in gray; then there are the lines of the mission, CLEAR_ and the debug window. This chip has an
+    -- output for each of them, wired to "Element shown": 1 = you see it, 0 = you don't.
     -- (The game hands out new, empty outputs each tick: so they are written in every one. As long as your finger is still on the red one it stays, or it would vanish under it)
-    local function tell(on) outputs.num.red_on = on and 1 or 0; outputs.num.red_off = on and 0 or 1 end
+    local function tell(on, two, st, win)
+        local o = outputs.num
+        o.red_on, o.red_off = (on and not two) and 1 or 0, (not on and not two) and 1 or 0
+        o.red2_on, o.red2_off = (on and two) and 1 or 0, (not on and two) and 1 or 0
+        o.first_on, o.gold_on = two and 0 or 1, two and 1 or 0
+        o.lines_on, o.clear_on = (st == "open") and 1 or 0, (st == "done") and 1 or 0
+        o.debug_on = win and 1 or 0
+    end
     local bad = 0
     function K.showButtons()
         if bad >= 5 and S.frame % 60 ~= 1 then return end   -- (it did not work: from now on it only tries again once a second)
-        local on = S.ready or (S.redOn and S.buttons.red) or false
+        local on = S.ready or (S.redOn and S.redHeld) or false
         S.redOn = on
         BUD.n = BUD.n + 2
-        local ok, why = pcall(tell, on)
+        local ok, why = pcall(tell, on, S.gold ~= nil, S.mission.st, S.window)
         if ok then bad = 0; return end
         bad = bad + 1
-        if bad == 1 then log("[Outis] the red button cannot turn gray: " .. tostring(why)) end
+        if bad == 1 then log("[Outis] the buttons cannot be switched: " .. tostring(why)) end
+    end
+
+    -- WHAT THE SCRIPT WRITES ON IT: the three lines of the mission, the weapon on SWITCH, the colours of the tiles in the debug window, and the flames behind the red button. Only what has changed, and
+    -- only a few things at a time, and nothing before the part of the panel it is on has been read. (Should the game not take it: every line then keeps what is stored in the save, and all buttons work all the same)
+    local LINES, FIRES = { "line1", "line2", "line3" }, { "fire1", "fire2", "fire3" }
+    local W = { tile = {}, yellow = nil, fire = 0, fireT = 0, col = {}, see = nil }
+    local RGB = { x = 1, y = 1, z = 1, w = 1 }
+    local function colour(n, gate, C) RGB.x, RGB.y, RGB.z = C[1], C[2], C[3]; return K.padSet(n, gate, RGB) end
+    local function lit(i)                                   -- is this tile bright?
+        if i <= 9 then return K.can(i) elseif i == 10 then return S.mission.st ~= "done" elseif i == 11 then return S.mission.st == "done" end
+        return S.form == i - 11
+    end
+    function K.panelStep()
+        local left = 4
+        if S.mission.st == "open" then
+            for i = 1, 3 do
+                local L = S.mission.line[i]
+                if L.fresh and left > 0 and K.padHas(LINES[i]) then
+                    local c = K.lineCount(L)
+                    L.fresh = false
+                    if L.shown ~= c or L.of ~= S.mission.n or L.sw ~= L.w then       -- (the metres of his run go up in fives)
+                        L.shown, L.of, L.sw = c, S.mission.n, L.w
+                        K.padSet(LINES[i], "Button text", K.lineText(L)); left = left - 1
+                        if W.col[i] ~= L.done then W.col[i] = L.done; colour(LINES[i], "Text color", L.done and CONFIG.LINE_DONE or CONFIG.LINE_OPEN); left = left - 1 end
+                    end
+                end
+            end
+        end
+        if S.yellow ~= W.yellow and left > 0 and K.padHas("switch") then
+            local name = CONFIG.WEAPON_NAMES[S.yellow] or tostring(S.yellow)
+            local size = CONFIG.SWITCH_LETTERS[string.len(name) > 8 and 2 or 1]               -- (a long name in smaller letters, so that it stays inside the round button)
+            W.yellow = S.yellow
+            K.padSet("switch", "Button text", name); left = left - 1
+            if size ~= (W.size or CONFIG.SWITCH_LETTERS[1]) then W.size = size; K.padSet("switch", "Font size", size); left = left - 1 end
+        end
+        if S.window then
+            for i = 1, 13 do
+                local on = lit(i)
+                if W.tile[i] ~= on and left > 0 and K.padHas(TILE[i]) then W.tile[i] = on; colour(TILE[i], "Color", on and CONFIG.TILE_ON or CONFIG.TILE_OFF); left = left - 1 end
+            end
+        end
+        -- the golden flames behind the red button, as long as it is ready: three pictures, one after the other
+        local f = 0
+        if S.redOn and not S.down and K.padHas(FIRES[1]) then
+            f = W.fire
+            if f == 0 or S.real - W.fireT > (S.fireHeld and 1 or CONFIG.FIRE_EVERY) or S.real < W.fireT then f = f % 3 + 1; W.fireT = S.real end          -- (they stand still while your finger is on them)
+        end
+        if f ~= W.fire then
+            if f > 0 then K.padSet(FIRES[f], "Element shown", 1) end
+            if W.fire > 0 then K.padSet(FIRES[W.fire], "Element shown", 0) end
+            W.fire = f
+        end
     end
 end

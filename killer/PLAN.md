@@ -39,21 +39,46 @@ He has his own look and his own weapons. Only the way of fighting comes from the
 
 While a weapon moves it stretches along its way and gets thinner or wider across, and springs back at the end (`K.stretch` and `PULL` in `src/5_body.lua` and `src/9a_moves.lua`, `STRETCH` in the settings). When he stands still it is exactly the drawing again.
 
-## His four skills
+## His five skills
 
 | Button | What he does |
 | --- | --- |
 | Green | 2 random weapons in a row |
 | Dark blue | 3 random weapons in a row |
 | Light blue | 4 random weapons in a row |
-| Red | all 9 weapons, each one once, in a random order. Locked and gray until all nine weapons have been used |
+| Yellow | 3 attacks with one single weapon, which stays in his hand all the time. SWITCH changes which one |
+| Red | all 9 weapons, each one once, in a random order. Locked and gray until all nine weapons have been used AND his mission is done |
 
-The red skill has to be earned: every weapon he uses counts, weapons that have not been used yet are drawn first, so green, dark blue and light blue once each (2 + 3 + 4) are just enough. When the ninth one has been used the button
-gets its colours and the black aura bursts out of his back. Using the red skill locks it again (`RED_LOCKED` in the settings, false = always free).
+The red skill has to be earned twice. Every weapon he uses counts, and weapons that have not been used yet are drawn first, so green, dark blue and light blue once each (2 + 3 + 4) are just enough. And his mission has to be done. Then the button
+gets its colours, golden fire burns behind it, and the black aura bursts out of his back. Using the red skill locks it again and ends his power boost (`RED_LOCKED` in the settings, false = always free).
+
+## His mission (`src/9a_mission.lua`)
+
+- He gets it from his golden handle: he takes it out and looks at it, and a small screen floats over it. The card at the top left shows the three objectives and how far he is.
+- Every mission is three different things that he can do, drawn by chance, the first one too, and nothing comes that was in the mission before:
+
+| One of moving (`MISSION_MOVE`) | One of his skills and weapons (`MISSION_SKILL`) | One of fighting (`MISSION_FIGHT`) |
+|---|---|---|
+| RUN so many metres | S1 green, S2 dark blue, S3 light blue, YELLOW: use the skill so many times | KILL so many |
+| WALK so many metres | (weapon) HIT: land hits with that weapon (yellow skill and SWITCH) | HIT: land so many hits |
+| JUMP | WEAPONS: strike with so many different ones | COMBO: hits in a row; when something hits him it starts again |
+| SWITCH: he shows another weapon | | (weapon) KILL: a kill with that weapon |
+| | | KILL MARKED: the one with his flower (MARK gives it to somebody else) |
+| | | HIT 2 AT ONCE: two with one blow |
+
+- How much of each: `MISSION_MANY`. With weapons switched off in the debug window no mission asks for one of them. In AUTO he also does what he would not do by himself (jump, switch, take the weapon that is asked for, go for the marked one first).
+- If a game should not let the script write on the card, it is always the mission that is stored on it (`MISSION_PLAIN`), so the card is never wrong.
+- When all three are done the handle beeps three times and its screen says CLEAR_. From then on he has his power boost: he is quicker, waits less between his attacks, every blow brings two more crossing cuts and more damage (`BOOST_...`). It lasts until he has used the red skill.
+- The MISSION button gives him a new one at any time. After a used red skill the next one comes by itself.
+
+## The debug window
+
+DEBUG opens it. Nine tiles, one for each weapon: bright = it can come, dark = it cannot. With only the scythe left, every skill uses only the scythe. The last bright one cannot be switched off. MISSION: NOT DONE / DONE (for whoever does not feel like doing the mission). MODE: PHASE 1 / PHASE 2 changes his form.
+"All weapons used" always means all that are switched on. Without the scythe the greatsword does the last cut (else the bastard sword, else any but the whip).
 
 ## He counts
 
-The word above his head says how many of the nine weapons he has used: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. At Neuf the red skill is ready. In the red skill he counts from Un to Neuf again; in the finisher the eight quick
+The word above his head says how many of the nine weapons he has used: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. At Neuf all of them have been used. In the red skill he counts from Un to Neuf again; in the finisher the eight quick
 attacks are Un to Huit, and Neuf comes in the silence before the last cut. The strip is a stroke of his ink with my own pixel letters (`tools/words.py`). It is about the same size on the screen near and far, and it never leaves the picture (`WORD_SIZE`, 0 = he does not count).
 
 One press is the whole row (`SKILLS` in the settings). A skill that is pressed meanwhile comes right after it. In a row no weapon comes twice.
@@ -86,23 +111,23 @@ What the study of a professional with one handle and many weapons taught me, and
 ## Whom he goes for
 
 - Any living. For every weapon he takes the one that is nearest to him then. One of them carries his mark: at about the same distance that one comes first (`MARK_PULL`).
-- Whoever hits him becomes the target at once: he staggers, stands up calmly and answers with three strong hits (greatsword, lance, bastard sword). He also follows a target that is still flying.
+- A hit only makes him flinch; he does not strike back by himself. He follows a target that is still flying.
 - In the golden finisher he jumps into the middle of a group and hits everybody else first. The marked one is kept for the finisher.
 
 ## His two auras (`tools/aura.py`, `src/8b_auras.lua`)
 
 - Black: only while the red skill is ready. Long silky ribbons of ink fan out from the middle of his back with fine pale-golden rays between them, soft black smoke creeps over the ground, small needles fly off. It stays behind when he dashes.
-- Golden: in his golden form, always. A web of soft light without outlines, nearly white close to him, yellow, then amber, that flows upwards; a ring of pale violet light round his feet. The world round him is nearly black so that the gold shines, one of the
-  game's own lamps glows with it, and at the moment of a hit he is only a dark shape in front of the light (`FLAMES`, `BLACK`, `GOLDEN_NIGHT`, `GLOW_LIGHT`).
+- Golden: in his golden form, always. A web of soft light without outlines, nearly white close to him, yellow, then amber, that flows upwards; a ring of pale violet light round his feet. One of the game's own lamps glows with it.
+  The map stays as bright as it is. Only in his red skill the world round him is nearly black, and at the moment of a hit he is a dark shape in front of the light; the dark ends with the white flash of the last cut (`FLAMES`, `BLACK`, `GOLDEN_NIGHT`, `GLOW_LIGHT`).
 
 ## Golden form and finisher
 
-- There is no button for it. When his 1000 health are gone he does not fall. He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch. A curtain of smoke (`tools/veil.py`) closes over his face, and when it lifts
-  the burn is worse and his hair is grey (the user's own two heads, as drawn). Then golden fire bursts out of him: 3000 health, quicker and stronger, and it stays.
+- There is no button for it. When his 5000 health are gone he does not fall (or choose PHASE 2 in the debug window). He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch. A curtain of smoke (`tools/veil.py`) closes over his face, and when it lifts
+  the burn is worse and his hair is grey (the user's own two heads, as drawn). Then golden fire bursts out of him: 5000 health again, quicker and stronger, his buttons change to their second pictures, and it stays.
 - All his attacks turn blue: cuts, stabs, needle lines, stars on the target and the flakes. The weapons themselves stay as they are.
 - The red skill becomes the finisher: eight quick hits with changing weapons, each time at the one he has left alone for the longest time, then the scythe held high in complete silence, black, one giant cut from very near while the camera pulls back, everything stands still, a white
   flash. Then he stands with his back to the camera, one hand in his pocket, the other one low on the scythe with a straight arm, the blade on the ground (`tools/back_view.py`). Hardly any blood in it.
-- When these 3000 are gone too he falls for good. Any button brings him back as he was at the start.
+- When these 5000 are gone too he falls for good. Any button brings him back as he was at the start.
 
 ## Colours of his attacks
 
@@ -123,14 +148,14 @@ What the study of a professional with one handle and many weapons taught me, and
 ## The save
 
 - `src/` is the script in parts, `tools/join.sh` joins and compiles it (`outis.lua`, not in the repository), `tools/build_outis_save.py <script> <textures> <save>` builds the save.
-- A joystick to walk and eight buttons: the four skills, MARK (the next living), RUN, JUMP, AUTO (he hunts by himself and uses his skills one after the other; touch the joystick and he is yours again).
-- 1000 health in his first form, 3000 in the golden one. All of it can be set at the top of `src/1_config.lua`.
-- The four skill buttons carry the user's own pictures. They are not in this repository; `tools/skill_buttons.py <folder with the four icons> <textures folder>` prepares them for the save.
-- The red button exists twice in the same place, in its colours and gray; the chip says which one is on the screen ("Element shown").
-- 125 picture holders (version 4 had 169) at 61 ticks a second.
+- 5000 health in both forms. All of it can be set at the top of `src/1_config.lua`.
+- The screen (`tools/layout.py`, after the user's own sketch): joystick; the five skills round the yellow one; RUN, SWITCH, MISSION and beside them MARK (the next living) and JUMP; AUTO (he hunts by himself and uses his skills one after the other; touch the joystick and he is yours again); DEBUG with its window; the mission card.
+- It is made of three of the game's UI controllers with 12, 12 and 16 things: the biggest panel in a save that is known to run has 12. The joystick and all skills are on the first. What is on the screen is told by wires from the chip ("Element shown"); texts and colours are written by the script.
+- The skill buttons carry the user's own pictures, one set for each form. They are not in this repository; `tools/skill_buttons.py <folder with the icons> <textures folder>` prepares them for the save.
+- 127 picture holders (version 4 had 169) at 61 ticks a second.
 - Version 4 was slowed down in the real game: the sign LUA CHIP OVERLOADED was on from the moment he was placed, and then the game lets a chip run only for about 0.2 seconds of every second. Nobody outside the game knows the exact limit, so version 5 makes everything small that
-  happens at the start: the main part runs 16,000 instructions instead of 89,000 (one table with all picture holders instead of counting the same list again and again), the pictures are taken over in small portions, and there are 44 fewer of them.
-- Version 5 is tested in a simulated world only, not yet in the real game.
+  happens at the start: the main part runs 17,000 instructions instead of 89,000 (one table with all picture holders instead of counting the same list again and again), the pictures are taken over in small portions, there are 42 fewer of them, and the three panels are read one after the other.
+- Versions 5 and 6 are tested in a simulated world only, not yet in the real game.
 
 ## What is drawn so far
 
@@ -139,5 +164,5 @@ What the study of a professional with one handle and many weapons taught me, and
 - `tools/rig.py` puts him together and poses him (his shoulders are free: they slide up to 6 pixels forward, 4 back and 5 up with the arm, `FREE`), `tools/preview.py` makes the preview picture.
 - All nine weapons are the user's own drawings. `tools/cut_weapons.py` cuts them out of one sheet, all at the same scale, and puts them on the handle with one pixel of space on both sides. The whip is one drawn link that is repeated: a rod at the handle, five links and the tip, once hanging and once stretched out. Their pictures are finer than he is (about two of their pixels for one of his).
 - For his attacks he has three more views (`tools/views.py`): half turned to you, half turned away and from behind, each one picture of his jacket in the user's way of drawing cloth, with two square shoulders as pieces of their own, and the back of his head as the user drew it (`tools/cut_model.py`).
-- `tools/draw_fx.py` draws his cuts, stars, ink and the blue flower that marks his target, `tools/draw_buttons.py` the four small buttons and the picture of the save, `tools/bake_script.py` puts sizes and poses into the script.
+- `tools/draw_fx.py` draws his cuts, stars, ink and the blue flower that marks his target, `tools/draw_buttons.py` the small buttons and the picture of the save, `tools/screen.py` the mission card, the tiles of the debug window and the golden fire, `tools/bake_script.py` puts sizes and poses into the script.
 - `tools/hold.py` puts handle and weapon into his hand (his arms bend by themselves), `tools/poses.py` holds all his poses, `tools/sheet_poses.py` draws them. `tools/weapons.py` hands out the finished weapon pictures, `tools/wind.py` draws the pale streaks behind him when he runs.

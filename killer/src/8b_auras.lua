@@ -1,7 +1,8 @@
 ---------------------------------------------------------------------
 -- 19g. HIS TWO AURAS. tools/aura.py drew all of it: soft light and soft ink without outlines, always behind him.
 --      GOLD, in his golden form: a web of light that hugs him and rises without an end. There are eight moments of it; three of them are always seen at once, each one moves up with the light
---      while it comes and goes, so nothing ever jumps. The world round him gets dark, he stands in a ring of pale violet light, and one of the game's own lamps lights up what is near him.
+--      while it comes and goes, so nothing ever jumps. He stands in a ring of pale violet light, and one of the game's own lamps lights up what is near him. Only in the red skill the world round him gets
+--      dark; all the rest of the time the map stays as bright as it is.
 --      BLACK, only while he can use the red skill: ribbons of ink grow out of his back to all sides, turn a little, dissolve, and new ones come; ink smoke creeps over the ground, needles fly off,
 --      thin pale rays stand between the ribbons. When he shoots off they stay behind and dissolve there
 ---------------------------------------------------------------------
@@ -17,7 +18,9 @@ do
     local Du = { a = 0, z = 6, now = 0, goal = 6, need = 0, y = nil, t = -9, see = true, on = false, sky = { kind = "dusk" }, land = { kind = "under" } }
     local HALF = EFFECT.dusk.at[1] * TEXEL                  -- half as wide as the picture is at its own size
     local function duskStep(dt)
-        local want = (S.gold and not S.down and S.A.x) and CONFIG.GOLDEN_NIGHT or 0
+        -- (only while he uses the red skill in his golden form. All the rest of the time the map stays as bright as it is)
+        local act = S.act
+        local want = (S.gold and act and act.gold and not act.free and not act.over and not S.down and S.A.x) and CONFIG.GOLDEN_NIGHT or 0
         if want <= 0 and not Du.on then return end
         if S.real >= Du.t or S.real < Du.t - 1 then
             Du.t = S.real + ((S.cam and (S.cam.on or S.cam.go)) and 0.05 or 0.15)
@@ -32,7 +35,7 @@ do
         if abs(Du.goal - Du.z) > 0.015 * Du.goal then Du.z = Du.z + (Du.goal - Du.z) * perTick(0.07, dt) end
         Du.z = max(Du.z, Du.need)
         if not Du.see then want = 0 end
-        Du.a = Du.a + clamp(want - Du.a, -dt * 1.8, dt * 2.6)
+        Du.a = (act and act.over) and 0 or Du.a + clamp(want - Du.a, -dt * 1.8, dt * 2.6)          -- (over: his last cut is done, and behind the white flash the dark is gone at once)
         if Du.a < 0.01 then
             Du.a = 0
             if Du.on then Du.on = false; off(Du.sky); off(Du.land) end

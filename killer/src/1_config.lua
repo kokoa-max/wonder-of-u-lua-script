@@ -15,26 +15,33 @@
         9  scythe            he is behind you, the scythe over his head, and once all the way round him
 
     HE COUNTS THEM IN FRENCH, white letters on a black strip above his head: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. The word tells you how many of his nine weapons he has used now;
-    at Neuf the red skill is ready. In the red skill he counts from Un to Neuf once more.
+    at Neuf he has used all of them. In the red skill he counts from Un to Neuf once more.
 
     HOW HE FIGHTS: he pulls the golden handle out of his breast pocket and tosses it from one hand into the other. He says the number and hops back, the ink shoots out and takes its shape; for a
     moment he stands completely still; then he snaps through you, and the whole cut is there at once: white light, a needle through the one he hit, a flash of fire; it falls apart into black ink. The
     last blow of a row is the hardest. When he is done the handle goes back into the pocket.
 
-    WHO HE GOES FOR: any living, for every weapon the one that is nearest to him then. One of them carries his mark: at about the same distance that one comes first. Whoever hits him gets the mark and an
-    answer: greatsword, lance, bastard sword.
+    WHO HE GOES FOR: any living, for every weapon the one that is nearest to him then. One of them carries his mark: at about the same distance that one comes first.
     HIS GOLDEN FORM: the first time his health is at 0 he does not fall. He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch; it ticks. Then
-    a curtain of smoke closes over his face, and when it lifts the burn is worse and his hair has got grey. Golden fire bursts out of him and from now on burns behind him: 3000 new health, a dark
-    world around him, blue cuts, everything he does is quicker and harder. The red skill is bigger in it: eight quick attacks into the whole group (the one with the mark is kept for the end), then the
-    scythe, a moment of silence, and one last cut across the whole screen, after which he stands there with his back to you, one hand in his pocket. When that health is gone too, he falls for good;
-    any button brings him back as he was in the beginning.
+    a curtain of smoke closes over his face, and when it lifts the burn is worse and his hair has got grey. Golden fire bursts out of him and from now on burns behind him: 5000 new health, blue
+    cuts, everything he does is quicker and harder, and your skill buttons get new pictures. The red skill is bigger in it: the world gets dark, eight quick attacks into the whole group (the one with
+    the mark is kept for the end), then the scythe, a moment of silence, and one last cut across the whole screen, after which he stands there with his back to you, one hand in his pocket. When that
+    health is gone too, he falls for good; any button brings him back as he was in the beginning.
 
-    HIS FOUR SKILLS: one press, and he uses several weapons one after the other, each of them drawn by chance:
-        green 2 weapons  -  dark blue 3 weapons  -  light blue 4 weapons  -  red all nine weapons, each one once
+    HIS FIVE SKILLS: one press, and he uses several weapons one after the other, each of them drawn by chance:
+        S1 green 2 weapons  -  S2 dark blue 3 weapons  -  S3 light blue 4 weapons  -  red all nine weapons, each one once
+        yellow: one weapon only, three times. SWITCH chooses which one
     Press the next skill while he is still at it: he goes straight on with it as soon as he is through.
-    THE RED ONE HAS TO BE EARNED: its button is gray until he has used every one of his nine weapons. Then a black aura bursts out of his back and stays until you use it.
+    THE RED ONE HAS TO BE EARNED: its button is gray until he has used every one of his weapons and has done his mission. Then a black aura bursts out of his back and stays until you use it.
+    HIS MISSION: the golden handle gives it to him, he takes it out and looks at it. Three different things that he can do stand on the card on your screen, drawn by chance every time:
+        moving:              run, walk (metres), jump, press SWITCH
+        skills and weapons:  use S1, S2, S3 or the yellow skill, land hits with one certain weapon, strike with so many different weapons
+        fighting:            kill, land hits, hits in a row without being hit (COMBO), a kill with one certain weapon (yellow skill and SWITCH), kill the one with his mark, hit two at once
+    When all three are done the handle beeps and says CLEAR_, and until he has used the red skill his attacks are wilder: quicker, harder, and behind every blow further cuts. After that a new mission comes.
+    The button MISSION: he looks at the handle and gets another one.
 
-    YOUR BUTTONS: joystick (he walks calmly) - the four skills - MARK (the next living) - RUN - JUMP - AUTO (he fights on his own; touch the joystick and you have control again).
+    YOUR BUTTONS: joystick (he walks calmly) - the five skills - RUN - SWITCH (the weapon of the yellow skill) - MISSION - MARK (the next living) - JUMP - AUTO (he fights on his own; touch the joystick and
+    you have control again) - DEBUG (opens a window: which of his weapons can come, the mission is done or not, his first or his golden form).
 
     All settings are below. Lengths are metres, times are seconds. Nothing under the settings has to be changed.
 ]]
@@ -82,7 +89,8 @@ local CONFIG = {
     PUT_TIME        = { 0.16, 0.18 },   -- ...so long it goes to the pocket, and so long his empty hand sinks again
 
     -- HIS WEAPONS --------------------------------------------------
-    WEAPONS         = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },        -- which of his weapons can come (never the same one twice in a row)
+    WEAPONS         = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },        -- which of his weapons can come (never the same one twice in a row). While you play the debug window switches each of them off and on
+    WEAPON_NAMES    = { "LANCE", "HATCHET", "STILETTO", "SWORD", "RAPIER", "HAMMER", "GREATSWORD", "WHIP", "SCYTHE" },        -- (on your screen)
     MOVES           = { { 1 }, { 2, 10 }, { 3 }, { 4, 11 }, { 5 }, { 6 }, { 7 }, { 8 }, { 9 } },     -- the hatchet and the bastard sword have two moves each; one of them is taken by chance
     --                  lance hatch. stil. bast. rapier hammer great. whip  scythe  hatchet 2, bastard sword 2
     DAMAGE          = { 110,  90,   80,   140,  105,  165,  190,  85,   115,  95,   110 },
@@ -100,14 +108,36 @@ local CONFIG = {
     COUNT_NEXT      = 0.07,             -- he says the number, and so long later the ink pours out (for the first weapon: as soon as he has caught the handle, see TOSS_TIME)
     WORD_STAYS      = 0.95,             -- the word (Un, Deux ... Neuf) stays above his head for so long, or until the next one comes
     WORD_SIZE       = 1.0,              -- how big it is on your screen (1.5 = half as big again; 0 = he doesn't count)
+    SCREEN_SIZE     = 1.0, SCREEN_STAYS = 2.0,      -- the little screen before his eyes, over his golden handle, that says MISSION_ and CLEAR_: how big, how long (0 = there is none)
+    SCREEN_AWAY     = 0.20,     -- it begins so many metres in front of him, so that it never covers his face
     FORM_TIME       = 0.13,             -- the liquid needs so long to take the shape of the weapon
     WIND            = { 0.80, 0.55 },   -- how long he stands quite still before he strikes: the first blow of a row, all further ones (1 = as long as in the beginning)
     NEXT_AFTER      = 0.20,             -- so long he holds the pose of a blow before the next weapon comes
     MELT_TIME       = 0.18,             -- ...and to flow back into the handle
     STRETCH         = 1.0,              -- how much his weapons are drawn out while they move (0 = never, 1 = as I made it, 1.5 = more). Standing still they always look exactly as they are drawn
-    SKILLS          = { green = 2, darkblue = 3, lightblue = 4, red = 9 },      -- HIS FOUR SKILLS: so many weapons in a row, each drawn by chance (9 = every one of WEAPONS once)
-    RED_LOCKED      = true,             -- THE RED SKILL HAS TO BE EARNED: its button is gray until he has used every one of WEAPONS (true), or it can always be used (false)
+    SKILLS          = { green = 2, darkblue = 3, lightblue = 4, red = 9, yellow = 3 },      -- HIS SKILLS: so many attacks in a row, each weapon drawn by chance (9 = every one of WEAPONS once). Yellow: always the same weapon
+    YELLOW_FIRST    = 0,                -- the weapon of the yellow skill at the start: its number, 0 = one by chance. The button SWITCH takes the next one
+    RED_LOCKED      = true,             -- THE RED SKILL HAS TO BE EARNED: its button is gray until he has used every one of WEAPONS and has done his mission (true), or it can always be used (false)
     START_READY     = false,            -- true: the red skill is ready from the start
+    -- HIS MISSION: the golden handle gives it to him, three different things to do. Every mission is drawn by chance, the first one too: one thing out of each of the three lists, and none that was in the
+    -- mission before. Take out of a list what you don't want
+    MISSION         = true,             -- false: there is none, the red skill only needs his weapons
+    MISSION_MOVE    = { "run", "walk", "jump", "switch" },                              -- run or walk so many metres, jump, press SWITCH (he pulls out another weapon)
+    MISSION_SKILL   = { "s1", "s2", "s3", "yellow", "weapon", "weapons" },              -- use the green, dark blue, light blue or yellow skill, land hits with one certain weapon, strike with so many different ones
+    MISSION_FIGHT   = { "kill", "hit", "combo", "killwith", "marked", "both" },         -- kill, land hits, land hits in a row without being hit, kill with one certain weapon, kill the one with his mark, hit two at once
+    -- how much of each, at least and at most
+    MISSION_MANY    = { run = { 40, 80 }, walk = { 20, 40 }, jump = { 3, 6 }, switch = { 2, 4 }, s1 = { 1, 3 }, s2 = { 1, 2 }, s3 = { 1, 2 }, yellow = { 1, 2 }, weapon = { 2, 4 }, weapons = { 4, 7 },
+                        kill = { 1, 2 }, hit = { 8, 16 }, combo = { 6, 12 }, killwith = { 1, 1 }, marked = { 1, 1 }, both = { 1, 2 } },
+    MISSION_PLAIN   = { "run", "s1", "kill" },              -- these three stand on the card in the save, with the least of each. Should your game not let the script write on the card, it is always this mission
+    MISSION_AFTER   = { 1.5, 5 },       -- s: the first one comes so long after he appeared, the next one so long after he has used the red skill
+    MISSION_LATE    = 3,                -- s: he takes the handle out for it and looks at it. When he finds no time for that, it comes by itself so much later
+    KILL_DEALT      = 250,              -- killed is whoever is dead or gone soon after he hit it. If the game never tells how healthy it is: whoever got so much damage from him
+    -- THE POWER BOOST: from the moment the mission is done until he has used the red skill
+    BOOST_SPEED     = 1.22,             -- he attacks so much quicker,
+    BOOST_DAMAGE    = 1.25,             -- everything hurts so much more,
+    BOOST_NEXT      = 0.10,             -- the next weapon comes this soon after a blow (instead of NEXT_AFTER),
+    BOOST_CUTS      = 2,                -- and behind every blow so many further cuts go across whoever he hit, from other sides (0 = none),
+    BOOST_SHARE     = 0.25,             -- ...each of them hurts so much of what the blow itself did
     SPEED           = 1.30,             -- everything he does with a weapon, quicker or slower
     SEEK            = 16,               -- so far he looks for a target
     MARK_PULL       = 1.0,              -- he goes for whoever is nearest; the one with his mark comes first when it is at most so many metres further away (0 = the mark means nothing)
@@ -115,17 +145,10 @@ local CONFIG = {
     RUN_IN          = 34,               -- how fast he shoots at his target (metres a second)
     SIDES           = 0.45,             -- so often he is on the other side of his target for the next attack
     HITS_FRIENDS    = true,             -- whoever stands in the way of a weapon is hit too, not only his target
-    -- his answer when somebody hits him
-    COUNTER         = true,
-    COUNTER_WITH    = { 7, 1, 4 },      -- these weapons, one after the other
-    COUNTER_LEAST   = 4,                -- a hit has to hurt so much
-    COUNTER_PAUSE   = 5,                -- seconds until he answers again
-    COUNTER_FAR     = 14,               -- the one who is nearest within this distance gets it
-    COUNTER_AUTO    = false,            -- true: he only answers while AUTO is on
     -- HIS GOLDEN FORM: at 0 health he goes down on one knee and stands up again in golden fire
     GOLDEN_FORM     = true,             -- false: there is none, he falls the first time
     START_GOLDEN    = false,            -- he is in it from the start
-    HEALTH_GOLDEN   = 3000,             -- his health in it
+    HEALTH_GOLDEN   = 5000,             -- his health in it
     CHANGE          = { 0.38, 1.30, 1.60, 0.75, 0.55 }, -- on the way there he bends under the last hit, looks at the golden handle like at a watch, his face changes behind a curtain of smoke, the fire bursts out of him, he lowers his arms (seconds)
     CHANGE_NEAR     = { 1.02, 0.72 },           -- how near the camera comes meanwhile (half the height it shows, in metres): while he looks at the handle, while his face changes
     CHANGE_PUSH     = { 3.4, 5.0, 3.2 },        -- whoever is so near when the fire bursts out is thrown back: how far off, how fast away from him, how fast up
@@ -145,7 +168,7 @@ local CONFIG = {
     -- HIS TWO AURAS. Gold: always in his golden form. Black: only while the red skill is ready
     FLAMES          = 1.0,              -- how high the golden light rises (0 = none)
     BLACK           = 1.0,              -- how strong the black aura is (0 = none)
-    GOLDEN_NIGHT    = 0.88,             -- in his golden form the world round him is dark, so that his light shines: how dark (0 = as bright as always, 1 = black)
+    GOLDEN_NIGHT    = 0.88,             -- in the red skill of his golden form, and only there, the world round him gets dark, so that his light shines: how dark (0 = as bright as always, 1 = black)
     GOLDEN_SHADE    = 0.30,             -- in the red skill of it he strikes as a dark shape before his own light: how much of his colours is left (1 = all)
     GLOW_LIGHT      = 0.35,             -- one of the game's own lamps, hidden in him, lights up what is near him in his golden form (0 = off)
     GLOW_COLOR      = { 1.00, 0.67, 0.36 },     -- its colour. (Both are stored in the save itself when it is built: changing them here alone does nothing)
@@ -183,12 +206,12 @@ local CONFIG = {
     AUTO_WAIT       = { 0.25, 0.6 },     -- he stands before his target and only looks at it for so long
     AUTO_FAR        = 3.2,              -- he walks until he is so near, the rest is one dash
     AUTO_CHASE      = 1.4,              -- he walks after somebody for so long at most, then he is simply there
-    AUTO_ROW        = { "green", "darkblue", "lightblue", "red" },      -- the skills he uses, one after the other, then from the beginning
+    AUTO_ROW        = { "green", "darkblue", "yellow", "lightblue", "red" },      -- the skills he uses, one after the other, then from the beginning
     AUTO_RUN        = 9,                -- further away than this he runs
     WANDER_SPEED    = 1.6,
 
     -- HEALTH
-    HEALTH          = 1000,             -- (in his golden form: HEALTH_GOLDEN)
+    HEALTH          = 5000,             -- (in his golden form: HEALTH_GOLDEN)
     REGEN           = 0,                -- health back each second when nothing hit him for 4 seconds
     DAMAGE_TAKEN    = 1.0, HIT_MOST = 400,
     HIT_LEAST       = 6,                -- a hit that the game gives no damage for counts as this much
@@ -247,6 +270,12 @@ local CONFIG = {
         tick     = { "square",   { 2.30, 1.70 },       62, 0.001, 0.007, 0.020 },
         tock     = { "square",   { 2.99, 2.24, 1.50 }, 95, 0.001, 0.014, 0.070 },
         coin     = { "square",   { 2.99, 2.67 },       60, 0.001, 0.040, 0.420, 0.03, 0, 0, 0.02 },
+        -- the golden handle: two notes (a new mission), three short high beeps (it is done)
+        ping     = { "square",   { 2.24, 2.24 },       84, 0.001, 0.050, 0.030 },
+        ping2    = { "square",   { 2.99, 2.99 },       84, 0.001, 0.070, 0.050, 0.10 },
+        beep     = { "square",   { 2.99, 2.99, 2.24 }, 100, 0.001, 0.050, 0.020 },
+        beep2    = { "square",   { 2.99, 2.99, 2.24 }, 100, 0.001, 0.050, 0.020, 0.13 },
+        beep3    = { "square",   { 2.99, 2.99, 2.24 }, 100, 0.001, 0.150, 0.080, 0.26 },
         -- the liquid: it gurgles out of the handle, snaps tight, and is swallowed again
         gurgle   = { "triangle", { 0.62, 0.50, 0.40 }, 95, 0.020, 0.120, 0.060, 0, 0.85, 70, 0.55 },
         slosh    = { "noise",    3,                    70, 0.030, 0.060, 0.080, 0, 0.70, 55 },
@@ -311,6 +340,8 @@ local CONFIG = {
     CUE_JITTER   = 0.05,                -- every time a little lower, by up to this much
     CUE_STEP     = { "step", "heel" }, CUE_RUN = { "step2" }, CUE_JUMP = { "swish" }, CUE_LAND = { "thud", "step2" },
     CUE_COUNT    = { "tock", "coin" },                                          -- the next number
+    CUE_MISSION  = { "ping", "ping2" }, CUE_LINE = { "tock", "ping2" }, CUE_CLEAR = { "beep", "beep2", "beep3" },      -- a new mission; one of its three things is done; all of them are done
+    CUE_SWITCH   = { "tick", "chain" },
     CUE_WATCH    = { { "clock1", "clock2" }, { "clock3", "clock2" } }, CUE_OPEN = { "clink", "chain", "coin" },        -- the handle ticks like a watch: tick, tock; and he holds it up
     CUE_SMOKE    = { "sizzle", "hiss", "weight2" }, CUE_LIFT = { "hiss2" },            -- the smoke closes over his face; it lifts again
     CUE_REACH    = { "cloth" }, CUE_TAKE = { "clink", "chain", "chain2" }, CUE_PUT = { "chain", "cloth", "clink" },      -- the golden handle: his hand at the pocket, out of it, back into it
@@ -323,7 +354,7 @@ local CONFIG = {
     },
     CUE_HAMMER   = { "bang", "quake", "weight2", "weight", "hack" }, CUE_PULL = { "chain", "chain2", "swish" },
     CUE_BOLT     = { "bolt", "bolt2" },
-    CUE_HURT     = { "weight", "rip", "crack" }, CUE_ANSWER = { "heart", "heart2", "chain" },
+    CUE_HURT     = { "weight", "rip", "crack" },
     CUE_WAKE     = { "gather", "gold", "heart", "heart2" }, CUE_FLARE = { "roar", "long1", "weight2" }, CUE_ROUND = { "shred4", "steel2", "swish" },
     CUE_HIGH     = { "ring", "hum" }, CUE_DARK = { "void" }, CUE_LAST = { "long1", "shred3", "shred4", "weight", "hack", "tail" },
     CUE_DOWN     = { "weight", "rip", "crack", "spray", "heart2" }, CUE_FALL = { "weight2", "weight", "hack", "thud", "rip", "tail" }, CUE_BACK = { "snap", "gold" },
@@ -362,14 +393,15 @@ local CONFIG = {
         { "bolt", "bolt", 5640, 1 }, { "sparks", "sparks", 6220, 2 }, { "glow", "glow", 5475, 1 }, { "needle", "needle", 6260, 2 }, { "star", "star", 6280, 2 },
         { "mark", "mark", 6300, 1 }, { "giant", "giant", 6310, 1 },
         { "say1", "say1", 6320, 1 }, { "say2", "say2", 6330, 1 }, { "say3", "say3", 6340, 1 }, { "say4", "say4", 6350, 1 }, { "say5", "say5", 6360, 1 }, { "say6", "say6", 6370, 1 }, { "say7", "say7", 6380, 1 }, { "say8", "say8", 6390, 1 },
-        { "say9", "say9", 6400, 1 },
+        { "say9", "say9", 6400, 1 }, { "say10", "say10", 6410, 1 }, { "say11", "say11", 6420, 1 },       -- (10 and 11: CLEAR_ and MISSION_, on the little screen over his golden handle)
         -- his weapons (w8e = the whip stretched out). They lie in front of his body, behind the handle and his fingers (the second number: behind his trunk and his head)
         { "w1d", "w1d", 5783, 1, 5751 }, { "w2d", "w2d", 5787, 1, 5752 }, { "w3d", "w3d", 5791, 1, 5753 }, { "w4d", "w4d", 5795, 1, 5754 }, { "w5d", "w5d", 5799, 1, 5755 },
         { "w6d", "w6d", 5803, 1, 5758 }, { "w7d", "w7d", 5807, 1, 5762 }, { "w8d", "w8d", 5811, 1, 5756 }, { "w8e", "w8e", 5812, 1, 5757 }, { "w9d", "w9d", 5816, 1, 5766 },
     },
 
     -- THE BLOCKS he consists of for the game (hidden)
-    WALKER_INPUT    = "walker", SPARE_INPUT = "spare", CHIP_INPUT = "self_chip", PAD_INPUT = "pad", LAMP_INPUT = "lamp",
+    WALKER_INPUT    = "walker", SPARE_INPUT = "spare", CHIP_INPUT = "self_chip", LAMP_INPUT = "lamp",
+    PAD_INPUTS      = { "pad", "pad2", "pad3" },         -- your panel is made of three (tools/layout.py says what is on which: the joystick and the skills are on the first)
     WALKER_SIZE     = { 0.42, 0.26 },
     STUCK_STEP      = 1.7, STUCK_TRIES = 2,     -- something low is in his way and he does not get on: a push upwards, so often at most
     FALL_LIMIT      = 400,
@@ -382,8 +414,20 @@ local CONFIG = {
     HB_LEAST        = 0.15, HB_RISING = 2.0,
     DASH_DROP       = 2.5,              -- no ground where he shot to: he is put back when he has fallen so far
     FIRE_PROOF      = 14, FIRE_HOT = 25, FIRE_WATCH = 2, BODY_TEMP = 22,
-    BUTTONS         = { "green", "darkblue", "lightblue", "red", "gray", "mark", "run", "jump", "auto" },
-    BUTTON_NAMES    = { green = "GREEN", darkblue = "DARK BLUE", lightblue = "LIGHT BLUE", red = "RED", gray = "GRAY", mark = "MARK", run = "RUN", jump = "JUMP", auto = "AUTO" },
+    -- YOUR SCREEN: every piece of the panel and its name there (tools/layout.py says where it is). The skills have a second set of pictures for his golden form (... 2); gray: the red one while it is locked;
+    -- fire: the flames behind it when it is ready; card, line, cleared: the mission; use1 to form2: the debug window
+    BUTTONS         = { "green", "darkblue", "lightblue", "red", "gray", "green2", "darkblue2", "lightblue2", "red2", "gray2", "yellow", "run", "switch", "mission", "mark", "jump", "auto", "debug",
+                        "fire1", "fire2", "fire3", "card", "line1", "line2", "line3", "cleared", "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2" },
+    BUTTON_NAMES    = { green = "GREEN", darkblue = "DARK BLUE", lightblue = "LIGHT BLUE", red = "RED", gray = "GRAY", green2 = "GREEN 2", darkblue2 = "DARK BLUE 2", lightblue2 = "LIGHT BLUE 2", red2 = "RED 2",
+                        gray2 = "GRAY 2", yellow = "YELLOW", run = "RUN", switch = "SWITCH", mission = "MISSION", mark = "MARK", jump = "JUMP", auto = "AUTO", debug = "DEBUG",
+                        fire1 = "FIRE 1", fire2 = "FIRE 2", fire3 = "FIRE 3", card = "CARD", line1 = "LINE 1", line2 = "LINE 2", line3 = "LINE 3", cleared = "CLEARED",
+                        use1 = "USE 1", use2 = "USE 2", use3 = "USE 3", use4 = "USE 4", use5 = "USE 5", use6 = "USE 6", use7 = "USE 7", use8 = "USE 8", use9 = "USE 9",
+                        todo = "NOT DONE", done = "DONE", form1 = "PHASE 1", form2 = "PHASE 2" },
+    START_DEBUG     = false,            -- the debug window is open from the start
+    FIRE_EVERY      = 0.11,             -- s: the flames behind the red button move so often
+    TILE_ON         = { 1.0, 1.0, 1.0 }, TILE_OFF = { 0.30, 0.31, 0.35 },          -- the colours of a tile of the debug window: switched on, switched off
+    SWITCH_LETTERS  = { 17, 13 },       -- how big the name of the weapon is on SWITCH: a short one (this size is also stored in the save), one with more than eight letters
+    LINE_OPEN       = { 0.92, 0.96, 1.0 }, LINE_DONE = { 0.36, 0.92, 1.0 },        -- the letters of the mission: still to do, done
     -- WHAT IS AROUND HIM
     TRIG_LIVING     = { 40, 18, 1 }, TRIG_ALL = { 14, 10, 3 },
     SCAN_EVERY      = 0.25, TRIG_LIST_MAX = 200, TRIG_WIGGLE = 0.04, KEEP_FAR = 45, MAP_EVERY = 3, WHOLE_PARTS = 4,

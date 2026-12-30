@@ -1,5 +1,6 @@
 # words.py: HE COUNTS IN FRENCH. Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf: white letters on a black strip, one picture for each word (say1.png ... say9.png). My own letters, drawn
-# pixel by pixel below: ten pixels tall (seven for the small ones), all their strokes two pixels wide, so that they can still be read on a phone. The strip is a stroke of his black ink with torn ends
+# pixel by pixel below: ten pixels tall (seven for the small ones), all their strokes two pixels wide, so that they can still be read on a phone. The strip is a stroke of his black ink with torn ends.
+# And the two words on THE LITTLE SCREEN OF HIS GOLDEN HANDLE: CLEAR_ (say10.png) and MISSION_ (say11.png), a black pane in a thin golden frame, with a point that shows down to the handle
 #   python words.py <textures folder> [sheet.png]
 import os, sys
 import numpy as np
@@ -32,6 +33,14 @@ L = {
     "q": "......./......./......./.###.##/##..###/##...##/##...##/##...##/##..###/.###.##/.....##/.....##/.....##",
     "p": "......./......./......./##.###./###..##/##...##/##...##/##...##/###..##/##.###./##...../##...../##.....",
     "f": "..###/.##../.##../#####/.##../.##../.##../.##../.##../.##..",
+    "L": "##..../##..../##..../##..../##..../##..../##..../##..../######/######",
+    "E": "######/######/##..../##..../#####./#####./##..../##..../######/######",
+    "A": "...##.../..####../.##..##./##....##/##....##/########/########/##....##/##....##/##....##",
+    "R": "######../#######./##...###/##....##/##...###/#######./######../##..##../##...##./##....##",
+    "M": "##......##/###....###/####..####/##.####.##/##..##..##/##......##/##......##/##......##/##......##/##......##",
+    "I": "##/##/##/##/##/##/##/##/##/##",
+    "O": "..####../.######./##....##/##....##/##....##/##....##/##....##/##....##/.######./..####..",
+    "_": "....../....../....../....../....../....../....../....../######/######",
 }
 CAP = 10
 
@@ -59,9 +68,23 @@ def strip(word, wide=None):
     return A
 
 
+GOLD, GOLD_DARK = (255, 208, 92), (150, 104, 30)
+
+
+def pane(word):
+    """the little screen of the golden handle: a black pane in a thin golden frame, the word on it (its last letter, the _, is golden: there the next one would come)"""
+    w = letters(word); W, H = w.shape[1] + 16, 20; A = np.zeros((H, W, 4), np.uint8)
+    A[0:H, 0:W] = GOLD_DARK + (255,); A[0:H - 1, 0:W] = GOLD + (255,); A[1:H - 1, 1:W - 1] = BLACK + (255,)
+    for y, x in ((0, 0), (0, W - 1), (H - 1, 0), (H - 1, W - 1)): A[y, x] = 0         # (its corners are cut off)
+    ys, xs = np.nonzero(w); A[5 + ys, 8 + xs] = WHITE + (255,)
+    k = w.shape[1] - 6; on = xs >= k; A[5 + ys[on], 8 + xs[on]] = GOLD + (255,)
+    return A
+
+
 def pictures(save, same=True):
     wide = max(letters(w).shape[1] for w in WORDS) + 2 * SIDE if same else None
     for n, w in enumerate(WORDS, 1): save("say%d" % n, Image.fromarray(strip(w, wide)).resize(((wide or strip(w).shape[1]) * FINE, (TOP + CAP + BOTTOM) * FINE), Image.NEAREST))
+    for n, w in ((10, "CLEAR_"), (11, "MISSION_")): a = pane(w); save("say%d" % n, Image.fromarray(a).resize((a.shape[1] * FINE, a.shape[0] * FINE), Image.NEAREST))
 
 
 if __name__ == "__main__":
@@ -69,6 +92,7 @@ if __name__ == "__main__":
     def save(name, im): im.save(os.path.join(out, name + ".png")); P[name] = im
     pictures(save); print({k: v.size for k, v in P.items()})
     if len(sys.argv) > 2:
-        w, h = P["say1"].size; o = Image.new("RGB", (3 * (w + 24) + 24, 3 * (h + 24) + 24), (125, 123, 118))
+        w, h = P["say1"].size; o = Image.new("RGB", (3 * (w + 24) + 24, 3 * (h + 24) + 150), (125, 123, 118))
+        for i, n in enumerate((10, 11)): im = P["say%d" % n]; o.paste(im, (24 + i * 420, 3 * (h + 24) + 24), im)
         for i in range(9): im = P["say%d" % (i + 1)]; o.paste(im, (24 + i % 3 * (w + 24), 24 + i // 3 * (h + 24)), im)
         o.save(sys.argv[2])

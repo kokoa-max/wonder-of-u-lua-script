@@ -515,7 +515,7 @@ do
         Say.h = (Say.h == 0) and high or Say.h + (high - Say.h) * perTick(0.25, dt)
         Say.x = Say.x + (S.A.x - Say.x) * perTick(0.40, dt)
         local x, y = Say.x, S.A.y + S.up + Say.h
-        if cx and abs(S.A.x - cx) < 5 * cz + 4 and abs(S.A.y + 1 - cy) < 2 * cz + 2 then      -- (he is in the picture, or has only just dashed out of it: then the word waits at its edge)
+        if cx and abs(S.A.x - cx) < max(5 * cz + 4, 30) and abs(S.A.y + 1 - cy) < 2 * cz + 2 then      -- (he is in the picture, or has only just dashed out of it: then the word waits at its edge)
             y = min(y, cy + 0.93 * cz - tall / 2)
             local side = max(0, 1.5 * cz - m * E[1] / 2)
             x = clamp(x, cx - side, cx + side)
@@ -523,7 +523,54 @@ do
         -- a stroke that is drawn from its middle outwards; each further word gives a small jump; at the end it closes like an eye
         local e = clamp((S.t - Say.open) / 0.08, 0, 1)
         local k = m / TEXEL * (1 + 0.12 * max(0, 1 - age / 0.10) ^ 2)
+        Say.y, Say.tall = y, tall
         K.fine(c, x, y, 0, k * (0.35 + 0.65 * e), k * (1 - 0.8 * out), 1, 1, 1, min(1, 0.4 + e) * (1 - out * out))
+    end
+
+    ---------------------------------------------------------------------
+    -- 19c2. THE LITTLE SCREEN OF THE GOLDEN HANDLE: it lights up before his eyes, right over the handle he holds up, and says MISSION_ or CLEAR_. With the three beeps it blinks. It never covers him
+    ---------------------------------------------------------------------
+    local TEXT = { new = "say11", clear = "say10" }
+    local Sc = { c = nil, t0 = -9, what = nil, x = 0, y = 0 }
+    local function dark() if Sc.c then give(Sc.c); Sc.c = nil end end
+    function K.screen(what)
+        if not TEXT[what] or CONFIG.SCREEN_SIZE <= 0 or CONFIG.SCREEN_STAYS <= 0 then return end
+        if Sc.c and Sc.what == what and S.real - Sc.t0 < 0.6 then return end          -- (it says so already)
+        local new = not Sc.c
+        dark()
+        Sc.c, Sc.t0, Sc.what = take(TEXT[what]) or nil, S.real, what
+        if new then Sc.x = nil end
+    end
+    function K.screenStep(dt)
+        local c = Sc.c
+        if not c then return end
+        local age = S.real - Sc.t0
+        if S.down or S.blank or age < 0 or age > CONFIG.SCREEN_STAYS or not S.A.x then dark(); return end
+        local E = EFFECT[c.kind]
+        local cx, cy, cz = K.camGoal()
+        if not cx then cx, cy, cz = K.camSee() end
+        local tall = clamp(0.115 * (cz or 3), 0.17, 0.62) * CONFIG.SCREEN_SIZE
+        local m = tall / E[2]
+        -- it begins just in front of his face and goes away from him; its lower edge is as high as his collar; under the number he says just now
+        local hx, hy = K.W(J.nx or 0, J.ny or 183)
+        local x, y = hx + (S.fs or S.face) * (CONFIG.SCREEN_AWAY + m * E[1] / 2), hy - 0.02 + tall / 2
+        if Say.c and Say.y and abs(Say.x - x) < m * (E[1] + 300) / 2 and y > Say.y - (Say.tall + tall) / 2 - 0.02 then y = Say.y - (Say.tall + tall) / 2 - 0.02 end
+        if not Sc.x then Sc.x, Sc.y = x, y end
+        local k = perTick(0.38, dt)
+        Sc.x, Sc.y = Sc.x + (x - Sc.x) * k, Sc.y + (y - Sc.y) * k
+        x, y = Sc.x, Sc.y
+        if cx and abs(S.A.x - cx) < max(5 * cz + 4, 30) then
+            y = min(y, cy + 0.95 * cz - tall / 2)
+            local side = max(0, 1.5 * cz - m * E[1] / 2)
+            x = clamp(x, cx - side, cx + side)
+        end
+        -- it opens like an eye; CLEAR_ goes on and off with each of the three beeps; at the end it blinks once more and is gone
+        local e, on = clamp(age / 0.07, 0, 1), true
+        if Sc.what == "clear" and age < 0.39 then on = age % 0.13 < 0.085 end
+        local rest = CONFIG.SCREEN_STAYS - age
+        if rest < 0.36 then on = rest % 0.18 > 0.08 end
+        local z = m / TEXEL
+        K.fine(c, x, y, 0, z * (0.5 + 0.5 * e), z * (0.25 + 0.75 * e), 1, 1, 1, on and 1 or 0.02)
     end
 
     ---------------------------------------------------------------------

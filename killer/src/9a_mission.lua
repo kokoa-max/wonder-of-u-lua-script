@@ -1,0 +1,287 @@
+---------------------------------------------------------------------
+-- 26d. HIS MISSION. The golden handle gives it to him: he takes it out, looks at it, it gives two notes, and three different things to do stand on the card on your screen: one of moving, one of his skills
+--      and weapons, one of fighting. Which ones, and how much of each, is drawn by chance every time. When all three are done it beeps three times and says CLEAR_, and until he has used the red skill he
+--      has his power boost: quicker, harder, wilder. The red skill is only free when the mission is done and all of his weapons have been used. A while after he has used it the next mission comes.
+--      (S.mission.st: "none" = there is none yet, "open" = he is at it, "done" = CLEAR_)
+---------------------------------------------------------------------
+do
+    local M = { st = "none", due = nil, n = 0, t = 0, way = 0, line = { { c = 0, n = 1 }, { c = 0, n = 1 }, { c = 0, n = 1 } } }
+    local LINE = M.line                                     -- each one: k = what, n = how much of it, c = how much is done, w = with which weapon, fresh = your screen doesn't show it yet
+    S.mission = M
+    local OF = { green = "s1", darkblue = "s2", lightblue = "s3", yellow = "yellow" }
+
+    -- HOW HE LOOKS WHEN IT IS DONE: quicker and harder at once
+    function K.boost(on) S.boost = on and true or false; K.pace(S.act ~= nil and S.act.gold == true) end
+    function K.missionDone() return not CONFIG.MISSION or M.st == "done" end
+
+    -- WHAT A MISSION CAN ASK FOR: how it stands on the card (%s = the name of the weapon), what comes behind the numbers, the numbers there go up in steps of ...
+    local KIND = {
+        run = { "RUN", " M", 5 }, walk = { "WALK", " M", 5 }, jump = { "JUMP" }, switch = { "SWITCH" },
+        s1 = { "S1" }, s2 = { "S2" }, s3 = { "S3" }, yellow = { "YELLOW" }, weapon = { "%s HIT" }, weapons = { "WEAPONS" },
+        kill = { "KILL" }, hit = { "HIT" }, combo = { "COMBO" }, killwith = { "%s KILL" }, marked = { "KILL MARKED" }, both = { "HIT 2 AT ONCE" },
+    }
+    function K.lineCount(L)                                 -- (what the card shows of it: -1 = done)
+        local step = KIND[L.k] and KIND[L.k][3] or 1
+        return L.done and -1 or step * floor(L.c / step)
+    end
+    function K.lineText(L)
+        local Q = KIND[L.k]
+        local word = Q and Q[1] or string.upper(tostring(L.k))
+        if L.w then
+            local name = CONFIG.WEAPON_NAMES[L.w] or "WEAPON"
+            word = L.done and name or string.format(word, name)
+        end
+        if L.done then return "- " .. word .. "  DONE" end
+        return string.format("- %s %d/%d%s", word, K.lineCount(L), L.n, Q and Q[2] or "")
+    end
+    -- the weapons that can come just now: how many there are, and one of them by chance
+    local function some()
+        local W, n, w = CONFIG.WEAPONS, 0, 1
+        for i = 1, seqLen(W) do if K.can(W[i]) then n = n + 1; if math.random(n) == 1 then w = W[i] end end end
+        return w, n
+    end
+    -- THE THREE THINGS
+    local HAD = {}                                          -- (with these weapons he has struck since the mission is open)
+    local function forget() for i = 1, 9 do HAD[i] = false end end
+    local function many(k, least)
+        local Q = CONFIG.MISSION_MANY[k]
+        local a = Q and fin(Q[1]) and max(1, floor(Q[1])) or 1
+        local b = Q and fin(Q[2]) and max(a, floor(Q[2])) or a
+        local n = least and a or math.random(a, b)
+        if not least and KIND[k][3] then n = max(a, 10 * floor(n / 10)) end                   -- (metres: tens)
+        if k == "weapons" then local _, all = some(); n = max(1, min(n, all)) end
+        return n
+    end
+    local function fill(i, k, least)
+        local L = LINE[i]
+        if not KIND[k] then k = "hit" end
+        L.k, L.n, L.c, L.t0, L.done, L.fresh = k, many(k, least), 0, S.t, false, true
+        L.w = (k == "weapon" or k == "killwith") and some() or nil
+    end
+    -- one thing out of each list, but not the one of the mission before
+    local LIST = { "MISSION_MOVE", "MISSION_SKILL", "MISSION_FIGHT" }
+    local function byChance()
+        for i = 1, 3 do
+            local P, was, k, left = CONFIG[LIST[i]], LINE[i].k, nil, 0
+            for j = 1, seqLen(P) do if P[j] ~= was and KIND[P[j]] then left = left + 1; if math.random(left) == 1 then k = P[j] end end end
+            fill(i, k or was or "hit")
+        end
+    end
+    -- (your game doesn't let the script write on the card: then it is always the one that stands on it in the save)
+    local function plain() M.plain = true; for i = 1, 3 do fill(i, CONFIG.MISSION_PLAIN[i], true) end end
+    -- it is there: two notes, the card, the little screen over the handle
+    function K.giveMission()
+        M.n, M.st, M.t, M.due, M.way = M.n + 1, "open", S.t, nil, 0
+        if not S.redOver then K.boost(false) end
+        forget()
+        if K.padMute() then plain() else M.plain = false; byChance() end
+        playCues(CONFIG.CUE_MISSION)
+        K.screen("new")
+        log(string.format("[Outis] mission %d: %s %s %s", M.n, K.lineText(LINE[1]), K.lineText(LINE[2]), K.lineText(LINE[3])))
+    end
+    -- ALL THREE ARE DONE: beep, beep, beep. CLEAR_
+    function K.clearMission(why)
+        if M.st == "done" or S.down then return end
+        M.st, M.t, M.due = "done", S.t, nil
+        K.boost(true)
+        playCues(CONFIG.CUE_CLEAR)
+        K.screen("clear")
+        log("[Outis] CLEAR_ " .. (why or "his mission is done") .. ": power boost until he has used the red skill")
+        K.unlock()
+        K.startCheck("clear")                               -- (if he has time he takes it out and looks at it)
+    end
+    local function lineDone(i)
+        LINE[i].done, LINE[i].fresh = true, true
+        for j = 1, 3 do if not LINE[j].done then playCues(CONFIG.CUE_LINE); return end end
+        K.clearMission()
+    end
+    -- something has happened that a line may ask for. w: with this weapon
+    function K.did(k, n, w)
+        if M.st ~= "open" then return end
+        for i = 1, 3 do
+            local L = LINE[i]
+            if L.k == k and not L.done and (not L.w or L.w == w) then
+                L.c, L.fresh = min(L.n, L.c + n), true
+                if L.c >= L.n then lineDone(i) end
+                if M.st ~= "open" then return end
+            end
+        end
+    end
+    function K.skillUsed(name) if OF[name] then K.did(OF[name], 1) end end
+    function K.weaponUsed(w) if M.st == "open" and not HAD[w] then HAD[w] = true; K.did("weapons", 1) end end          -- (he strikes with this one)
+
+    -- WHOM HE HAS HIT, and whom he has killed: somebody who is dead or gone within a few seconds after he has hit it
+    local HIT = {}
+    local BLOW = { t = -9, rid = nil, two = false }         -- (the blow that is landing just now: when, on whom first, was there a second one)
+    function K.hitBy(R, dmg, n)                             -- (every hit; n = with this weapon, nothing: one of the further cuts of his power boost)
+        R.hisT, R.dealt = S.t, (R.dealt or 0) + dmg
+        if R.piece or R.killed or R.dead then return end
+        HIT[R.rid] = R
+        R.marked = (R == S.mark)
+        if not n then return end
+        R.by = n
+        if S.t - BLOW.t > 0.12 then BLOW.t, BLOW.rid, BLOW.two = S.t, R.rid, false
+        elseif BLOW.rid ~= R.rid and not BLOW.two then BLOW.two = true; K.did("both", 1) end
+        K.did("hit", 1); K.did("combo", 1); K.did("weapon", 1, n)
+    end
+    local function killed(R)
+        if R.dead or R.gone then return true end
+        if S.life.roots[R.rid] ~= R then return not isValid(R.core) end       -- (nobody knows it any more: does it still exist, or is it only far away?)
+        if R.hpT or R.hpH then return false end             -- (the game tells how healthy it is, and it lives)
+        return (R.dealt or 0) >= CONFIG.KILL_DEALT
+    end
+    local function killStep()
+        for rid, R in pairs(HIT) do
+            if killed(R) then
+                HIT[rid], R.killed = nil, true
+                S.n.kills = S.n.kills + 1
+                K.did("kill", 1)
+                K.did("killwith", 1, R.by)
+                if R.marked then K.did("marked", 1) end
+            elseif S.t - R.hisT > 8 then HIT[rid] = nil end
+        end
+    end
+    -- about thirty times a second
+    function K.missionStep()
+        if S.down then return end
+        killStep()
+        if not CONFIG.MISSION then return end
+        if M.st == "none" then
+            if S.redOver then return end                    -- (the red skill is still going on)
+            M.due = M.due or S.t + CONFIG.MISSION_AFTER[(M.n == 0) and 1 or 2]
+            if S.t < M.due or (S.act and S.act.kind == "check") then return end
+            if not K.startCheck("new") and S.t > M.due + CONFIG.MISSION_LATE then K.giveMission() end
+            return
+        end
+        if M.st ~= "open" then return end
+        if not M.plain and K.padMute() then plain() end
+        -- the metres he runs and walks (while he fights on his own every metre counts for both)
+        local v = abs(S.vx or 0)
+        if v > 1 and not (S.act or S.rush or S.hidden) then
+            M.way = M.way + min(v, CONFIG.RUN_SPEED * 1.2) * S.dt
+            if M.way >= 1 then
+                local w = floor(M.way)
+                M.way = M.way - w
+                if S.running or S.auto then K.did("run", w) end
+                if not S.running or S.auto then K.did("walk", w) end
+            end
+        end
+        -- the hits in a row: when something hits him, he begins again
+        for i = 1, 3 do
+            local L = LINE[i]
+            if L.k == "combo" and not L.done and S.lastHurtT > L.t0 then
+                L.t0 = S.t
+                if L.c > 0 then L.c, L.fresh = 0, true end
+            end
+        end
+    end
+    -- AUTO: what his mission asks for, and what he would not do by himself: he jumps, he takes another weapon, he uses the one that is asked for in his yellow skill, he goes for the one with his mark first
+    local helpT = 0
+    function K.missionHelp()
+        S.markFirst = false
+        if M.st ~= "open" then return end
+        for i = 1, 3 do
+            local L = LINE[i]
+            if not L.done then
+                if L.k == "marked" then S.markFirst = true
+                elseif L.w then if K.can(L.w) then S.yellow = L.w end
+                elseif S.t - helpT > 1.9 and (L.k == "jump" or L.k == "switch") then
+                    helpT = S.t
+                    if L.k == "jump" then K.jump() else K.switch() end
+                end
+            end
+        end
+    end
+
+    -- THE RED SKILL IS USED: what he has earned lasts until it is over. Then the next mission comes
+    function K.redUsed() S.redOver = true; M.st, M.due = "none", nil end
+    function K.boostOver()
+        S.redOver = nil
+        K.boost(M.st == "done")
+    end
+    -- he falls for good: from the beginning
+    function K.missionReset() S.redOver = nil; M.st, M.due = "none", nil; K.boost(false) end
+    -- the debug window: not done
+    function K.missionBack()
+        if M.st == "open" then return end
+        if M.st == "done" and CONFIG.RED_LOCKED then S.ready = false end
+        if M.n == 0 or M.st == "none" then K.giveMission(); return end
+        M.st, M.t, M.way = "open", S.t, 0
+        forget()
+        for i = 1, 3 do local L = LINE[i]; L.c, L.t0, L.done, L.fresh = 0, S.t, false, true end
+        if not S.redOver then K.boost(false) end
+        K.missionCare()                                     -- (a weapon may have been switched off meanwhile)
+        log("[Outis] his mission is open again")
+    end
+    -- a weapon has been switched off: no line may ask for it, or for more weapons than there are
+    function K.missionCare()
+        if M.st ~= "open" then return end
+        local _, all = some()
+        for i = 1, 3 do
+            local L = LINE[i]
+            if L.done then -- (that one is over)
+            elseif L.w and not K.can(L.w) then L.w, L.c, L.fresh = some(), 0, true
+            elseif L.k == "weapons" and L.n > max(1, all) then
+                L.n, L.fresh, L.shown = max(1, all), true, nil
+                if L.c >= L.n then lineDone(i) end
+            end
+            if M.st ~= "open" then return end
+        end
+    end
+
+    -- HE CHECKS THE HANDLE: he takes it out of his pocket and holds it up like a watch. Whatever you do meanwhile: he drops that and does what you want, and the mission comes all the same
+    function K.startCheck(what)
+        local A = S.act
+        if not K.idles() or S.t - S.jumpT < 0.3 or (A and A.kind == "check" and not A.told) then return false end
+        if A then K.endAct() end
+        A = K.newAct("check")
+        A.still, A.free, A.what = false, true, what
+        K.phase(A, "take")
+        K.takeOut()
+        return true
+    end
+    local function tell(A)
+        if A.told then return end
+        A.told = true
+        if A.what == "new" then K.giveMission() elseif M.st == "done" then K.screen("clear") end
+    end
+    function K.checkStep(A)
+        local q = S.t - A.p0
+        S.usedT = S.t
+        if abs(S.wantVx or 0) > 0.1 or S.air or S.t - S.painT < CONFIG.HURT_TIME then tell(A); K.endAct(); return end
+        T.quick = 4
+        if A.p == "take" then
+            K.pose(POSE.watch, easeIO(clamp(q / 0.24, 0, 1)))
+            if (S.out and S.reach == 0 and q > 0.26) or q > 1.0 then
+                S.out, S.reach = true, 0
+                K.phase(A, "look")
+                playCues(CONFIG.CUE_OPEN)
+            end
+        else
+            K.pose(POSE.watch)
+            local k = easeIO(clamp(q / 0.20, 0, 1)) * (1 - easeIO(clamp((q - 1.35) / 0.20, 0, 1)))
+            S.slide = 9 * k
+            T.nod = -15 * k
+            if A.did == 0 and q > 0.24 then
+                A.did = 1
+                tell(A)
+                if S.act ~= A then return end
+                local x, y = K.W(J.gx + J.dx * (S.slide + 8), J.gy + J.dy * (S.slide + 8))
+                K.star(x, y, 0.16, 0.16)
+            end
+            if q > 1.6 then K.endAct() end                  -- (and by himself he puts it back)
+        end
+    end
+    -- the button MISSION: he looks at the handle and gets another one. When it is done already it only says so once more
+    function K.askMission()
+        if S.down or not CONFIG.MISSION then return end
+        local A = S.act
+        if A and A.kind == "check" and not A.told then return end
+        if M.st == "done" then
+            playCues(CONFIG.CUE_CLEAR)
+            K.screen("clear")
+            K.startCheck("clear")
+            log("[Outis] MISSION: it is done. The next one comes when he has used the red skill")
+        elseif not K.startCheck("new") then K.giveMission() end
+    end
+end

@@ -1,5 +1,6 @@
 """Build Outis.melsave: Lua chip + 20 hidden Synthesizers + two hidden triggers (Living, All) + a hidden walker block + two hidden hit blocks, each watched
-by a Damage Sensor + a spare walker block (metal, far above) + a hidden lamp (the glow of his golden aura) + the panel (joystick, four skills, one of them also in gray, MARK, RUN, JUMP, AUTO)
+by a Damage Sensor + a spare walker block (metal, far above) + a hidden lamp (the glow of his golden aura) + the panel, made of three (tools/layout.py: joystick, five skills in two sets of pictures, the red one also in gray,
+RUN, SWITCH, MISSION, MARK, JUMP, AUTO, DEBUG, the mission card, the debug window)
 + one-part picture holders for his body, his nine weapons and the effects.
 Everything (speed, buttons, blocks, pictures, drawing orders) is read from the script, so the save always matches it.
 Usage: python build_outis_save.py <outis.lua> <textures dir> <out.melsave>   (needs melon-lua, Pillow)"""
@@ -11,6 +12,7 @@ from sprite_carriers import finish_save
 from ui_v2 import convert as ui_to_v2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from damage_sensor import sensor, STORED as SENSOR_STORED
+import layout as SCREEN
 
 src, tex, out = sys.argv[1], sys.argv[2], sys.argv[3]; NAME = "Outis"
 code = open(src, encoding="utf-8").read()
@@ -36,13 +38,19 @@ assert len(pics) * TPS <= 10500, ("more than the real game takes", len(pics), TP
 for o, t in pics:
     w, h = Image.open(os.path.join(tex, t + ".png")).size; assert w <= 512 and h <= 512, (t, w, h)
 
+# what the chip switches on the screen (1 = you see it, 0 = you don't), and what of it is there when he is placed
+OUTPUTS = ["red_on", "red_off", "red2_on", "red2_off", "first_on", "gold_on", "lines_on", "clear_on", "debug_on"]; assert {a[5] for a in SCREEN.A.values() if a[5]} == set(OUTPUTS); assert all("o.%s" % o in code for o in OUTPUTS)
+def setting(n): return one(r"\b" + n + r"\s*= (true|false)") == "true"
+READY, GOLDEN = setting("START_READY") or not setting("RED_LOCKED"), setting("START_GOLDEN")
+FIRST = {"red_on": READY and not GOLDEN, "red_off": not READY and not GOLDEN, "red2_on": READY and GOLDEN, "red2_off": not READY and GOLDEN, "first_on": not GOLDEN, "gold_on": GOLDEN, "lines_on": False, "clear_on": False, "debug_on": setting("START_DEBUG"), None: True, "": False}
+PADS = tuple(re.findall(r'"(\w+)"', one(r"\bPAD_INPUTS\s*= \{([^}]*)\}"))); assert len(PADS) == len(SCREEN.PANELS) == 3, PADS
 s = MelsaveSession()
 chip = s.add_lua_chip(code, x=0.0, y=-1.0, title=NAME, tps=TPS, instruction_cost=LIMIT,
-    inputs=[{"name": n, "type": "entity"} for n in SYNTHS + ("walker", "spare", "lamp", "pad", "self_chip") + HB]
+    inputs=[{"name": n, "type": "entity"} for n in SYNTHS + ("walker", "spare", "lamp") + PADS + ("self_chip",) + HB]
          + [{"name": w + str(i + 1), "type": t} for i in range(NHB) for w, t in (("dmg", "number"), ("hits", "number"), ("cnt", "entity"))]
          + [{"name": "living", "type": "array_entity"}, {"name": "living_trigger", "type": "entity"},
             {"name": "inside", "type": "array_entity"}, {"name": "all_trigger", "type": "entity"}],
-    outputs=[{"name": "red_on", "type": "number"}, {"name": "red_off", "type": "number"}])
+    outputs=[{"name": o, "type": "number"} for o in OUTPUTS])
 walker = s.add_item(202, x=-3.0, y=-1.0)                   # the hidden block he stands on
 s.connect(walker, "entity", chip, "walker", name="walker")
 spare = s.add_item(140, x=-3.0, y=34.0)                    # its spare: a metal plate, far above with the parked pictures
@@ -68,22 +76,22 @@ s.connect(trig_all, "entity array", chip, "inside", name="inside")
 s.connect(trig_all, "entity", chip, "all_trigger", name="all_trigger")
 synths = [s.add_item(262, x=0.8 + 0.6 * (i % 10), y=-1.0 - 0.6 * (i // 10)) for i in range(len(SYNTHS))]
 for dev, inp in zip(synths, SYNTHS): s.connect(dev, "entity", chip, inp, name=inp)
-# the panel: a joystick and the buttons (names from the script), read by the chip through one wire
-names = dict(re.findall(r'(\w+) = "([A-Z ]+)"', one(r"BUTTON_NAMES\s*= \{([^}]*)\}")))
+# the panel: a joystick and the buttons (names from the script), on three UI controllers, each read by the chip through one wire
+names = dict(re.findall(r'(\w+) = "([A-Z0-9 ]+)"', one(r"BUTTON_NAMES\s*= \{([^}]*)\}")))
 BUTTONS = [(g, names[g]) for g in re.findall(r'"(\w+)"', one(r"BUTTONS\s*= \{([^}]*)\}"))]
-AT = {"green": (640, -176, 168), "darkblue": (848, -176, 168), "lightblue": (640, -408, 168), "red": (848, -408, 168), "gray": (848, -408, 168), "jump": (446, -420, 140), "run": (446, -262, 140), "mark": (446, -104, 140), "auto": (925, 330, 120)}      # the middle of each button and how big it is
-FILE = {"green": "skill_green", "darkblue": "skill_blue", "lightblue": "skill_light_blue", "red": "skill_red", "gray": "skill_red_gray"}      # (the user's own four pictures, and the red one without its colours, see skill_buttons.py; the others are named like their button)
-def button_picture(g): return os.path.join("buttons", FILE.get(g, g) + ".png")
-assert {g for g, _ in BUTTONS} == set(AT), BUTTONS
+AT = SCREEN.A; assert {g for g, _ in BUTTONS} == set(AT) and len({t for _, t in BUTTONS}) == len(BUTTONS), {g for g, _ in BUTTONS} ^ set(AT)
+def button_picture(g): return os.path.join("buttons", AT[g][4] + ".png")
 JOY = one(r'JOY_NAME\s*= "(\w+)"')
-ui = UIControllerBuilder()
-HANDLE = {g: ui.add_button(text, x=0, y=0, text=text) for g, text in BUTTONS}
-ui.add_joystick(JOY, x=0, y=0)
-pad = s.add_ui_controller(ui, x=3.0, y=-1.0)
-s.connect(pad, "entity", chip, "pad", name="pad")
-# the red skill is there twice, in the same place: in its colours while it can be used, in gray while it is locked. The chip's outputs say which one is on the screen ("Element shown", 1 = on the screen)
-SHOWN = {"red": "red_on", "gray": "red_off"}; READY = one(r"\bSTART_READY\s*= (true|false)") == "true" or one(r"\bRED_LOCKED\s*= (true|false)") == "false"; assert AT["red"] == AT["gray"]
-for g, o in SHOWN.items(): s.connect(chip, o, pad, "Element shown", name="%s %s" % (o, names[g]), input_group=HANDLE[g].group_id)
+HANDLE, ON = {}, {}
+for i, (pin, things) in enumerate(zip(PADS, SCREEN.PANELS)):
+    ui = UIControllerBuilder(); HANDLE.update({g: ui.add_button(names[g], x=0, y=0, text=names[g]) for g in things})
+    if i == 0: ui.add_joystick(JOY, x=0, y=0)
+    pad = s.add_ui_controller(ui, x=3.0 + 0.6 * i, y=-1.0); ON.update({g: pad for g in things})
+    s.connect(pad, "entity", chip, pin, name=pin)
+assert set(HANDLE) == {g for g, _ in BUTTONS}
+# the skills are there twice, in the same places: for his first and for his golden form, and the red one also in gray for as long as it is locked. The chip's outputs say what is on the screen ("Element shown")
+for g, _ in BUTTONS:
+    if AT[g][5]: s.connect(chip, AT[g][5], ON[g], "Element shown", name="%s %s" % (AT[g][5], names[g]), input_group=HANDLE[g].group_id)
 s.set_meta(metadata={"ManifestId": "", "Name": NAME})
 icon = Image.open(os.path.join(tex, "save_icon.png")).convert("RGBA").resize((256, 256), Image.LANCZOS)
 b = io.BytesIO(); icon.save(b, "PNG"); s.set_icon(b.getvalue())
@@ -91,10 +99,18 @@ tmp = tempfile.mktemp(suffix=".melsave"); s.save(tmp)
 tmp2 = tempfile.mktemp(suffix=".melsave")
 finish_save(tmp, tmp2, sprites=[png(t + ".png") for o, t in pics], orders=[o for o, t in pics], one_part=True, hide_devices=True)
 os.remove(tmp)
-wide = {g: Image.open(os.path.join(tex, button_picture(g))).width / 256 for g, _ in BUTTONS}       # (a button drawn past its round is shown that much bigger: the round itself keeps its size)
-layout = {text: {"x": AT[g][0], "y": AT[g][1], "size": round(AT[g][2] * wide[g]), "icon": png(button_picture(g)), "text": "", "show": {"red": READY, "gray": not READY}.get(g, True)} for g, text in BUTTONS}
-layout[JOY] = {"kind": "joystick", "x": -880, "y": -250, "size": 320}
-ui_to_v2(tmp2, tmp2 + ".v2", layout)
+# the words that are on the mission card from the start (they are seen only if the game should not let the script write its own ones): MISSION_PLAIN, with the least of each
+def of(name, *more): return re.findall(r'"([^"]*)"', one(r"\b" + name + r"\s*= \{([^}]*)\}"))
+MANY = {k: int(v) for k, v in re.findall(r"(\w+) = \{ (\d+),", one(r"\bMISSION_MANY\s*= \{((?:[^{}]|\{[^}]*\})*)\}"))}; KIND = {k: (w, u) for k, w, u in re.findall(r'(\w+) = \{ "([^"]+)"(?:, "([^"]*)")?', one(r"\blocal KIND = \{\n([\s\S]*?)\n    \}"))}
+WORDS = {"line%d" % i: "- %s 0/%d%s" % (KIND[k][0], MANY[k], KIND[k][1]) for i, k in enumerate(of("MISSION_PLAIN")[:3], 1)}; assert not any("%" in v for v in WORDS.values()) and set(WORDS) | {"switch"} == set(SCREEN.WORDS), WORDS
+INK = tuple(float(v) for v in one(r"\bLINE_OPEN\s*= \{([^}]*)\}").split(",")) + (1.0,)
+panel = {}
+for g, text in BUTTONS:
+    x, y, w, h, pic, by, _ = AT[g]; k = Image.open(os.path.join(tex, button_picture(g))).width / 256 if pic.startswith("skill_") else 1       # (a skill drawn past its round is shown that much bigger: the round itself keeps its size)
+    panel[text] = {"x": x, "y": y, "w": round(w * k, 1), "h": round(h * k, 1), "icon": png(button_picture(g)), "text": WORDS.get(g, ""), "show": FIRST[by], "touch": g not in SCREEN.UNTOUCHED}
+    if g in SCREEN.WORDS: panel[text].update(words=True, font=SCREEN.WORDS[g], ink=INK)
+x, y, w = SCREEN.JOYSTICK; panel[JOY] = {"kind": "joystick", "x": x, "y": y, "size": w}
+ui_to_v2(tmp2, tmp2 + ".v2", panel, slim=True)
 os.remove(tmp2); tmp2 += ".v2"
 
 zin = zipfile.ZipFile(tmp2); files = {k: zin.read(k) for k in zin.namelist()}; zin.close()
@@ -161,8 +177,8 @@ for c in data["saveObjectContainers"]:
         so.update(HIDDEN); gate_inputs(so, {"wave type": 0, "volume": 100, "pitch": 1}, {"volume": SOUND_LIMIT})
         so_md = so["mechanicData"]; md = json.loads(so_md) if isinstance(so_md, str) else so_md
         md[0]["activationInput"] = 0.0; so["mechanicData"] = json.dumps(md) if isinstance(so_md, str) else md; ns += 1
-assert nt == 2 and sorted(modes) == ["All", "Living"] and ns == len(SYNTHS) and nb == 1 + NHB and nq == NHB and nm == nc == np_ == nl == 1, (nt, modes, ns, nb, nq, nm, nc, np_, nl)
-files["Data"] = json.dumps(data).encode()
+assert nt == 2 and sorted(modes) == ["All", "Living"] and ns == len(SYNTHS) and nb == 1 + NHB and nq == NHB and nm == nc == nl == 1 and np_ == len(PADS), (nt, modes, ns, nb, nq, nm, nc, np_, nl)
+files["Data"] = json.dumps(data, separators=(",", ":")).encode()
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for k, v in files.items(): z.writestr(k, v)
 os.remove(tmp2)

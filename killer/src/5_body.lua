@@ -134,7 +134,7 @@ do
             return
         end
         if S.reach == 0 then
-            if not S.out or S.act or S.answerAt or S.next then Rc.wait = S.t; return end
+            if not S.out or S.act or S.next then Rc.wait = S.t; return end
             if S.t - Rc.wait < CONFIG.PUT_AFTER then return end
             begin(-1)
         elseif S.reach < 0 and S.act then S.reach = 0; return end

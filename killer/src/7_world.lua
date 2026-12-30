@@ -36,7 +36,8 @@ do
     local DEVPINS = nil
     local function isDeviceId(id)
         if not DEVPINS then
-            DEVPINS = { "living_trigger", "all_trigger", CONFIG.WALKER_INPUT, CONFIG.SPARE_INPUT, CONFIG.CHIP_INPUT, CONFIG.PAD_INPUT, CONFIG.LAMP_INPUT }
+            DEVPINS = { "living_trigger", "all_trigger", CONFIG.WALKER_INPUT, CONFIG.SPARE_INPUT, CONFIG.CHIP_INPUT, CONFIG.LAMP_INPUT }
+            for i = 1, seqLen(CONFIG.PAD_INPUTS) do DEVPINS[seqLen(DEVPINS) + 1] = CONFIG.PAD_INPUTS[i] end
             for i = 1, seqLen(CONFIG.SYNTH_INPUTS) do DEVPINS[seqLen(DEVPINS) + 1] = CONFIG.SYNTH_INPUTS[i] end
             for i = 1, seqLen(CONFIG.HITBOX) do
                 DEVPINS[seqLen(DEVPINS) + 1] = "hb" .. i
@@ -1445,44 +1446,77 @@ function K.arrived(requestId, first)
 end
 
 ---------------------------------------------------------------------
--- 18. YOUR PANEL: the joystick and the buttons (read through the game's UI controller)
+-- 18. YOUR PANEL: the joystick and the buttons (read through the game's UI controller). It is made of three: the biggest one in a save that is known to run has twelve things on it
 ---------------------------------------------------------------------
-local PAD = { els = nil, t = -99, dead = false, joy = nil }
+-- els: name of a thing -> its id; at: its id -> on which of the panels it is; got: this panel has been read
+local PAD = { els = {}, at = {}, got = {}, err = {}, t = -99, tries = 0, n = 0, bad = 0, all = false, mute = false, joy = nil }
 function K.padElements()
-    if PAD.els and (next(PAD.els) or S.t - PAD.t < 3) then return end
-    PAD.t, PAD.els, PAD.joy = S.t, {}, nil
+    if PAD.all or S.t - PAD.t < (PAD.tries < 20 and 0.25 or 3) then return end
+    PAD.t, PAD.tries = S.t, PAD.tries + 1
     local UI = uicontrol or UIControl
-    local id = devId(CONFIG.PAD_INPUT)
-    if not id or type(UI) ~= "table" or type(UI.getElements) ~= "function" then return end
-    local ok, list = pcall(UI.getElements, id)
-    if not ok or type(list) ~= "table" then return end
-    for i = 1, min(seqLen(list), 32) do
-        local v = list[i]
-        if type(v) == "string" then
-            local nm, typ, eid = string.match(v, "^([^|]*)|([^|]*)|([^|]*)")
-            if nm then
-                local key = (eid and eid ~= "") and eid or nm
-                PAD.els[string.upper(nm)] = key
-                local tl = string.lower((typ or "") .. " " .. nm)
-                if string.upper(nm) == CONFIG.JOY_NAME then PAD.joy = key
-                elseif string.find(tl, "joy", 1, true) or string.find(tl, "stick", 1, true) then PAD.joy = PAD.joy or key end
+    if type(UI) ~= "table" or type(UI.getElements) ~= "function" then return end
+    -- (one of them at a time, so that not everything falls into one step: the next one follows with the next step)
+    local missing, read = 0, false
+    for p = 1, seqLen(CONFIG.PAD_INPUTS) do
+        if not PAD.got[p] and read then missing = missing + 1
+        elseif not PAD.got[p] then
+            local id, ok, list = devId(CONFIG.PAD_INPUTS[p]), false, nil
+            if id then ok, list = pcall(UI.getElements, id) end
+            local n = (ok and type(list) == "table") and min(seqLen(list), 64) or 0
+            for i = 1, n do
+                local v = list[i]
+                if type(v) == "string" then
+                    local nm, typ, eid = string.match(v, "^([^|]*)|([^|]*)|([^|]*)")
+                    if nm then
+                        local key = (eid and eid ~= "") and eid or nm
+                        PAD.els[string.upper(nm)], PAD.at[key] = key, p
+                        local tl = string.lower((typ or "") .. " " .. nm)
+                        if string.upper(nm) == CONFIG.JOY_NAME then PAD.joy = key
+                        elseif string.find(tl, "joy", 1, true) or string.find(tl, "stick", 1, true) then PAD.joy = PAD.joy or key end
+                    end
+                end
             end
+            if n > 0 then PAD.got[p], PAD.n, read = true, PAD.n + n, true else missing = missing + 1 end
         end
     end
-    if not S.padTold then S.padTold = true; log("[Outis] your panel: " .. seqLen(list) .. " controls found") end
+    PAD.all = missing == 0
+    if read and not PAD.all then PAD.t = -99; return end
+    if PAD.all or PAD.tries == 20 then log("[Outis] your panel: " .. PAD.n .. " controls found" .. (PAD.all and "" or ", " .. missing .. " of its parts are missing")) end
 end
 function K.padValue(el, gate)
     local UI = uicontrol or UIControl
-    local id = devId(CONFIG.PAD_INPUT)
-    if PAD.dead or not el or not id or type(UI) ~= "table" or type(UI.getValue) ~= "function" then return nil end
+    local p = el and PAD.at[el]
+    local id = p and (PAD.err[p] or 0) < 5 and devId(CONFIG.PAD_INPUTS[p])
+    if not id or type(UI) ~= "table" or type(UI.getValue) ~= "function" then return nil end
     BUD.n = BUD.n + 1
     local ok, a, b = pcall(UI.getValue, id, el, gate)
-    if not ok then PAD.dead = true; log("[Outis] the panel cannot be read: controls off"); return nil end
+    if not ok then
+        PAD.err[p] = (PAD.err[p] or 0) + 1
+        if PAD.err[p] == 5 then log("[Outis] part " .. p .. " of your panel cannot be read: its buttons are off") end
+        return nil
+    end
+    if PAD.err[p] then PAD.err[p] = nil end
     return a, b
 end
+-- the script writes something on one of its things: a text, a colour, whether it is shown. (If the game doesn't take it five times it is left alone from then on)
+-- can this thing be written to? (the part of your panel it is on has been read, and the game has not refused it)
+function K.padHas(name) return PAD.els[CONFIG.BUTTON_NAMES[name]] ~= nil and not PAD.mute end
+function K.padMute() return PAD.mute and true or false end
+function K.padSet(name, gate, v)
+    local UI = uicontrol or UIControl
+    local el = PAD.els[CONFIG.BUTTON_NAMES[name]]
+    local id = el and not PAD.mute and devId(CONFIG.PAD_INPUTS[PAD.at[el]])
+    if not id or type(UI) ~= "table" or type(UI.setValue) ~= "function" then return false end
+    BUD.n = BUD.n + 1
+    local ok, why = pcall(UI.setValue, id, el, gate, v)
+    if ok and why ~= 0 and why ~= false then PAD.bad = 0; return true end          -- (0: the game says no)
+    PAD.bad = PAD.bad + 1
+    if PAD.bad == 1 then log("[Outis] the panel does not take \"" .. gate .. "\": " .. tostring(why)) end
+    PAD.mute = PAD.bad >= 5
+    return false
+end
 function K.pressed(name)
-    local el = PAD.els and PAD.els[CONFIG.BUTTON_NAMES[name]]
-    local v = K.padValue(el, "Button is down")
+    local v = K.padValue(PAD.els[CONFIG.BUTTON_NAMES[name]], "Button is down")
     local down = (fin(v) and v > 0.5) or v == true
     local was = S.buttons[name] == true
     S.buttons[name] = down

@@ -221,7 +221,10 @@ local S = {
     up = 0,                             -- how high he is above it in a leap of his own (metres; his block stays on the ground)
     walker = nil, hb = {}, hbHad = {}, req = {}, made = {},
     auto = CONFIG.START_AUTO, running = CONFIG.START_RUN, buttons = {}, jumpT = -99,
-    act = nil, cd = { attack = 0, answer = 0 },
+    act = nil, cd = { attack = 0 },
+    off = {},                           -- the weapons that are switched off in the debug window
+    yellow = nil,                       -- the weapon of the yellow skill
+    boost = false, window = CONFIG.START_DEBUG,          -- he has his power boost; the debug window is open
     usedT = -99,                        -- when he last did something with a weapon
     hidden = false,                     -- he himself cannot be seen (he shoots from one place to another)
     form = 1, gold = nil,               -- 2: he is in his golden form, and then gold is its fire
@@ -233,7 +236,7 @@ local S = {
     life = { roots = {}, objs = {}, n = 0, scanT = 0, trigSet = {} },
     gone = {}, trance = {},
     status = "loading", err = {}, runs = {}, hits = 0,
-    n = { cuts = 0, attacks = 0, answers = 0, golden = 0, rushes = 0, deaths = 0, revives = 0 }, taken = 0,
+    n = { cuts = 0, attacks = 0, kills = 0, golden = 0, rushes = 0, deaths = 0, revives = 0 }, taken = 0,
     accX = 0, calls = 0, pic = 0,       -- (pic counts every picture)
     body = 1,                           -- how much of him can be seen (0..1)
     spin = nil,                         -- he turns once all the way round
