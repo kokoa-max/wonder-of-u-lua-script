@@ -92,13 +92,15 @@ local CONFIG = {
     -- HIS WEAPONS --------------------------------------------------
     WEAPONS         = { 1, 2, 3, 4, 5, 6, 7, 8, 9 },        -- which of his weapons can come (never the same one twice in a row). While you play the debug window switches each of them off and on
     WEAPON_NAMES    = { "LANCE", "HATCHET", "STILETTO", "SWORD", "RAPIER", "HAMMER", "GREATSWORD", "WHIP", "SCYTHE" },        -- (on your screen)
-    MOVES           = { { 1 }, { 2, 10 }, { 3 }, { 4, 11 }, { 5 }, { 6 }, { 7 }, { 8 }, { 9 } },     -- the hatchet and the bastard sword have two moves each; one of them is taken by chance
-    --                  lance hatch. stil. bast. rapier hammer great. whip  scythe  hatchet 2, bastard sword 2
-    DAMAGE          = { 110,  90,   80,   140,  105,  165,  190,  85,   115,  95,   110 },
-    REACH           = { 2.85, 1.40, 1.95, 2.00, 2.10, 1.55, 2.55, 3.85, 2.30, 1.50, 1.95 },     -- how far it hits, from his middle
-    STAND           = { 1.90, 0.90, 1.40, 1.30, 1.30, 1.15, 1.65, 2.65, 0.95, 1.00, 1.20 },     -- how far from his target he stands when he strikes
-    THROW           = { { 15.0, 3.4 }, { 2.6, 7.6 }, { 4.2, 1.0 }, { 7.0, 4.4 }, { 4.6, 2.8 }, { 3.0, 9.0 }, { 4.4, -6.0 }, { -7.0, 1.8 }, { 6.4, 4.0 }, { 5.6, 2.8 }, { 4.8, 3.0 } },     -- how fast who he hits flies off (along his way, up)
-    HEAVY           = { true, false, false, true, false, true, true, false, true, false, false },    -- a hard hit: more blood, a big burst of fire, everything stands still for longer
+    -- EVERY WEAPON HAS TWO MOVES, the scythe has three. They take turns, so none of them looks the same twice in a row. (Take a number out, and that move never comes)
+    MOVES           = { { 1, 12 }, { 2, 10 }, { 3, 13 }, { 4, 11 }, { 5, 14 }, { 6, 15 }, { 7, 16 }, { 8, 17 }, { 9, 18, 19 } },
+    --                  lance hatch. stil. bast. rapier hammer great. whip  scythe  | the other move of: hatchet, bastard sword, lance, stiletto, rapier, hammer, greatsword, whip, scythe, and the scythe's third
+    DAMAGE          = { 110,  90,   80,   140,  105,  165,  190,  85,   115,  95,   110,  115,  100,  115,  160,  195,  110,  120,  115 },
+    REACH           = { 2.85, 1.40, 1.95, 2.00, 2.10, 1.55, 2.55, 3.85, 2.30, 1.50, 1.95, 2.50, 2.05, 2.10, 1.90, 2.50, 3.85, 2.30, 2.00 },     -- how far it hits, from his middle
+    STAND           = { 1.90, 0.90, 1.40, 1.30, 1.30, 1.15, 1.65, 2.65, 0.95, 1.00, 1.20, 1.45, 1.40, 1.30, 1.25, 1.55, 2.65, 1.40, 1.20 },     -- how far from his target he stands when he strikes
+    THROW           = { { 15.0, 3.4 }, { 2.6, 7.6 }, { 4.2, 1.0 }, { 7.0, 4.4 }, { 4.6, 2.8 }, { 3.0, 9.0 }, { 4.4, -6.0 }, { -7.0, 1.8 }, { 6.4, 4.0 }, { 5.6, 2.8 }, { 4.8, 3.0 },
+                        { 3.0, -9.0 }, { 6.0, 1.6 }, { 5.2, 3.0 }, { 2.4, 9.5 }, { 4.2, 5.0 }, { -1.5, -9.0 }, { -3.6, 1.6 }, { 3.4, 4.6 } },     -- how fast who he hits flies off (along his way, up)
+    HEAVY           = { true, false, false, true, false, true, true, false, true, false, false, true, false, false, true, true, false, true, false },    -- a hard hit: more blood, a big burst of fire, everything stands still for longer
     HAMMER_WIDE     = 1.9,              -- the hammer: so far to both sides of where it lands everybody is hit
     LEAP            = 1.15,             -- ...and so high he leaps with it
     WHIP_HOLDS      = 0.45,             -- the whip keeps who it caught for so long, while it pulls
@@ -390,7 +392,7 @@ local CONFIG = {
         { "veil1", "veil1", 5991, 1 }, { "veil2", "veil2", 5990, 1 }, { "veil3", "veil3", 5989, 1 }, { "veil4", "veil4", 5988, 1 }, { "veil5", "veil5", 5987, 1 },         -- (the curtain of smoke, in front of him)
         { "ringF", "ringF", 6140, 1 }, { "shock", "shock", 6150, 2 },
         -- (the big lights and the chips of light lie behind him and his weapon, so that both stand out dark against them)
-        { "cutM", "cutM", 5550, 1 }, { "blast", "blast", 5570, 1 }, { "split", "split", 5580, 1 }, { "thrust", "thrust", 5590, 2 }, { "cutA", "cutA", 5610, 2 }, { "cutB", "cutB", 5630, 1 },
+        { "cutM", "cutM", 5550, 1 }, { "blast", "blast", 5570, 1 }, { "split", "split", 5580, 1 }, { "jab", "jab", 5784, 3 }, { "thrust", "thrust", 5590, 2 }, { "cutA", "cutA", 5610, 2 }, { "cutB", "cutB", 5630, 1 },
         { "bolt", "bolt", 5640, 1 }, { "sparks", "sparks", 6220, 2 }, { "glow", "glow", 5475, 1 }, { "needle", "needle", 6260, 2 }, { "star", "star", 6280, 2 },
         { "mark", "mark", 6300, 1 }, { "giant", "giant", 6310, 1 },
         { "say1", "say1", 6320, 1 }, { "say2", "say2", 6330, 1 }, { "say3", "say3", 6340, 1 }, { "say4", "say4", 6350, 1 }, { "say5", "say5", 6360, 1 }, { "say6", "say6", 6370, 1 }, { "say7", "say7", 6380, 1 }, { "say8", "say8", 6390, 1 },

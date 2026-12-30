@@ -29,7 +29,7 @@ def mix(a, b, t):
     return o
 def free(d):
     """his far hand is open when it has nothing to do: not on the weapon, not in his pocket, no fist (1; -1 = the thumb on the other side; 0 = closed)"""
-    return d.get("open", 1 if "other" in d and not ("on" in d or "pic" in d or d.get("fist") or tuple(d["other"]) == (6, 13)) else 0)
+    return d.get("open", 1 if "other" in d and not "both" in d and not ("on" in d or "pic" in d or d.get("fist") or tuple(d["other"]) == (6, 13)) else 0)
 def make(d):
     """d = one entry of POSES -> all angles"""
     l = d.get("lean", 0); spine = dict(waist=-l * .62, belly=-l * .22, chest=-l * .16, head=l * d.get("look", .85) + d.get("nod", 0))        # lean = degrees he bends forward; his head keeps looking ahead
@@ -39,6 +39,7 @@ def make(d):
     elif "other" in d: p = bend(p, d["other"], True, d.get("fhand", 0))
     if "farm" in d: p["farm"], p["ffore"], p["fhand"], p["fshort"] = d["farm"]        # his far arm given as angles: upper arm, forearm, hand, and how much shorter the forearm is seen
     if "narm" in d: p["arm"], p["fore"], p["hand"], p["nshort"] = d["narm"]           # the same for his near arm
+    if "both" in d: a = to(d["aim"]); (w, r) = rig.solve(p)["hand"]; g = add(w, rot(sub(J["grip"], J["wrist"]), r)); p = bend(p, (g[0] - p.get("x", 0) - a[0] * d["both"], g[1] - p.get("y", 0) - a[1] * d["both"]), True, d.get("fhand", 0))      # both hands on the handle: the other one so far behind the first
     for k in ("aim", "turn", "over", "behind", "open", "pocket", "nohead", "inside", "nopen", "reach"): p[k] = d.get(k, 0)      # inside = 1: the handle is in his breast pocket, not in his hand. nopen = 1: his near hand is open too
     p["open"] = free(d)
     return p

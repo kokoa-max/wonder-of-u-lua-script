@@ -74,10 +74,20 @@ do
         local q = new(kind, T + hold + fade, wait)
         if not q then return end
         q.x, q.y, q.dir, q.b0, q.b1, q.T, q.hold, q.fade, q.r, q.al, q.left, q.wx = x, y, dir, b0, b1, T, hold, max(0.01, fade), r, al or 1, (b1 > b0) == (dir > 0), nil
+        q.n = nil
         return q
     end
     local function arcStep(q, age)
         local E = EFFECT[q.kind]
+        if q.n then                                         -- (a wheel: he rolls over in the air. Its head is always at the tip of his weapon n, its middle in the middle of his body)
+            local mx, my = K.W(0, S.flip and S.flip.h or 118)
+            local tx, ty = K.onWeapon(q.n, 1)
+            tx, ty = tx - mx, ty - my
+            local m = clamp(sqrt(tx * tx + ty * ty), 1.2, 3.2) / E.r
+            local r, g, b = cool(q, 0)
+            pin(q, mx, my, atan2(ty, tx) / D2R - (q.left and E.head or 180 - E.head), q.left and m or -m, m, r, g, b, q.al * clamp(age / 0.05, 0, 1) * (1 - clamp((age - q.T) / q.fade, 0, 1)))
+            return
+        end
         local k = K.swing(clamp(age / q.T, 0, 1))
         if k < 0.5 then return end                          -- (it comes when the weapon is well on its way: before that it would lie behind his back)
         local b = lerp(q.b0, q.b1, k)
@@ -155,6 +165,19 @@ do
         local a = q.a * D2R
         local go = 0.35 * out(z)                            -- (the splinters fly on a little)
         pin(q, q.x + cos(a) * go, q.y + sin(a) * go, q.a, q.len / EFFECT.split.long, PXM * q.k * q.flip * lerp(1, 0.55, z), r, g, b, 1 - z ^ 2.4)
+    end
+
+    -- THE ARMS OF THE BARRAGE: his forearm with the stiletto, torn off in lines of speed (tools/jab.py; two of its pixels are one of his). (x, y) = his shoulder, up = degrees above the ground (90 = level)
+    function K.jabAt(x, y, dir, aim, life)
+        if not (fin(x) and fin(y)) then return end
+        local q = new("jab", life)
+        if q then q.x, q.y, q.dir, q.a, q.i = x, y, dir, (aim - 90) * dir, rand(0.16, 0.30) end
+    end
+    function STEP.jab(q, age)
+        local k = age / q.life
+        local a, go = q.a * D2R, q.i + 0.10 * out(k)        -- (it still flies a little)
+        local B = q.blue and CONFIG.WEAPON_BLUE
+        pin(q, q.x + cos(a) * go * q.dir, q.y + sin(a) * go * q.dir, q.a, PXM / 2 * q.dir, PXM / 2, B and B[1] or 1, B and B[2] or 1, B and B[3] or 1, 1 - k ^ 3)
     end
 
     -- THE STAR on the one he hit. size = metres from one point to the other

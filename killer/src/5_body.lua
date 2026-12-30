@@ -15,10 +15,10 @@ do
     local function way(a, b) return boneAngle(a[1], a[2], b[1], b[2]) end
     local THIGH0, SHIN0, LEG0 = way(RS.leg, RS.knee), way(RS.knee, RS.ankle), way(RS.leg, RS.ankle)
     -- everything a pose consists of, and how quickly he goes there (0..1 in 1/60 s)
-    local CHAN = { "drop", "lean", "look", "arm", "fore", "hand", "farm", "ffore", "fhand", "aim", "f1x", "f1y", "f1p", "f2x", "f2y", "f2p", "fshort", "nshort", "deep", "hx" }
-    local POSED = 18                                    -- (the first 18 stand in the poses of 2_shapes.lua)
+    local CHAN = { "drop", "lean", "look", "arm", "fore", "hand", "farm", "ffore", "fhand", "aim", "f1x", "f1y", "f1p", "f2x", "f2y", "f2p", "fshort", "nshort", "flat", "deep", "hx" }
+    local POSED = 19                                    -- (the first 19 stand in the poses of 2_shapes.lua)
     local RATE = { drop = 0.26, lean = 0.24, look = 0.22, arm = 0.28, fore = 0.28, hand = 0.28, farm = 0.28, ffore = 0.28, fhand = 0.28, aim = 0.28,
-                   f1x = 0.32, f1y = 0.32, f1p = 0.32, f2x = 0.32, f2y = 0.32, f2p = 0.32, fshort = 0.28, nshort = 0.28, deep = 0.30, hx = 0.32 }
+                   f1x = 0.32, f1y = 0.32, f1p = 0.32, f2x = 0.32, f2y = 0.32, f2p = 0.32, fshort = 0.28, nshort = 0.28, flat = 0.28, deep = 0.30, hx = 0.32 }
     -- what else a pose says (yes, no or a kind): the forearm in front of his chest, which way he is turned, in which hand the weapon is ... (see 2_shapes.lua)
     local FLAG = { "over", "behind", "low", "turn", "open", "pocket", "view", "swap", "round", "toe", "toes", "nape" }
     local FLAGS = 12
@@ -93,7 +93,7 @@ do
         W.q = W.q + (clamp((av - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1) - W.q) * perTick(0.15, dt)
         T.lean, T.drop, T.look = 0.4 * sin(S.t * 1.5), 0, CONFIG.LOOK        -- (his breath: only his chest moves, never his hips)
         T.arm, T.fore, T.hand, T.farm, T.ffore, T.fhand, T.deep, T.aim = 0, 0, 0, 0, 0, 0, 0, 45           -- (the handle goes with his hand: 45 degrees down as he stands)
-        T.f1x, T.f1y, T.f1p, T.f2x, T.f2y, T.f2p, T.fshort, T.nshort, T.hx = 0, 0, 0, 0, 0, 0, 0, 0, 0
+        T.f1x, T.f1y, T.f1p, T.f2x, T.f2y, T.f2p, T.fshort, T.nshort, T.flat, T.hx = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
         K.flags(); T.reach = nil
         T.quick, T.snap = 1 + 1.6 * W.w, false
         idlePose()
@@ -363,8 +363,13 @@ do
         x = x - F.px
         return F.px + F.dx + x * F.c + y * F.s, F.dy - x * F.s + y * F.c
     end
+    -- A SOMERSAULT: all of him, with the weapon, is turned about the middle of his body. S.flip = { a = how far (degrees, forward), c, s = its cosine and sine, h = how high above his feet that middle is }
+    function K.flipped(x, y) local F = S.flip; y = y - F.h; return x * F.c + y * F.s, F.h - x * F.s + y * F.c end
     -- a point of his body in the world
-    function K.W(x, y) return S.A.x + (S.fs < 0 and -1 or 1) * x * PXM, S.A.y + S.up + y * PXM end
+    function K.W(x, y)
+        if S.flip then x, y = K.flipped(x, y) end
+        return S.A.x + (S.fs < 0 and -1 or 1) * x * PXM, S.A.y + S.up + y * PXM
+    end
     -- a point of his weapon in the world: u = how far out of the handle (0 = its opening, 1 = the tip of the weapon n)
     function K.onWeapon(n, u)
         local L = WEAPON[n] and WEAPON[n].reach * u * S.wp.lx or 0
@@ -430,7 +435,8 @@ do
     end
     -- a picture with its middle at (x, y) of his body, turned by rot. along: it is a long thing that lies along its picture (a weapon)
     local function lay(c, x, y, rot, wide, long, along)
-        if S.fell then x, y = K.fallen(x, y); rot = rot - S.fell.a end
+        if S.fell then x, y = K.fallen(x, y); rot = rot - S.fell.a
+        elseif S.flip then x, y = K.flipped(x, y); rot = rot - S.flip.a end
         local fs, f = S.fs, (S.fs < 0) and -1 or 1
         if fs * fs < 0.99 then
             -- (he turns round like a card: everything gets narrower from left to right, however the picture itself is turned)
@@ -519,7 +525,7 @@ do
         -- (its sharp side is on the lower side of its picture; turned over it is on the other one)
         local up = T.turn and -1 or 1
         stretchStep()
-        local lx, ly, d, z = Q.lx, Q.ly, 1, Q.form or 1
+        local lx, ly, d, z = Q.lx, Q.ly * (1 - (P.flat or 0)), 1, Q.form or 1            -- (on its flat side it is seen narrower)
         if z < 1 then
             -- THE LIQUID SHOOTS OUT OF THE HANDLE as a thin black jet, a little too far, then it swells to its width and gets its own colours. (Flowing back it is the same the other way round)
             local e = 1 - (1 - clamp(z / 0.5, 0, 1)) ^ 3

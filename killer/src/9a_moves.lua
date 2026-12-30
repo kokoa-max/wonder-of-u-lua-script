@@ -172,8 +172,15 @@ do
         if not R or R.gone or not x then return end
         local mx, my = cos(ang * D2R), sin(ang * D2R)
         K.hurtBody(R, dmg * S.F.dmg, not heavy)
-        K.hitBy(R, dmg * S.F.dmg, S.act and S.act.n)        -- (his mission counts his hits)
-        if push then throw(R, dir * push[1], push[2]) end
+        K.hitBy(R, dmg * S.F.dmg, not S.small and S.act and S.act.n or nil)        -- (his mission counts his hits)
+        if S.pin then K.hold(R, S.pin) elseif push then throw(R, dir * push[1], push[2]) end
+        if S.small then                                     -- (one of many quick stabs: a small star, a few drops)
+            if nth == 1 then S.hitX, S.hitY, S.hitR = x, y, R; K.star(x + rand(-0.08, 0.16), y + rand(-0.28, 0.28), rand(0.55, 0.85), 0.07) end
+            if nth <= 2 then K.bleed(x, y, 1, (mx >= 0) and 1 or -1, 0.9); K.gore(x, y, rand(0.7, 0.85), ang) end
+            if R == S.mark then S.markHit = S.t end
+            S.n.cuts = S.n.cuts + 1
+            return
+        end
         if S.clean then                                     -- (the very last cut is all light: only a few drops)
             if nth <= 2 then K.bleed(x, y, 2, (mx >= 0) and 1 or -1, 1.3); K.bladeFire(x - mx, y - my, x, y, true, CONFIG.BLADE) end
             if R == S.mark then S.markHit = S.t end
@@ -214,6 +221,13 @@ do
             K.sparkAt(O.x, O.y, 1.2)
         end
         return done, no
+    end
+    -- the living nearest to him between cx - hw and cx + hw
+    function K.nearestIn(cx, hw)
+        local hits, n = bodiesIn(cx, S.A.y + 1.1, hw, 0.9, 6)
+        local V
+        for i = 1, n do if not V or abs(hits[i].x - S.A.x) < abs(V.x - S.A.x) then V = hits[i].R end end
+        return V
     end
     -- he keeps pulling somebody to him (the whip)
     function K.pull(R, dir, v)
@@ -312,12 +326,22 @@ do
         { wind = 0.18, swing = 0.22, bite = 0.45, stay = 0.50, stop = 0.10, high = 1.15, ang = 8 },                                             -- scythe
         { wind = 0.16, swing = 0.09, bite = 0.62, stay = 0.58, stop = 0.08, high = 1.10, ang = -60, b0 = 203, b1 = 66, r = 1.31, cx = 0.24, cy = 1.18, tall = 2.6 },                -- hatchet, the other move
         { wind = 0.14, swing = 0.11, bite = 0.55, stay = 0.52, stop = 0.09, high = 0.95, ang = 58, b0 = 64, b1 = 248, r = 2.03, cx = -0.10, cy = 1.12, tall = 2.8 },                -- bastard sword, the other move
+        -- the moves that are rows of beats (24b). far = how far from his target he gets ready (without it: a step away); through = he shoots through it, so he needs the room for that; leap = he comes through the air
+        { wind = 0.24, stay = 0.56, stop = 0.15, high = 0.75, ang = -34, far = 4.4, leap = true },                      -- 12: lance, the other move
+        { wind = 0.20, stay = 0.54, stop = 0.09, high = 1.06, ang = 0 },                                                -- 13: stiletto, the barrage
+        { wind = 0.22, stay = 0.60, stop = 0.09, high = 1.10, ang = 0, far = 2.7, through = true },                     -- 14: rapier, there and back
+        { wind = 0.18, stay = 0.56, stop = 0.14, high = 1.05, ang = 76, tall = 2.8, far = 2.6, leap = true },           -- 15: hammer, upwards
+        { wind = 0.22, stay = 0.64, stop = 0.17, high = 0.90, ang = -66, tall = 3.2, far = 3.7, leap = true },          -- 16: greatsword, the wheel
+        { wind = 0.20, stay = 0.56, stop = 0.07, high = 1.10, ang = -60, far = 2.65 },                                  -- 17: whip, three lashes
+        { wind = 0.20, stay = 0.58, stop = 0.12, high = 1.00, ang = -118, tall = 3.0, far = 2.6, leap = true },         -- 18: scythe, down before him
+        { wind = 0.18, stay = 0.58, stop = 0.11, high = 0.95, ang = 24, far = 2.7, through = true },                    -- 19: scythe, through it
     }
+    K.MOVE = MOVE
     -- HOW THE WEAPON IS DRAWN OUT in the strike: { along itself, across }. A stab makes it long and thin, a swing longer and wider (0.4 = 40 % more)
     local PULL = { { 0.42, -0.22 }, { 0.30, 0.42 }, { 0.62, -0.25 }, { 0.20, 0.60 }, { 0.58, -0.22 }, { 0.24, 0.16 }, { 0.18, 0.46 }, { 0.16, 0.9 }, { 0.14, 0.12 }, { 0.32, 0.42 }, { 0.24, 0.60 } }
     -- READY: the pose in which he stands while the liquid takes its shape; HOLD: the one in which he waits, dead still, right before he strikes
     local READY, HOLD = {}, {}
-    for m = 1, 11 do READY[m] = POSE[m].carry or POSE[m].wind; HOLD[m] = READY[m] end
+    for m = 1, seqLen(MOVE) do READY[m] = POSE[m].carry or POSE[m].wind; HOLD[m] = (m > 11) and POSE[m].wind or READY[m] end
     HOLD[5], HOLD[8] = POSE[5].wind, POSE[8].wind
     local STILL = { arm = 24, fore = 58, aim = 108 }        -- (so he holds the handle out in front of him as soon as it is out of his pocket; then he tosses it over to his other hand)
     local TOSS = { t0 = 0, T = 1 }
@@ -360,6 +384,16 @@ do
     end
     local function pressed(A) local n = S.next; return n ~= nil and not A.gold and not A.list and CONFIG.SKILLS[n] ~= nil and not great(n) and not K.locked(n) end
     local function goesOn(A) return A.gold or A.count < A.most or pressed(A) end
+    K.goesOn = goesOn
+    -- WHICH OF THE MOVES OF A WEAPON: they take turns (the first one by chance), so it never looks the same twice in a row
+    local TURN = {}
+    local function moveOf(n)
+        local L = CONFIG.MOVES[n]
+        local k = L and seqLen(L) or 0
+        if k < 1 then return n end
+        TURN[n] = TURN[n] and TURN[n] % k + 1 or math.random(k)
+        return MOVE[L[TURN[n]]] and L[TURN[n]] or n
+    end
     -- THE DRAW: any of his weapons, but as long as there are some he has not used yet it is one of those (so five short skills at most, and the red one is ready). After that it works like a
     -- pack of cards: a weapon that was drawn stays out until all the others had their turn, and none comes twice in the same row.
     -- (A.gold: the red skill in his golden form. There the scythe is kept for the end, so its eight attacks show the eight other weapons)
@@ -429,10 +463,7 @@ do
         -- (the weapon he has in his hand already, once more: it keeps its shape. Any other one flows back first)
         A.same = S.wp.st > 0 and S.wp.n == A.n and (S.wp.form or 1) >= 1
         A.old = (S.wp.st > 0 and not A.same) and S.wp.n or nil
-        local L = CONFIG.MOVES[A.n]
-        local k = L and max(1, seqLen(L)) or 1
-        A.m = L and L[A.same and (A.count - 1) % k + 1 or math.random(k)] or A.n
-        if not MOVE[A.m] then A.m = A.n end
+        A.m = moveOf(A.n)
         A.T, A.placed, A.pourT, A.backT = T, false, nil, nil
         if A.gold then A.R = K.other() elseif not A.list or not A.R or A.R.gone or A.R.dead then A.R = K.target() end      -- (for each weapon anew: the nearest one)
         if A.R and A.R.x and not A.R.gone then S.face = (A.R.x >= S.A.x) and 1 or -1 end
@@ -483,9 +514,9 @@ do
     function K.endAct()
         S.act, S.hidden, S.up, S.body, S.shade, S.spin = nil, false, 0, 1, 1, nil
         S.behind, S.blank, S.clean = false, false, false
-        S.aged, S.slide = nil, nil
+        S.aged, S.slide, S.flip = nil, nil, nil
         S.toss, S.finish = nil, nil
-        S.wp.st = 0
+        S.wp.st, S.wp.px, S.wp.py = 0, 0, 0
         K.stretch(0, 0)
         S.usedT = S.t
         K.pace()
@@ -552,15 +583,16 @@ do
     end
     -- everything he hits: the sound, the moment in which all stands still, the camera that jumps nearer
     -- (last: the last blow of a row. It is the hardest one: everything stands still for longer, a ring of pressed air bursts off, the ground trembles, and who it hits flies furthest)
-    local function felt(A, M, heavy, last_)
+    -- (k: so much of it, a blow in the middle of a move is a smaller one; ang: the way the weapon goes, if it isn't the one of the move)
+    local function felt(A, M, heavy, last_, k_, ang)
         local big_ = heavy or last_
         playCues(last_ and CONFIG.CUE_FINISH or heavy and CONFIG.CUE_SLAM or CONFIG.CUE_BITE)
-        local stop = M.stop * (last_ and CONFIG.FINISH[2] or (A.gold and not heavy) and 0.7 or 1)
+        local stop = M.stop * (last_ and CONFIG.FINISH[2] or (A.gold and not heavy) and 0.7 or 1) * (k_ or 1)
         K.hitStop(stop)
         K.shake(last_ and 0.22 or heavy and 0.16 or 0.08, last_ and 0.40 or heavy and 0.30 or 0.18)
         local N, x, y = CONFIG.PUNCH_NEAR, S.hitX or S.A.x, S.hitY or S.A.y + 1.1
         K.punch(x, y, (big_ and N[2] or A.gold and N[3] or N[1]) + (last_ and 0.14 or 0), (big_ and 0.10 or 0.05) + stop)
-        local w, k = M.ang * D2R, last_ and 0.36 or heavy and 0.27 or 0.12
+        local w, k = (ang or M.ang) * D2R, last_ and 0.36 or heavy and 0.27 or 0.12
         K.kick(A.dir * cos(w) * k, sin(w) * k)
         if last_ then
             K.shockAt(x + A.dir * 0.3, y, 2.6, A.dir, 0.36, A.dir * 2.0)
@@ -575,6 +607,7 @@ do
         Ec.n, Ec.t, Ec.R, Ec.d, Ec.dmg = CONFIG.BOOST_CUTS, S.t + 0.045, R, A.dir, dmg * CONFIG.BOOST_SHARE * S.F.dmg
         Ec.a, Ec.round = rand(28, 62), m == 1 or m == 3 or m == 5 or m == 8
     end
+    K.felt, K.echo = felt, echo
     function K.echoStep()
         if Ec.n <= 0 or S.t < Ec.t then return end
         Ec.n, Ec.t = Ec.n - 1, S.t + 0.055
@@ -647,9 +680,10 @@ do
         if vx and abs(vx) > 1.0 then x = x + clamp(vx * t, -3, 3) end
         return x, y
     end
+    K.ahead = ahead
     -- HOW FAR FROM IT HE GETS READY: a step further away than where he strikes. (The rapier and the sword's other move go right through it, the hammer leaps, the whip is long enough)
     local function wanted(m)
-        if m == 5 or m == 11 then return 2.7 elseif m == 6 then return 3.0 elseif m == 8 then return CONFIG.STAND[8] end
+        if MOVE[m].far then return MOVE[m].far elseif m == 5 or m == 11 then return 2.7 elseif m == 6 then return 3.0 elseif m == 8 then return CONFIG.STAND[8] end
         return CONFIG.STAND[m] + CONFIG.STEP_IN
     end
     -- he shoots off as a pale streak
@@ -710,6 +744,8 @@ do
         A.x0, A.x1, A.V = x0, x0, nil
         if x and abs(x - x0) > 11 then x = nil end
         if x and (x - x0) * d < -0.3 then d = -d; A.dir, A.look = d, d; K.turnNow(d) end      -- (it has got past him)
+        if MOVE[m].leap then return end                     -- (he comes with his first beat)
+        local pass = m == 5 or m == 11 or MOVE[m].through
         if m == 6 then
             -- the leap: over the last metres, and the hammer comes down with him
             local y_ = R and not R.gone and x and ahead(R, 0.38) or nil
@@ -723,9 +759,9 @@ do
         end
         local near = x and (x - x0) * d or nil
         local x1 = x0
-        if not x then x1 = (m == 5 or m == 11 or m == 8) and x0 or x0 + d * 0.9
-        elseif m == 5 or m == 11 then if near < 1.0 or near > 4.5 then x1 = x - d * 2.5 end
-        elseif m == 8 then if near < 1.2 or near > CONFIG.STAND[8] + 0.6 then x1 = x - d * CONFIG.STAND[8] end
+        if not x then x1 = (pass or m == 8 or m == 17) and x0 or x0 + d * 0.9
+        elseif pass then if near < 1.0 or near > 4.5 then x1 = x - d * 2.5 end
+        elseif m == 8 or m == 17 then if near < 1.2 or near > CONFIG.STAND[m] + 0.6 then x1 = x - d * CONFIG.STAND[m] end
         else x1 = x - d * CONFIG.STAND[m] end
         x1 = K.freeSpot(x1, -d)
         local far = abs(x1 - x0)
@@ -804,7 +840,7 @@ do
             local R = A.R
             if q >= wind and not (R and R.y and not R.gone and R.y - S.A.y > 2.3 and q < wind + CONFIG.WAIT_FALL * fast) then phase(A, "go"); K.whirlEnd(); go(A) end
         elseif A.p == "go" then
-            K.pose(P1.wind); T.quick = 9
+            K.pose(P1.wind or HOLD[m]); T.quick = 9
             if m == 6 then
                 local k = clamp((S.t - A.hop0) / A.hop, 0, 1)
                 S.up = CONFIG.LEAP * 4 * k * (1 - k)
@@ -816,8 +852,11 @@ do
                 if not S.hidden then local c = abs(sin(P.aim * D2R)); K.stretch(0.22 * c * c, 0.30 * (1 - c * c), true) end
                 return
             end
-            if S.hidden then there(A, P1.wind) end
-            if q >= 0.035 then phase(A, "swing") end
+            if S.hidden then there(A, P1.wind or HOLD[m]) end
+            if q >= 0.035 or M.leap then
+                if K.ROW[m] then phase(A, "row"); A.beat = 1; use(A); K.rowStep(A, K.ROW[m], P1, fast) else phase(A, "swing") end
+            end
+        elseif A.p == "row" then K.rowStep(A, K.ROW[m], P1, fast)
         elseif A.p == "swing" then
             local TT = (m == 6) and A.hop * 0.30 * fast or M.swing
             local k = clamp(q / TT, 0, 1)
@@ -865,7 +904,7 @@ do
                     if not K.pull(A.V, A.dir, CONFIG.THROW[8][1]) then A.V = nil end
                 end
                 W.st = (q < 0.14) and 2 or 1
-            end
+            elseif m == 17 then W.st = (q < 0.20) and 2 or 1 end
             if (A.gold and A.count < A.most) or (not A.gold and goesOn(A)) then
                 if q > (S.boost and CONFIG.BOOST_NEXT or A.gold and 0.18 or CONFIG.NEXT_AFTER) then
                     if A.count >= A.most and pressed(A) then goOn(A) end

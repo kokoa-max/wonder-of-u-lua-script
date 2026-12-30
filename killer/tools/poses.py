@@ -109,14 +109,52 @@ MOVES = {
     9: dict(wind=dict(wide(35, -2, 1), view=-1, nape=1, look=1, narm=(112, 62, 0, 0), aim=246, farm=(-170, 0, 0, 0), fist=1, turn=1),
             hit=side(BLADE, **wide(38, -4, 1), narm=(-84, 0, 0, 0), aim=-102, farm=(80, 4, -20, 0), open=1, fist=0, turn=1), arc=0),
 }
-def weapon(move): return int(str(move).strip("b"))      # "2b" = the second move of weapon 2
+# THE USER'S FIVE NEW PICTURES OF POSES (two of them came upside down: his soles stand flat on the ground in them, so they are turned the right way up)
+STABS = dict(step(36, 70, 14, 1), view=-1, look=.9, narm=(92, 0, 0, 0), aim=90, farm=(-81, -75, 0, 0), fist=1)                                # the barrage: a deep step, seen from behind, the arm with the weapon stretched out level and there several times over, the other one drawn up behind him
+BOTH = dict(step(30, 70, 22), view=2, over=1, look=.8, narm=(-9, 2, 0, 0), aim=67, both=8, fist=1)                               # bent forward over the front knee, both hands on the handle low before him, the blade down to the ground ahead
+AIMED = dict(wide(35, 18), view=2, look=.75, narm=(-85, 85, 0, .8), aim=88, farm=(-4, 80, 20, 0), fist=1)                                     # legs wide, bent forward, the weapon drawn back level at the height of his shoulder, his other fist before him
+REAPED = dict(wide(39, -8), view=-2, look=1, narm=(46, 4, 0, .45), aim=79, farm=(-78, -92, 0, .3), fist=1, flat=.46)                           # half turned away, one arm down to the front, the scythe lies low before him on its flat side, its other end comes out behind his back
+CARRIED = dict(step(36, 80, -3), view=2, look=1, narm=(-75, -2, 0, 0), aim=-75, farm=(78, 102, 0, .5), fist=1, layer="head")                   # chest to us, the arm stretched far back, the blade high behind him, the shaft goes on behind his shoulders and his other fist holds its end before his face
+# THE OTHER MOVES: every one is a row of poses. (name, pose, way): way = the way his arm goes to it from the pose before (like arc: 1 = forwards and up, -1 = over his head and down in front of him, 0 = the short one)
+AIR = dict(front=(34, -30, 46), back=(-36, -52, 30))                                                                                          # both feet off the ground, one knee pulled up
+ROWS = {
+    # 1 lance, the other move: up into the air, and down on the target like a hawk, the lance ahead of him
+    "1b": [("carry", AIMED, 0), ("up", dict(AIR, drop=-6, lean=14, view=-2, swap=1, look=.6, narm=(-58, 128, 0, .1), aim=54, farm=(64, 10, 0, 0), fist=1), 0),
+           ("hit", dict(step(40, 78, 26, 1), view=-1, look=.7, narm=(76, 0, 0, 0), aim=58, farm=(-118, -30, 0, 0), fist=1), 0)],
+    # 3 stiletto, the other move: the barrage of the user's first picture. Drawn back, then stab after stab, high and low; the last one with his whole body
+    "3b": [("carry", BLADE, 0), ("wind", AIMED, 0), ("back", side(STABS, narm=(-40, 118, 0, .25), aim=88, lean=8), 0), ("mid", STABS, 0), ("top", side(STABS, narm=(112, -8, 0, 0), aim=97, lean=11), 0), ("low", side(STABS, narm=(72, 6, 0, 0), aim=81, lean=18), 0),
+           ("draw", side(AIMED, **wide(37, 8), narm=(-100, 100, 0, .6)), 0), ("hit", side(THRUST, **step(42, 80, 16, 1), farm=(-104, -40, 0, 0)), 0)],
+    # 5 rapier, the other move: through the target and back and through it again; then he stands there and salutes
+    "5b": [("carry", dict(A(6), toes=1, view=2, look=1, lean=0, narm=(50, 96, 0, .1), aim=176, farm=(-26, -52, 0, .3), fist=1), 0), ("wind", AIMED, 0), ("hit", side(THRUST, **step(40, 78, 12, 1), farm=(-100, -50, 0, 0)), 0),
+           ("again", side(THRUST, **step(44, 82, 24, 1), narm=(84, 0, 0, 0), aim=84, farm=(-112, -24, 0, 0)), 0), ("stay", dict(A(6), toes=1, view=2, look=1, lean=-2, narm=(50, 96, 0, .1), aim=176, farm=(-26, -52, 0, .3), fist=1), 0)],
+    # 6 hammer, the other move: from high behind him down along the ground and up: whoever stands there flies
+    "6b": [("carry", DRAG, 0), ("wind", side(RAISED, **wide(33, -6, 1), nape=0, look=.9, narm=(-124, -8, 0, 0), aim=-136, farm=(74, 46, 0, 0), swap=1), 0), ("low", side(SMASH, **wide(37, 10), narm=(14, 58, 0, 0), aim=74, farm=(-60, -20, 0, 0), look=.6), 1),
+           ("hit", dict(wide(29, -14, 1), view=-2, swap=1, look=.6, narm=(126, 6, 0, 0), aim=142, farm=(-70, -20, 0, 0), fist=1), 1)],
+    # 7 greatsword, the other move: he rolls over in the air, the sword goes round with him like a wheel; it comes down with both hands (the user's second picture)
+    "7b": [("carry", side(BOTH, **step(26, 60, 16), narm=(-46, 8, 0, 0), aim=-64, look=1), 0), ("roll", dict(drop=2, front=(20, -10, 62), back=(-6, -30, 54), lean=30, view=2, over=1, look=.2, narm=(126, 4, 0, 0), aim=150, both=8, fist=1), 1),
+           ("hit", BOTH, -1)],
+    # 8 whip, the other move: lash after lash onto the target, from above, from below, from above again
+    "8b": [("carry", MOVES[8]["wind"], 0), ("wind", side(BLADE, **wide(31, -14, 1), narm=(-150, -10, 0, 0), aim=-120, farm=(80, 10, 0, 0), open=1, fist=0), 0), ("one", side(THRUST, **step(26, 62, 14, 1), narm=(78, 4, 0, 0), aim=80, pic="8e", farm=(-88, -50, 0, 0)), -1),
+           ("under", side(BLADE, **wide(33, 2, 1), narm=(-74, -6, 0, 0), aim=-86, farm=(66, 30, 0, 0), open=1, fist=0), 0), ("two", side(THRUST, **step(20, 58, 2, 1), narm=(112, 2, 0, 0), aim=104, pic="8e", farm=(-64, -76, 0, 0)), 1),
+           ("over", side(RAISED, **wide(27, -8), narm=(172, -10, 0, 0), aim=214, look=-.4), 1), ("hit", side(SMASH, **step(40, 66, 24), look=.6, narm=(62, 4, 0, 0), aim=74, pic="8e", farm=(-88, -60, 0, 0), open=0, fist=1), -1)],
+    # 9 scythe, the second move: the user's fifth picture, the blade high behind him; over his head and down before him, and there it lies as in the fourth one
+    "9b": [("carry", CARRIED, 0), ("wind", side(CARRIED, **step(40, 84, -10), narm=(-84, -4, 0, 0), aim=-96), 0), ("top", side(RAISED, **wide(30, 2), narm=(158, -6, 0, 0), aim=176, look=-.2), -1), ("hit", REAPED, -1)],
+    # 9 scythe, the third move: low before him; he shoots through the target and takes it along with the blade: then it stands high behind him, as in the user's fifth picture
+    "9c": [("carry", REAPED, 0), ("wind", side(REAPED, **wide(42, 6), narm=(36, 16, 0, .4), aim=80, flat=.44), 0), ("mid", dict(step(38, 76, 20, 1), view=-1, look=.9, narm=(-20, 0, 0, 0), aim=-24, farm=(70, 20, 0, 0), fist=1, flat=.55), 0), ("hit", CARRIED, 0)],
+}
+def weapon(move): return int(str(move).strip("bc"))      # "2b" = the second move of weapon 2
+def row(n):
+    """the poses of such a row as angles, each one reached from the one before"""
+    o, b = {}, None
+    for name, d, way in ROWS[n]: b = o[name] = angles(d, b, way) if b else angles(d)
+    return o
 HIGH = dict(A(38, -12), lean=-4, look=.3, grip=reach(-4, 96), aim=240, turn=1, on=-34, layer="head")      # the finisher: the scythe high over his head, in both hands
 FINISH = dict(A(15, -7), grip=(24, 12), aim=70, other=POCKET, layer="head")      # it is over. He is seen from behind then (tools/back_view.py is his picture); of this pose only the place of his body and the way the scythe points are needed
 COIL = dict(lunge(30, 56, -40), lean=24, look=.8, grip=reach(24, 236, r=70), aim=-77, on=-40)      # right before it: bent over the shaft, both hands low at his hip
 SHOW = {0: STAND, 1: MOVES[1]["hit"], 2: MOVES[2]["hit"], 3: MOVES[3]["hit"], 4: MOVES[4]["wind"], 5: MOVES[5]["carry"], 6: MOVES[6]["hit"], 7: MOVES[7]["carry"], 8: MOVES[8]["wind"], 9: MOVES[9]["wind"]}      # the pose in which each weapon looks best
 # ---------------------------------------------------------------------------------------------- the poses as the script has them: every joint an angle
-FLAGS = ("turn", "over", "behind", "away", "pocket", "swap", "round", "toes", "toe", "nape")
-KEYS = ("drop", "lean", "look", "arm", "fore", "hand", "farm", "ffore", "fhand", "aim", "f1x", "f1p", "f1y", "f2x", "f2p", "f2y", "fshort", "nshort")
+FLAGS = ("turn", "over", "behind", "away", "pocket", "swap", "round", "toes", "toe", "nape")      # (flat: the weapon lies on its flat side and is seen so much narrower)
+KEYS = ("drop", "lean", "look", "arm", "fore", "hand", "farm", "ffore", "fhand", "aim", "f1x", "f1p", "f1y", "f2x", "f2p", "f2y", "fshort", "nshort", "flat")
 def angles(d, before=None, way=0):
     """before = the pose he comes from: his arms take the short way from there (way = 1: his arm swings forwards and up, -1: over his head and down in front of him)"""
     e = full(d); p = {**rig.ZERO, **hold.make(d)}; lo = -100 if "farm" in d else -20; near = -180 if "narm" in d else -20; o = dict(drop=e["drop"], lean=e["lean"], look=e["look"], hand=e["hand"], fhand=e["fhand"], aim=e["aim"]); turn = lambda a, lo: (a - lo) % 360 + lo
@@ -130,7 +168,7 @@ def angles(d, before=None, way=0):
             for f in ("", "f"): o[f + "arm"] = turn(o[f + "arm"], before[f + "arm"] - 360)
             o["aim"] = turn(o["aim"], before["aim"] - 360)
     o.update(f1x=e["front"][0], f1p=e["front"][1], f1y=e["front"][2], f2x=e["back"][0], f2p=e["back"][1], f2y=e["back"][2]); o["flags"] = [k for k in FLAGS if e.get(k)] + (["low"] if e.get("layer") == "head" else [])
-    o["open"] = hold.free(d); o["nopen"] = d.get("nopen", 0); o["view"] = d.get("view", 0); return o
+    o["open"] = hold.free(d); o["nopen"] = d.get("nopen", 0); o["view"] = d.get("view", 0); o["flat"] = 1 - d["flat"] if d.get("flat") else 0; return o
 WAY = {2: 1, 4: -1, 6: -1, 7: -1, "2b": -1, "4b": 1}
 def move(n):
     """the four poses of a move as angles, each one reached from the one before"""
@@ -143,7 +181,7 @@ def frame(o, b=None, q=0, body=None):
     body = q if body is None else body; b = b or o; early = ("drop", "lean", "look", "f1x", "f1p", "f1y", "f2x", "f2p", "f2y"); v = {k: o[k] + (b[k] - o[k]) * (body if k in early else q) for k in KEYS}; F = o if q < .5 else b; l = v["lean"]
     seen = {k: 1 for k in ("swap", "round", "toes", "toe", "nape") if k in F["flags"]}
     if F["view"]: seen["view"] = F["view"]
-    p = rig.feet(v["drop"], (v["f1x"], v["f1p"], v["f1y"]), (v["f2x"], v["f2p"], v["f2y"]), waist=-l * .62, belly=-l * .22, chest=-l * .16, head=l * v["look"], **seen); p.update({k: v[k] for k in ("arm", "fore", "hand", "farm", "ffore", "fhand", "fshort", "nshort", "aim")})
+    p = rig.feet(v["drop"], (v["f1x"], v["f1p"], v["f1y"]), (v["f2x"], v["f2p"], v["f2y"]), waist=-l * .62, belly=-l * .22, chest=-l * .16, head=l * v["look"], **seen); p.update({k: v[k] for k in ("arm", "fore", "hand", "farm", "ffore", "fhand", "fshort", "nshort", "aim", "flat")})
     p.update(open=F["open"], nopen=F["nopen"], turn=int("turn" in F["flags"]), over=int("over" in F["flags"]), pocket=int("pocket" in F["flags"]), behind=int("behind" in F["flags"])); return p
 def full(d):
     e = dict(drop=0, front=(0, 0, 0), back=(0, 0, 0), lean=0, look=.85, hand=0, fhand=0, turn=0, over=0, behind=0, away=0, aim=45); e.update(d); return e
