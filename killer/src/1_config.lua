@@ -67,7 +67,7 @@ local CONFIG = {
 
     -- HOW HE STANDS, RUNS AND IS HURT (the poses of your three pictures)
     IDLE_POSE       = true,             -- standing he puts one hand in his trouser pocket and the other one on his chest (false: both arms hang down as in the drawing of him)
-    IDLE_AFTER      = 0.35,             -- ...so long after he stopped
+    IDLE_TIME       = 0.35,             -- ...so long it takes him to get into it once the golden handle is back in its pocket. His walk and his run go straight into it
     OPEN_HAND       = true,             -- his free hand is open (false: always his closed hand)
     -- walking and running he is always the pose of your picture; with every push he stretches out to the front and gathers again (left and right, never up and down)
     RUN_TWEEN       = { 0.75, 1.0 },    -- how far he stretches: walking, running (0 = not at all)
@@ -77,6 +77,7 @@ local CONFIG = {
     RUN_WEIGHT      = 20,               -- how much his body stays behind when he shoots off, and swings on when he stops (0 = not at all)
     RUN_HARD        = { 0.65, 1.0 },    -- how much dust flies up: walking, running
     RUN_FROM        = 0.6,              -- from this speed on he is in the pose (m/s)
+    RUN_DOWN        = 6.0,              -- when you let go of the joystick: from this speed on he straightens up, straight into the pose he stands in (m/s)
     RUN_WIND        = { 0.22, 0.62 },   -- the pale streaks behind him: walking, running (0 = none)
     RUN_GHOST       = { 0.16, 0.34 },   -- the pale ghosts that stay behind him: walking, running (0 = none)
     RUN_GHOST_EVERY = { 0.20, 0.095 },  -- ...one every so many seconds
@@ -427,7 +428,9 @@ local CONFIG = {
     START_DEBUG     = false,            -- the debug window is open from the start
     FIRE_EVERY      = 0.11,             -- s: the flames behind the red button move so often
     TILE_ON         = { 1.0, 1.0, 1.0 }, TILE_OFF = { 0.30, 0.31, 0.35 },          -- the colours of a tile of the debug window: switched on, switched off
-    SWITCH_LETTERS  = { 17, 13 },       -- how big the name of the weapon is on SWITCH: a short one (this size is also stored in the save), one with more than eight letters
+    SWITCH_LETTERS  = { 17, 86 },       -- the name of the weapon on SWITCH: how big its letters are (this size is also stored in the save), and how much room there is for it (a long name gets smaller letters)
+    SWITCH_NAMES    = { [7] = "G.SWORD" },                -- a shorter name for that button (the whole one would be too small to read there)
+    LINE_LETTERS    = { 30, 364 },      -- the same for the three lines of the mission on their card
     LINE_OPEN       = { 0.92, 0.96, 1.0 }, LINE_DONE = { 0.36, 0.92, 1.0 },        -- the letters of the mission: still to do, done
     -- WHAT IS AROUND HIM
     TRIG_LIVING     = { 40, 18, 1 }, TRIG_ALL = { 14, 10, 3 },

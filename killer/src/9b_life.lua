@@ -417,7 +417,7 @@ do
     -- WHAT THE SCRIPT WRITES ON IT: the three lines of the mission, the weapon on SWITCH, the colours of the tiles in the debug window, and the flames behind the red button. Only what has changed, and
     -- only a few things at a time, and nothing before the part of the panel it is on has been read. (Should the game not take it: every line then keeps what is stored in the save, and all buttons work all the same)
     local LINES, FIRES = { "line1", "line2", "line3" }, { "fire1", "fire2", "fire3" }
-    local W = { tile = {}, yellow = nil, fire = 0, fireT = 0, col = {}, see = nil }
+    local W = { tile = {}, yellow = nil, fire = 0, fireT = 0, col = {}, see = nil, of = nil, size = CONFIG.LINE_LETTERS[1], line = {} }
     local RGB = { x = 1, y = 1, z = 1, w = 1 }
     local function colour(n, gate, C) RGB.x, RGB.y, RGB.z = C[1], C[2], C[3]; return K.padSet(n, gate, RGB) end
     local function lit(i)                                   -- is this tile bright?
@@ -427,6 +427,7 @@ do
     function K.panelStep()
         local left = 4
         if S.mission.st == "open" then
+            if W.of ~= S.mission.n then W.of = S.mission.n; W.size = K.lineLetters() end      -- (another mission)
             for i = 1, 3 do
                 local L = S.mission.line[i]
                 if L.fresh and left > 0 and K.padHas(LINES[i]) then
@@ -436,17 +437,18 @@ do
                         L.shown, L.of, L.sw = c, S.mission.n, L.w
                         K.padSet(LINES[i], "Button text", K.lineText(L)); left = left - 1
                         if W.col[i] ~= L.done then W.col[i] = L.done; colour(LINES[i], "Text color", L.done and CONFIG.LINE_DONE or CONFIG.LINE_OPEN); left = left - 1 end
+                        if W.size ~= (W.line[i] or CONFIG.LINE_LETTERS[1]) then W.line[i] = W.size; K.padSet(LINES[i], "Font size", W.size); left = left - 1 end
                     end
                 end
             end
         end
         if S.yellow ~= W.yellow and left > 0 and K.padHas("switch") then
-            local name = CONFIG.WEAPON_NAMES[S.yellow] or tostring(S.yellow)
-            local size = CONFIG.SWITCH_LETTERS[string.len(name) > 8 and 2 or 1]               -- (a long name in smaller letters, so that it stays inside the round button)
+            local name = CONFIG.SWITCH_NAMES[S.yellow] or CONFIG.WEAPON_NAMES[S.yellow] or tostring(S.yellow)
+            local size = K.fit(name, CONFIG.SWITCH_LETTERS[1], CONFIG.SWITCH_LETTERS[2])      -- (a long name in smaller letters, so that it stays inside the round button)
             W.yellow = S.yellow
             K.padSet("switch", "Button text", name); left = left - 1
             if not W.letters then W.letters = true; K.padSet("switch", "Use text", 1); left = left - 1 end      -- (in the save its letters are still switched off)
-            if size ~= (W.size or CONFIG.SWITCH_LETTERS[1]) then W.size = size; K.padSet("switch", "Font size", size); left = left - 1 end
+            if size ~= (W.name or CONFIG.SWITCH_LETTERS[1]) then W.name = size; K.padSet("switch", "Font size", size); left = left - 1 end
         end
         if S.window then
             for i = 1, 13 do

@@ -24,15 +24,23 @@ do
         local step = KIND[L.k] and KIND[L.k][3] or 1
         return L.done and -1 or step * floor(L.c / step)
     end
-    function K.lineText(L)
+    local function words(L, c, done)                        -- (the line with so much of it done)
         local Q = KIND[L.k]
         local word = Q and Q[1] or string.upper(tostring(L.k))
         if L.w then
             local name = CONFIG.WEAPON_NAMES[L.w] or "WEAPON"
-            word = L.done and name or string.format(word, name)
+            word = done and name or string.format(word, name)
         end
-        if L.done then return "- " .. word .. "  DONE" end
-        return string.format("- %s %d/%d%s", word, K.lineCount(L), L.n, Q and Q[2] or "")
+        if done then return "- " .. word .. "  DONE" end
+        return string.format("- %s %d/%d%s", word, c, L.n, Q and Q[2] or "")
+    end
+    function K.lineText(L) return words(L, K.lineCount(L), L.done) end
+    -- how big the letters of this mission are: the same for all three lines, and so that the longest one stays on the card, from its beginning until it says DONE
+    function K.lineLetters()
+        local C = CONFIG.LINE_LETTERS
+        local size = C[1]
+        for i = 1, 3 do size = min(size, K.fit(words(LINE[i], LINE[i].n, false), size, C[2]), K.fit(words(LINE[i], 0, true), size, C[2])) end
+        return size
     end
     -- the weapons that can come just now: how many there are, and one of them by chance
     local function some()

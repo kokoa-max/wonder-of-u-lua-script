@@ -100,9 +100,10 @@ What the study of a professional with one handle and many weapons taught me, and
 
 ## Standing, running, hurt
 
-- Standing: one hand in his trouser pocket, the other one flat on his chest, the handle in his breast pocket.
+- Standing: one hand in his trouser pocket, the other one flat on his chest, the handle in his breast pocket. It is the pose he has whenever he does nothing: from the run, the walk or a hit, and when he has put the handle away, he goes straight into it in about a third of a second
+  (`IDLE_TIME`, `RUN_DOWN`), the hand from his face to his chest, the other one stays at his pocket; and straight out of it when he sets off. His arms only hang down while the handle is in his hand.
 - Running: always the pose of the user's picture, bent low, his open hand before his face. It never sits still: with every push he stretches out to the front and gathers again, only left and right, never up and down (`RUN_TWEEN`, `RUN_BEAT`,
-  `RUN_SWAY`), and his body stays behind a little when he shoots off and swings on when he stops (`RUN_WEIGHT`). Pale streaks of wind, pale ghosts and dust stay behind him.
+  `RUN_SWAY`), and his body stays behind a little when he shoots off and leans on once when he stops (`RUN_WEIGHT`). Pale streaks of wind, pale ghosts and dust stay behind him.
 - Walking: the same, slower and softer.
 - Jumping: only his body goes up. There is no animation for it; he keeps the pose and the movement he had before.
 - Hurt: he leans back, one knee up, his open hand over his face, and black ink runs out of his breast pocket and winds round him.
@@ -152,11 +153,12 @@ What the study of a professional with one handle and many weapons taught me, and
 - The screen (`tools/layout.py`, after the user's own sketch): joystick; the five skills round the yellow one; RUN, SWITCH, MISSION and beside them MARK (the next living) and JUMP; AUTO (he hunts by himself and uses his skills one after the other; touch the joystick and he is yours again); DEBUG with its window; the mission card.
 - It is made of four of the game's UI controllers with 12, 7, 16 and 5 things: the biggest panel in a save that is known to run has 12. 1 = the joystick and all skills, 2 = the small round buttons, 3 = the debug window and the flames, 4 = the mission card.
   Every object in the save needs a number of its own ("instanceId"): in version 6 all panels had the same one, and the game left the second and third empty without a word. The builder now refuses to write such a save, and the script switches every panel on by itself (`PAD_ON`). What is on the screen is told by wires from the chip ("Element shown"); texts and colours are written by the script.
+- The game's own letters are broad (0.84 of their size, only I, 1 and the stroke are narrow). `K.fit` makes them so small that a text stays on the card and a weapon's name inside the round button (`LINE_LETTERS`, `SWITCH_LETTERS`; the greatsword has a short name there, `SWITCH_NAMES`).
 - The skill buttons carry the user's own pictures, one set for each form. They are not in this repository; `tools/skill_buttons.py <folder with the icons> <textures folder>` prepares them for the save.
 - 127 picture holders (version 4 had 169) at 61 ticks a second.
 - Version 4 was slowed down in the real game: the sign LUA CHIP OVERLOADED was on from the moment he was placed, and then the game lets a chip run only for about 0.2 seconds of every second. Nobody outside the game knows the exact limit, so version 5 makes everything small that
   happens at the start: the main part runs 17,000 instructions instead of 89,000 (one table with all picture holders instead of counting the same list again and again), the pictures are taken over in small portions, there are 42 fewer of them, and the panels are read one after the other.
-- Seen in the real game: version 6 runs at full speed without the overload sign; joystick, skills, counting and effects are there, its second and third panel were missing. Version 7 (that repaired) is tested in a simulated world only so far.
+- Seen in the real game: version 6 runs at full speed without the overload sign; joystick, skills, counting and effects are there, its second and third panel were missing. Version 7: all buttons, the mission card with its words and the name on SWITCH are there, still without the overload sign. (The debug window has not been seen in the real game yet.)
 
 ## What is drawn so far
 

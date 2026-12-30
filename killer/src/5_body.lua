@@ -45,9 +45,31 @@ do
         local R = POSE.run
         for i = a, b do local n = CHAN[i]; T[n] = T[n] + (D[n] - R[n]) * k end
     end
-    local function runPose(k, r)
+    -- HOW HE STANDS AROUND: one hand is in his trouser pocket, the other one lies on his chest. Now and then he lowers or lifts his head a little. This is his pose whenever he has nothing else to do,
+    -- also behind his walk and his run: they go straight into it and come straight out of it (one hand stays in its pocket, the other one goes from his face to his chest). His arms hang down only
+    -- while the golden handle is in his hand
+    S.idle = { k = 0, at = 6, t0 = -99, len = 1, nod = 0 }
+    local I = S.idle
+    local function idlePose()
+        I.k = clamp(I.k + ((CONFIG.IDLE_POSE and not (S.act or S.down or S.out)) and S.dt / max(0.01, CONFIG.IDLE_TIME) or -S.dt / 0.13), 0, 1)
+        if I.k <= 0 or S.act or S.down then return end
+        local breath, q = T.lean, easeIO(I.k)
+        K.pose(POSE.idle, q)
+        T.lean = T.lean + breath * q
+        T.fshort = min(0.84, T.fshort + 0.55 * sin(q * pi))                -- (the hand comes up close in front of his chest, not in a wide circle)
+        T.pocket, T.over, T.open = I.k > 0.92, I.k > 0.45, I.k > 0.30 and POSE.idle.open or nil      -- (his hand is behind the cloth only when it has got there)
+        if W.w > 0.05 then return end
+        if S.t > I.at then I.t0, I.len, I.nod = S.t, rand(2.4, 4.2), rand(-6, 9); I.at = S.t + I.len + rand(CONFIG.IDLE_EVERY[1], CONFIG.IDLE_EVERY[2]) end
+        q = (S.t - I.t0) / I.len
+        if q < 1 then T.nod = -I.nod * easeIO(min(q, 1 - q) * 4) * I.k end
+    end
+    local function runPose(k, r, ends)
+        local hand, over, open, drop = T.pocket, T.over, T.open, T.drop     -- (how he stands)
         K.pose(POSE.run, k)
-        if k < 0.9 or S.out then T.pocket = nil end
+        if ends then T.drop = lerp(drop, POSE.run.drop, k * sqrt(k)) end    -- (his hips come up a little ahead of the rest: so his knees straighten evenly, and don't snap straight at the end)
+        if k < 0.9 then T.pocket = hand end
+        if k < 0.5 and I.k > 0 then T.over, T.open = over, open end
+        if S.out then T.pocket = nil end
         local a = 2 * pi * (W.ph - 0.25)
         local b = a - CONFIG.RUN_LATE
         k = k * lerp(CONFIG.RUN_TWEEN[1], CONFIG.RUN_TWEEN[2], r)
@@ -63,48 +85,33 @@ do
         local v = vx * f                                    -- how quickly he goes forward
         local av = abs(v)
         local on = not S.air
-        if on then W.on = easeIO(av / CONFIG.RUN_FROM) end                          -- (in the air it stays what it was when he left the ground)
+        local free = not (S.act or S.rush or S.hidden or S.down)
+        local ends = free and abs(S.wantVx or 0) < 0.1                              -- (you have let go of the joystick: he straightens up while he still slides along)
+        if on then W.on = easeIO(av / (ends and max(CONFIG.RUN_FROM, CONFIG.RUN_DOWN) or CONFIG.RUN_FROM)) end      -- (in the air it stays what it was when he left the ground)
         W.w = W.w + (W.on - W.w) * perTick(0.15, dt)
+        if ends and on then W.w = max(W.on, W.w - 1.2 * dt) end
         W.q = W.q + (clamp((av - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1) - W.q) * perTick(0.15, dt)
         T.lean, T.drop, T.look = 0.4 * sin(S.t * 1.5), 0, CONFIG.LOOK        -- (his breath: only his chest moves, never his hips)
         T.arm, T.fore, T.hand, T.farm, T.ffore, T.fhand, T.deep, T.aim = 0, 0, 0, 0, 0, 0, 0, 45           -- (the handle goes with his hand: 45 degrees down as he stands)
         T.f1x, T.f1y, T.f1p, T.f2x, T.f2y, T.f2p, T.fshort, T.nshort, T.hx = 0, 0, 0, 0, 0, 0, 0, 0, 0
         K.flags(); T.reach = nil
         T.quick, T.snap = 1 + 1.6 * W.w, false
-        local free = not (S.act or S.rush or S.hidden or S.down)
+        idlePose()
         if W.w > 0.02 then
             W.ph = W.ph + min(dt, 0.1) * lerp(CONFIG.RUN_BEAT[1], CONFIG.RUN_BEAT[2], W.q)
             if W.ph >= 1 then                               -- (the next push)
                 W.ph = frac(W.ph)
                 if free and on and v > CONFIG.RUN_FROM and abs(S.fs) > 0.9 then K.heelAt(f, lerp(CONFIG.RUN_HARD[1], CONFIG.RUN_HARD[2], W.q), W.q) end
             end
-            runPose(W.w, W.q)
+            runPose(W.w, W.q, ends)
         else W.ph = 0.99 end
-        -- WHAT HE WEIGHS: when he shoots off his body stays behind for a moment, when he stops it swings on to the front and back again (one spring, to the left and to the right)
+        -- WHAT HE WEIGHS: when he shoots off his body stays behind for a moment, when he stops it leans on to the front and comes back, once, without swinging (one spring, to the left and to the right)
         local dv = clamp(vx - W.v, -3, 3); W.v = vx
         W.vx = W.vx - (free and dv or 0) * CONFIG.RUN_WEIGHT
         local n = dt > 0.02 and math.ceil(dt / 0.02) or 1
-        local h = dt / n
-        for _ = 1, n do W.vx = W.vx - (190 * W.x + 11 * W.vx) * h; W.x = W.x + W.vx * h end
+        local h, soft = dt / n, ends and 28 or 11
+        for _ = 1, n do W.vx = W.vx - (190 * W.x + soft * W.vx) * h; W.x = W.x + W.vx * h end
         if not S.act then local x = clamp(W.x * f, -14, 14); T.hx, T.lean = T.hx + 0.45 * x, T.lean + 0.85 * x end
-    end
-    -- HOW HE STANDS AROUND: one hand goes into his trouser pocket, the other one lies on his chest. Now and then he lowers or lifts his head a little
-    S.idle = { k = 0, still = 0, at = 6, t0 = -99, len = 1, nod = 0 }
-    function K.idlePose()
-        local I = S.idle
-        local calm = CONFIG.IDLE_POSE and not (S.act or S.down or S.hidden or S.rush or S.out) and S.reach == 0 and S.walk.w < 0.25 and (S.air or abs(S.wantVx or 0) < 0.1) and S.t - S.painT > CONFIG.HURT_TIME
-        I.still = calm and I.still + S.dt or 0
-        -- (calmly there, and out again at once when something happens)
-        I.k = clamp(I.k + ((I.still > CONFIG.IDLE_AFTER) and S.dt / 0.45 or calm and 0 or -S.dt / 0.13), 0, 1)
-        if I.k <= 0 or S.act or S.down then return end
-        local breath = T.lean
-        K.pose(POSE.idle, easeIO(I.k))
-        T.lean = T.lean + breath * easeIO(I.k)
-        T.fshort = min(0.84, T.fshort + 0.55 * sin(easeIO(I.k) * pi))       -- (the hand comes up close in front of his chest, not in a wide circle)
-        T.pocket, T.over, T.open = I.k > 0.92, I.k > 0.45, I.k > 0.30 and POSE.idle.open or nil      -- (his hand is behind the cloth only when it has got there)
-        if S.t > I.at then I.t0, I.len, I.nod = S.t, rand(2.4, 4.2), rand(-6, 9); I.at = S.t + I.len + rand(CONFIG.IDLE_EVERY[1], CONFIG.IDLE_EVERY[2]) end
-        local q = (S.t - I.t0) / I.len
-        if q < 1 then T.nod = -I.nod * easeIO(min(q, 1 - q) * 4) * I.k end
     end
     -- THE GOLDEN HANDLE. It sits in his breast pocket, and that is where it is while he stands, walks, runs and is hurt. For an attack his hand goes there and pulls it out; when he is done he
     -- puts it back. Only his near arm does that, whatever the rest of him does meanwhile (he can walk).

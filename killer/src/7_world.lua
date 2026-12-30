@@ -1536,6 +1536,17 @@ function K.padSet(name, gate, v)
     PAD.mute = PAD.bad >= 5
     return false
 end
+-- HOW WIDE THE GAME WRITES A TEXT, in sizes of its letters. (Measured in the real game: all of its letters are broad and equally wide, only I, 1, the stroke and the dot are narrow)
+function K.wide(text)
+    local n = -0.15
+    for i = 1, string.len(text) do
+        local c = string.byte(text, i)
+        n = n + ((c == 73 or c == 49 or c == 47 or c == 46) and 0.53 or c == 32 and 0.48 or 0.84)
+    end
+    return n
+end
+-- the size with which it fits into so much room (units of the screen), at most this one
+function K.fit(text, most, room) return clamp(floor(2 * room / max(0.1, K.wide(text))) / 2, 6, most) end
 function K.pressed(name)
     local v = K.padValue(PAD.els[CONFIG.BUTTON_NAMES[name]], "Button is down")
     local down = (fin(v) and v > 0.5) or v == true
