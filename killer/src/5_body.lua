@@ -422,10 +422,20 @@ do
     end
     local WP = {}                                       -- the pictures of his weapons: WP[number][moment]
     for n = 1, 9 do WP[n] = {} end
+    -- THE THREE RINGS OF LIGHT round the weapons of the red skill in his golden form (tools/ring.py): in each of them a white-hot point races round the blade and drags a thin golden line behind it.
+    -- i = the moment that is shown now (0: there are no rings), n = the weapon they belong to, t0 = since when. Each moment has two pictures: f lies in front of the blade, b behind it
+    -- (x, top = where they are seen from the point under his hips, in his pixels, and how high they reach: the word he says stays above them)
+    local HALO = { f = {}, b = {}, i = 0, n = 0, t0 = 0, many = 4, x = 0, top = 0 }
+    S.ring = HALO
     -- the hidden objects for his body and his weapons are his for good
     function K.bindPictures()
         if S.bound then return end
         local all = true
+        for i = 1, HALO.many do
+            if not HALO.f[i] then HALO.f[i] = take("halo" .. i .. "f") end
+            if not HALO.b[i] then HALO.b[i] = take("halo" .. i .. "b") end
+            if not (HALO.f[i] and HALO.b[i]) then all = false end
+        end
         for n, Q in pairs(PIECE) do
             if not Q.c then Q.c = take(n); if Q.c then Q.c.sx = nil else all = false end end
         end
@@ -521,6 +531,26 @@ do
         put("handle", x, y, rot, T.turn and -1 or 1)
         order(Q, T.swap and k >= 1)                     -- (in his far hand it lies behind the fingers of that one)
     end
+    local function noRing()
+        if HALO.i > 0 then sprHide(HALO.f[HALO.i]); sprHide(HALO.b[HALO.i]); HALO.i = 0 end
+    end
+    -- they run out of the handle together with the weapon and along it to their place, and get wider with every blow. z = how far the weapon has taken its shape
+    local function drawRing(Q, up, lx, ly, z)
+        local G = WEAPON[Q.n].ring
+        if z < 0.35 or not S.bound or not CONFIG.RING_LIGHT then noRing(); return end
+        if HALO.i == 0 or HALO.n ~= Q.n then HALO.n, HALO.t0 = Q.n, S.real end
+        local k = 1 - (1 - clamp((S.real - HALO.t0) / CONFIG.RING_OUT, 0, 1)) ^ 3
+        local i = floor((S.real / CONFIG.RING_TURN % 1) * HALO.many) + 1
+        if i > HALO.many then i = 1 end
+        if i ~= HALO.i then noRing(); HALO.i = i end
+        local mx, my = lerp(5, G[1], k) * lx, G[2] * up * ly
+        local x, y, rot = J.ox + J.dx * mx + J.dy * my, J.oy + J.dy * mx - J.dx * my, P.aim - 90
+        local E = EFFECT.halo1f
+        local m = PXM / TEXEL / E.fine * G[3] / E.high * lerp(0.30, 1, k) * (1 + CONFIG.RING_FLARE * abs(lx - 1))
+        local w = m * G[4] * lerp(0.25, 1, k) * lx                  -- (they come out of the handle as one and spread along the weapon, and stretch along with it)
+        lay(HALO.b[i], x, y, rot, w, m); lay(HALO.f[i], x, y, rot, w, m)
+        HALO.x, HALO.top = x, y + G[3] * (0.5 * abs(cos(rot * D2R)) + 0.87 * G[4] * abs(sin(rot * D2R)))
+    end
     local shown = { n = 0, st = 0 }
     local function drawWeapon()
         local Q = S.wp
@@ -529,7 +559,7 @@ do
             if c then sprHide(c) end
             shown.n, shown.st = Q.n, Q.st
         end
-        if Q.st < 1 or Q.n < 1 then return end
+        if Q.st < 1 or Q.n < 1 then noRing(); return end
         local c, D = WP[Q.n][Q.st], WEAPON[Q.n][Q.st]
         if not c then return end
         order(c, T.low or T.swap)
@@ -552,6 +582,7 @@ do
         local G = S.gold and CONFIG.WEAPON_BLUE
         d = floor(d * 8 + 0.5) / 8
         if G then sprColor(c, G[1] * d, G[2] * d, G[3] * d, Q.al) else sprColor(c, d, d, d, Q.al) end
+        if S.act and S.act.gold then drawRing(Q, up, Q.lx, Q.ly, z) else noRing() end
     end
     -- HIS HEAD: which side of his face is seen depends on where he looks on the screen (behind: he looks back over his shoulder, the same head turned round on his neck)
     -- In his golden form (S.aged: already behind the smoke on the way there, and still when he lies on the ground afterwards) the burn on it is worse and his hair gets grey
@@ -589,6 +620,7 @@ do
                 for _, Q in pairs(PIECE) do if Q.c then sprHide(Q.c) end end
                 local c = shown.st > 0 and WP[shown.n][shown.st]
                 if c then sprHide(c) end
+                noRing()
                 shown.st = 0
                 S.isHidden = true
             end

@@ -126,21 +126,20 @@ local CONFIG = {
     -- HIS MISSION: the golden handle gives it to him, three different things to do. Every mission is drawn by chance, the first one too: one thing out of each of the three lists, and none that was in the
     -- mission before. Take out of a list what you don't want
     MISSION         = true,             -- false: there is none, the red skill only needs his weapons
-    MISSION_MOVE    = { "run", "walk", "jump", "switch" },                              -- run or walk so many metres, jump, press SWITCH (he pulls out another weapon)
+    MISSION_MOVE    = { "run", "walk", "jump", "switch", "still" },                     -- run or walk so many metres, jump, press SWITCH (he pulls out another weapon), stand still so many seconds in one go
     MISSION_SKILL   = { "s1", "s2", "s3", "yellow", "weapon", "weapons" },              -- use the green, dark blue, light blue or yellow skill, land hits with one certain weapon, strike with so many different ones
-    MISSION_FIGHT   = { "kill", "hit", "combo", "killwith", "marked", "both" },         -- kill, land hits, land hits in a row without being hit, kill with one certain weapon, kill the one with his mark, hit two at once
+    MISSION_FIGHT   = { "kill", "hit", "combo", "killwith", "marked", "both", "unhurt" },       -- kill, land hits, land hits in a row without being hit, kill with one certain weapon, kill the one with his mark,
+                                                                                        -- hit two at once, kill without being hit (when something hits him he begins again)
     -- how much of each, at least and at most
-    MISSION_MANY    = { run = { 40, 80 }, walk = { 20, 40 }, jump = { 3, 6 }, switch = { 2, 4 }, s1 = { 1, 3 }, s2 = { 1, 2 }, s3 = { 1, 2 }, yellow = { 1, 2 }, weapon = { 2, 4 }, weapons = { 4, 7 },
-                        kill = { 1, 2 }, hit = { 8, 16 }, combo = { 6, 12 }, killwith = { 1, 1 }, marked = { 1, 1 }, both = { 1, 2 } },
+    MISSION_MANY    = { run = { 40, 80 }, walk = { 20, 40 }, jump = { 3, 6 }, switch = { 2, 4 }, still = { 5, 9 }, s1 = { 1, 3 }, s2 = { 1, 2 }, s3 = { 1, 2 }, yellow = { 1, 2 }, weapon = { 2, 4 }, weapons = { 4, 7 },
+                        kill = { 1, 2 }, hit = { 8, 16 }, combo = { 6, 12 }, killwith = { 1, 1 }, marked = { 1, 1 }, both = { 1, 2 }, unhurt = { 1, 2 } },
     MISSION_PLAIN   = { "run", "s1", "kill" },              -- these three stand on the card in the save, with the least of each. Should your game not let the script write on the card, it is always this mission
-    -- THREE OF HIS PRESCRIPTS ARE SECRET. When he has cleared so many normal ones the next one is one of them (as long as he doesn't have its weapon yet): its card is red and shows its name. It counts like a
+    -- TWO OF HIS PRESCRIPTS ARE SECRET. When he has cleared so many normal ones the next one is one of them (as long as he doesn't have its weapon yet): its card is red and shows its name. It counts like a
     -- normal one, and when it is done he has a secret weapon as well: from then on SWITCH reaches it, after the scythe. { name, weapon, what he has to do: { what, how much of it, with which weapon } }
-    --   both: hit two at once; again: use the same skill as the last time; still: stand still so many seconds in one go; unhurt: kill, but when something hits him he begins again;
-    --   nonstop: run so many metres without stopping; ram: run right into somebody
+    --   both: hit two at once; again: use the same skill as the last time; nonstop: run so many metres without stopping; ram: run right into somebody
     SECRET_AFTER    = 2,
     SECRET          = {
         { name = "SAIKAI",        gear = "clone",  { "both", 3 },      { "again", 2 }, { "kill", 2 } },
-        { name = "A SILENT WAY",  gear = "gloves", { "still", 10 },    { "walk", 40 }, { "unhurt", 3 } },
         { name = "NURTURING WAY", gear = "bike",   { "nonstop", 200 }, { "ram", 3 },   { "killwith", 1, 8 } },
     },
     NONSTOP_PAUSE   = 0.45,             -- s: so long he may be slower (he turns round) and it still counts as running on
@@ -187,6 +186,9 @@ local CONFIG = {
     BLACK           = 1.0,              -- how strong the black aura is (0 = none)
     GOLDEN_NIGHT    = 0.88,             -- in the red skill of his golden form, and only there, the world round him gets dark, so that his light shines: how dark (0 = as bright as always, 1 = black)
     GOLDEN_SHADE    = 0.30,             -- in the red skill of it he strikes as a dark shape before his own light: how much of his colours is left (1 = all)
+    RING_LIGHT      = true,             -- ...and round every weapon of it run three golden rings of light (true / false)
+    RING_OUT        = 0.22, RING_TURN = 0.26,               -- s: until they have run from the handle to their place on the weapon; for the white-hot points to go round the blade once
+    RING_FLARE      = 0.8,              -- so much wider do they get when the weapon strikes
     GLOW_LIGHT      = 0.35,             -- one of the game's own lamps, hidden in him, lights up what is near him in his golden form (0 = off)
     GLOW_COLOR      = { 1.00, 0.67, 0.36 },     -- its colour. (Both are stored in the save itself when it is built: changing them here alone does nothing)
     GLOW_SHAKE      = 0.02,             -- ...and trembles a little
@@ -206,7 +208,7 @@ local CONFIG = {
     MARK_SIZE       = 0.52,
 
     -- HIS SECRET WEAPONS. SWITCH reaches them after his nine weapons, as soon as he has them
-    OWN             = { clone = false, gloves = false, bike = false },       -- true: he has it from the start
+    OWN             = { clone = false, bike = false },       -- true: he has it from the start
     -- NURTURING WAY: HIS MOTORCYCLE. The golden handle pours it out under him and is then plugged into its flank: the black liquid is its fuel, and it leaks everywhere. The joystick drives it. He whips
     -- by himself whoever he passes, and whoever stands in its way is run over. As long as he sits on it he cannot use his skills: SWITCH, and he gets off
     BIKE_SPEED      = { 10, 17 },       -- metres a second: as usual, with RUN on
@@ -447,6 +449,9 @@ local CONFIG = {
         -- his motorcycle, between his two legs: the liquid that blows off behind it, its wheels, its rear and its front half (it is too long for one holder), the liquid that leaks out of it
         { "blow1", "blow1", 5690, 1 }, { "blow2", "blow2", 5691, 1 }, { "blow3", "blow3", 5692, 1 }, { "wheel", "wheel", 5695, 2 }, { "bike_r", "bike_r", 5710, 1 }, { "bike_f", "bike_f", 5711, 1 },
         { "leak1", "leak1", 5714, 1 }, { "leak2", "leak2", 5715, 1 }, { "leak3", "leak3", 5716, 1 }, { "leak4", "leak4", 5717, 1 },
+        -- the ring of light round his weapons, four moments of it: its rear half (b) behind the blade, its front half (f) in front of it
+        { "halo1b", "halo1b", 5746, 1 }, { "halo2b", "halo2b", 5747, 1 }, { "halo3b", "halo3b", 5748, 1 }, { "halo4b", "halo4b", 5749, 1 },
+        { "halo1f", "halo1f", 5827, 1 }, { "halo2f", "halo2f", 5828, 1 }, { "halo3f", "halo3f", 5829, 1 }, { "halo4f", "halo4f", 5830, 1 },
         -- his weapons (w8e = the whip stretched out). They lie in front of his body, behind the handle and his fingers (the second number: behind his trunk and his head)
         { "w1d", "w1d", 5783, 1, 5751 }, { "w2d", "w2d", 5787, 1, 5752 }, { "w3d", "w3d", 5791, 1, 5753 }, { "w4d", "w4d", 5795, 1, 5754 }, { "w5d", "w5d", 5799, 1, 5755 },
         { "w6d", "w6d", 5803, 1, 5758 }, { "w7d", "w7d", 5807, 1, 5762 }, { "w8d", "w8d", 5811, 1, 5756 }, { "w8e", "w8e", 5812, 1, 5757 }, { "w9d", "w9d", 5816, 1, 5766 },
@@ -473,20 +478,20 @@ local CONFIG = {
     -- the debug window
     BUTTONS         = { "green", "darkblue", "lightblue", "red", "gray", "green2", "darkblue2", "lightblue2", "red2", "gray2", "yellow", "run", "switch", "mission", "jump", "auto", "debug",
                         "green_g", "darkblue_g", "lightblue_g", "yellow_g", "green2_g", "darkblue2_g", "lightblue2_g",
-                        "fire1", "fire2", "fire3", "card", "line1", "line2", "line3", "cleared", "scard", "sline1", "sline2", "sline3", "scleared", "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "gloves", "bike" },
+                        "fire1", "fire2", "fire3", "card", "line1", "line2", "line3", "cleared", "scard", "sline1", "sline2", "sline3", "scleared", "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "bike" },
     BUTTON_NAMES    = { green = "GREEN", darkblue = "DARK BLUE", lightblue = "LIGHT BLUE", red = "RED", gray = "GRAY", green2 = "GREEN 2", darkblue2 = "DARK BLUE 2", lightblue2 = "LIGHT BLUE 2", red2 = "RED 2",
                         gray2 = "GRAY 2", yellow = "YELLOW", run = "RUN", switch = "SWITCH", mission = "PRESCRIPT", jump = "JUMP", auto = "AUTO", debug = "DEBUG",
                         green_g = "GREEN GRAY", darkblue_g = "DARK BLUE GRAY", lightblue_g = "LIGHT BLUE GRAY", yellow_g = "YELLOW GRAY", green2_g = "GREEN 2 GRAY", darkblue2_g = "DARK BLUE 2 GRAY", lightblue2_g = "LIGHT BLUE 2 GRAY",
                         fire1 = "FIRE 1", fire2 = "FIRE 2", fire3 = "FIRE 3", card = "CARD", line1 = "LINE 1", line2 = "LINE 2", line3 = "LINE 3", cleared = "CLEARED",
                         scard = "SECRET CARD", sline1 = "SECRET LINE 1", sline2 = "SECRET LINE 2", sline3 = "SECRET LINE 3", scleared = "SECRET CLEARED",
                         use1 = "USE 1", use2 = "USE 2", use3 = "USE 3", use4 = "USE 4", use5 = "USE 5", use6 = "USE 6", use7 = "USE 7", use8 = "USE 8", use9 = "USE 9",
-                        todo = "NOT DONE", done = "DONE", form1 = "PHASE 1", form2 = "PHASE 2", clone = "CLONE", gloves = "GLOVES", bike = "BIKE" },
+                        todo = "NOT DONE", done = "DONE", form1 = "PHASE 1", form2 = "PHASE 2", clone = "CLONE", bike = "BIKE" },
     START_DEBUG     = false,            -- the debug window is open from the start
     FIRE_EVERY      = 0.11,             -- s: the flames behind the red button move so often
     TILE_ON         = { 1.0, 1.0, 1.0 }, TILE_OFF = { 0.30, 0.31, 0.35 },          -- the colours of a tile of the debug window: switched on, switched off
     SWITCH_LETTERS  = { 17, 86 },       -- the name of the weapon on SWITCH: how big its letters are (this size is also stored in the save), and how much room there is for it (a long name gets smaller letters)
     SWITCH_NAMES    = { [7] = "G.SWORD" },                -- a shorter name for that button (the whole one would be too small to read there)
-    GEAR_NAMES      = { clone = "CLONE", gloves = "GLOVES", bike = "BIKE" },       -- his three secret weapons there
+    GEAR_NAMES      = { clone = "CLONE", bike = "BIKE" },                           -- his two secret weapons there
     LINE_LETTERS    = { 30, 364 }, CARD_LETTERS = { 34, 384 },                     -- the same for the three lines of the prescript on their card, and for the name of a secret one
     LINE_OPEN       = { 0.92, 0.96, 1.0 }, LINE_DONE = { 0.36, 0.92, 1.0 },        -- the letters of the prescript: still to do, done
     SECRET_OPEN     = { 1.0, 0.92, 0.90 }, SECRET_DONE = { 1.0, 0.40, 0.36 },      -- the same on the red card of a secret one

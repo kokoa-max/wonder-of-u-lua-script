@@ -1,11 +1,12 @@
 ---------------------------------------------------------------------
--- 24c. HIS SECRET WEAPONS: which of them he has, and which one he uses (S.gear: "clone", "gloves", "bike", or nothing: then he fights with his nine weapons). SWITCH goes through his nine weapons and
+-- 24c. HIS SECRET WEAPONS: which of them he has, and which one he uses (S.gear: "clone", "bike", or nothing: then he fights with his nine weapons alone). SWITCH goes through his nine weapons and
 --      then through the secret ones he has
 ---------------------------------------------------------------------
 do
-    local GEARS = { "clone", "gloves", "bike" }
+    local GEARS = { "clone", "bike" }
+    local MANY = seqLen(GEARS)
     S.secret = {}                                           -- which of them he has
-    for i = 1, 3 do S.secret[GEARS[i]] = CONFIG.OWN[GEARS[i]] and true or false end
+    for i = 1, MANY do S.secret[GEARS[i]] = CONFIG.OWN[GEARS[i]] and true or false end
     K.gears = GEARS
     -- (what he has won stays in the game's common memory: if you delete him and place him again on the same map he still has it. Should your game not keep it, he has to win it again)
     local function common()
@@ -13,15 +14,15 @@ do
         if type(shared.outis_secret) ~= "table" then shared.outis_secret = {} end
         return shared.outis_secret
     end
-    pcall(function() local was = common(); for i = 1, 3 do if was[GEARS[i]] == true then S.secret[GEARS[i]] = true end end end)
+    pcall(function() local was = common(); for i = 1, MANY do if was[GEARS[i]] == true then S.secret[GEARS[i]] = true end end end)
     local function keep(g) common()[g] = S.secret[g] end
     function K.own(g, on) S.secret[g] = on and true or false; pcall(keep, g) end
     -- after the weapon w (or after the secret one he uses now): gives the weapon of the yellow skill, and the secret weapon or nothing
     function K.nextGear(w)
         local at = 0
-        if S.gear then for i = 1, 3 do if GEARS[i] == S.gear then at = i end end
+        if S.gear then for i = 1, MANY do if GEARS[i] == S.gear then at = i end end
         else for i = w + 1, 9 do if K.can(i) then return i, nil end end end
-        for i = at + 1, 3 do if S.secret[GEARS[i]] then return w, GEARS[i] end end
+        for i = at + 1, MANY do if S.secret[GEARS[i]] then return w, GEARS[i] end end
         for i = 1, 9 do if K.can(i) then return i, nil end end
         return w, nil
     end

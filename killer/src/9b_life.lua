@@ -290,9 +290,10 @@ do
     local SKILL = { "green", "darkblue", "lightblue", "yellow", "red", "gray" }
     local SEEN = { { "green", "darkblue", "lightblue", "yellow", "red", "gray" }, { "green2", "darkblue2", "lightblue2", "yellow", "red2", "gray2" },
                    { "green_g", "darkblue_g", "lightblue_g", "yellow_g", "red", "gray" }, { "green2_g", "darkblue2_g", "lightblue2_g", "yellow_g", "red2", "gray2" } }
-    local TILE = { "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "gloves", "bike" }
+    local TILE = { "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "bike" }
+    local TILES = seqLen(TILE)
     local FLAME = { "fire1", "fire2", "fire3" }
-    -- THE DEBUG WINDOW: which of his weapons can come (one of them has to stay), the prescript is done or not, his first or his golden form, which of the three secret weapons he has
+    -- THE DEBUG WINDOW: which of his weapons can come (one of them has to stay), the prescript is done or not, his first or his golden form, which of the two secret weapons he has
     function K.weaponSwitch(w)
         local n = 0
         for i = 1, 9 do if K.can(i) then n = n + 1 end end
@@ -370,7 +371,7 @@ do
             S.window = not S.window
             playCues(CONFIG.CUE_BUTTON)
             log("[Outis] DEBUG " .. (S.window and "on" or "off"))
-        elseif S.window then for i = 1, 16 do if K.pressed(TILE[i]) then tile(i) end end end          -- (only while the window is open)
+        elseif S.window then for i = 1, TILES do if K.pressed(TILE[i]) then tile(i) end end end          -- (only while the window is open)
         if S.down then
             S.wantVx = 0
             if any then K.revive("a button was pressed") end
@@ -487,7 +488,7 @@ do
             if size ~= (W.name or CONFIG.SWITCH_LETTERS[1]) then W.name = size; K.padSet("switch", "Font size", size); left = left - 1 end
         end
         if S.window then
-            for i = 1, 16 do
+            for i = 1, TILES do
                 local on = lit(i)
                 if W.tile[i] ~= on and left > 0 and K.padHas(TILE[i]) then W.tile[i] = on; colour(TILE[i], "Color", on and CONFIG.TILE_ON or CONFIG.TILE_OFF); left = left - 1 end
             end

@@ -534,7 +534,8 @@ do
         local tall = clamp(0.155 * (cz or 3), 0.22, 0.85) * CONFIG.WORD_SIZE
         local m = tall / E[2]
         -- above his head, and above his hand when he holds that one higher. It comes after him a little softer than he moves
-        local high = max((J.ny or 183) + 36, (J.gy or 0) + 16) * PXM + tall / 2
+        local high, G = max((J.ny or 183) + 36, (J.gy or 0) + 16) * PXM + tall / 2, S.ring
+        if G.i > 0 and abs(G.x) < 62 then high = max(high, min((G.top + 5) * PXM + tall / 2, high + 0.60)) end           -- (and above the rings of light round his weapon)
         Say.h = (Say.h == 0) and high or Say.h + (high - Say.h) * perTick(0.25, dt)
         Say.x = Say.x + (S.A.x - Say.x) * perTick(0.40, dt)
         local x, y = Say.x, S.A.y + S.up + Say.h

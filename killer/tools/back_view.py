@@ -7,8 +7,15 @@ from PIL import Image, ImageDraw
 import rig, hold
 P, IMG, J = rig.P, rig.IMG, rig.J; F = P["chest_in"]["fine"]; W, H, AT = 120, 210, (60, 74)                       # canvas in his pixels, and where his hip is in it
 C, K0, K1, K2, K3, G1, G2, G3 = (21, 27, 27), (0, 0, 0), (2, 3, 3), (7, 8, 8), (15, 15, 15), (50, 56, 56), (65, 70, 70), (70, 75, 75); WHITE, PALE = (255, 255, 255), (216, 216, 216)
+# his build seen from behind (the user, 2026-12-31: "make the back less wide and the waist smaller but the upper part more wide"): how much wider the shoulders and how much narrower the back, the waist, the hem and the hips are than
+# in the first drawing of it; (height, factor), in between it goes over smoothly
+BUILD = [(-60, 1.0), (-55, 1.12), (-46, 1.16), (-38, 1.03), (-27, .87), (-16, .79), (-9, .76), (3, .75), (12, .80), (22, .84)]
+def V(x, y):
+    for (y0, k0), (y1, k1) in zip(BUILD, BUILD[1:]):
+        if y <= y1: t = max(0, (y - y0) / (y1 - y0)); return x * (k0 + (k1 - k0) * t)
+    return x * BUILD[-1][1]
 HEAD = dict(at=(2.5, -61.5), a=4)                      # where his neck is in this view, and how far his head bends (degrees, forwards)
-SHOULDER, ARM = (17, -46), 11                                       # the arm with the scythe: it hangs stretched out from here, so many degrees away from him
+SHOULDER, ARM = (20, -46), 10                                       # the arm with the scythe: it hangs stretched out from here, so many degrees away from him
 _g = rig.rot(rig.sub(J["grip"], J["shoulder"]), math.radians(ARM)); GRIP = (round(SHOULDER[0] + _g[0], 1), round(SHOULDER[1] + _g[1], 1))   # where his hand holds the handle
 AIM, FLAT = 70, .32                                                 # where the scythe points, and how wide it still looks: it lies on its flat side, so it is seen from its edge
 def new(): return Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -25,18 +32,20 @@ def corner(o, x, y, a1, a2, side):
     if not z: return
     (jx, jy), a, wide, high = z; X, Y = (AT[0] + jx) * F, (AT[1] + jy) * F; c, s = math.cos(a), math.sin(a); B = rig.BIG; kx, ky = B * q["tri"][0] / (2 * wide * F), B * q["tri"][1] / (high * F); px, py = q["at"][0] * B, q["at"][1] * B
     o.alpha_composite(im.transform(o.size, Image.AFFINE, (c * kx, -s * kx, px - c * kx * X + s * kx * Y, s * ky, c * ky, py - s * ky * X - c * ky * Y), Image.NEAREST))
-def line(im, a, b, tones):
+def bare(im, a, b, tones):
     """a line of single pixels whose colours change along it, the way his folds are drawn (None = a gap)"""
     n = max(1, int(max(abs(b[0] - a[0]), abs(b[1] - a[1]))))
     for i in range(n + 1):
         x, y = round(AT[0] + a[0] + (b[0] - a[0]) * i / n), round(AT[1] + a[1] + (b[1] - a[1]) * i / n); t = tones[i % len(tones)]
         if t and 0 <= x < W and 0 <= y < H and im.getpixel((x, y))[3]: im.putpixel((x, y), t + (255,))
+line = bare
 def poly(im, pts, col): ImageDraw.Draw(im).polygon([(AT[0] + x, AT[1] + y) for x, y in pts], fill=col + (255,))
 def big(o, im): o.alpha_composite(im.resize(o.size, Image.NEAREST))
 def jacket():
     """the back of his jacket"""
-    im = new(); R = [(6, -59), (10, -56), (15, -54), (19, -51), (21, -46), (20, -38), (17, -27), (14, -16), (14, -9), (16, 1), (15, 3)]
-    poly(im, [(0, -59)] + R + [(1, 3), (0, -7), (-1, 3)] + [(-x, y) for x, y in R[::-1]], C)
+    def line(im, a, b, tones): bare(im, (V(*a), a[1]), (V(*b), b[1]), tones)
+    im = new(); R = [(6, -59), (10, -56), (15, -54), (19, -51), (21, -46), (20.5, -39), (18.6, -31), (16.6, -23), (14.6, -16), (14, -11), (14.6, -5), (16.2, 1), (15.4, 3)]
+    poly(im, [(0, -59)] + [(V(x, y), y) for x, y in R] + [(1, 3), (0, -7), (-1, 3)] + [(-V(x, y), y) for x, y in R[::-1]], C)
     # the seam down his spine, the light beside it, the slit at the bottom
     line(im, (0, -53), (0, -8), [K2, K2, K1, K2, K3, K2]); line(im, (-1, -44), (-1, -22), [None, G1, G1, None, G1, None, None]); line(im, (0, -7), (0, 3), [K0]); line(im, (1, -6), (1, 3), [K1, K2]); line(im, (-1, -6), (-1, 2), [G1, None, G1])
     for s in (-1, 1):
@@ -52,7 +61,8 @@ def jacket():
     return im
 def seat():
     """his trousers below the jacket"""
-    im = new(); poly(im, [(-15, -4), (15, -4), (17, 12), (9, 22), (2, 16), (0, 14), (-2, 16), (-9, 22), (-17, 12)], C); line(im, (0, 2), (0, 15), [K1, K0, K1]); line(im, (3, 14), (9, 9), [K0, K1, None, K2]); line(im, (-3, 14), (-10, 8), [K1, K0, K2, None]); line(im, (5, 16), (10, 12), [G1, None, G1]); return im
+    def line(im, a, b, tones): bare(im, (V(*a), a[1]), (V(*b), b[1]), tones)
+    im = new(); poly(im, [(V(x, y), y) for x, y in [(-15, -4), (15, -4), (17, 12), (9, 22), (2, 16), (0, 14), (-2, 16), (-9, 22), (-17, 12)]], C); line(im, (0, 2), (0, 15), [K1, K0, K1]); line(im, (3, 14), (9, 9), [K0, K1, None, K2]); line(im, (-3, 14), (-10, 8), [K1, K0, K2, None]); line(im, (5, 16), (10, 12), [G1, None, G1]); return im
 def arm(o, x, y, a, m):
     """his upper arm from behind: the user's piece, but the marks on its outer side move to the edge, half as wide"""
     q, src = P["arm"], IMG["arm"].convert("RGBA"); far = IMG["arm_far"].convert("RGBA"); B = rig.BIG; w, h = src.size; im = far.copy(); s, d = src.load(), im.load()
@@ -76,18 +86,20 @@ def arm(o, x, y, a, m):
     finally: IMG["arm"] = keep
 def picture():
     """gives the picture (F pixels for one of his) and where his hip is in it"""
-    o = Image.new("RGBA", (W * F, H * F), (0, 0, 0, 0)); LEG, FOOT = (7.5, -8), .60
+    o = Image.new("RGBA", (W * F, H * F), (0, 0, 0, 0)); LEG, FOOT, SLIM = (6.4, -8), .60, .86
     for s, a in ((-1, -9.5), (1, 9)):
         # his legs, a little apart; the shoes point outwards
         x, y = LEG[0] * s, LEG[1]; t = rig.rot((s * 2, 51), math.radians(a)); kx, ky = x + t[0], y + t[1]; t = rig.rot((s * 2, 67), math.radians(a)); ax, ay = kx + t[0], ky + t[1]; dy = 110 - ay                       # (both feet stand on the ground)
-        put(o, "foot", ax, 110, 0, s, FOOT); put(o, "shin", kx, ky + dy, a, -s); put(o, "thigh", x, y + dy, a, -s)
+        put(o, "foot", ax, 110, 0, s, FOOT); put(o, "shin", kx, ky + dy, a, -s, (1 + SLIM) / 2); put(o, "thigh", x, y + dy, a, -s, SLIM)
     big(o, seat())
     # the arm with the hand in his pocket: the elbow points outwards, the glove is gone in the trousers
-    sx, sy, a1 = -17, -46, -27; e = rig.rot((0, 27), math.radians(a1)); ex, ey = sx + e[0], sy + e[1]; a2 = 23
+    sx, sy, a1 = -20, -46, -25; e = rig.rot((0, 27), math.radians(a1)); ex, ey = sx + e[0], sy + e[1]; a2 = 30
     big(o, jacket())
     corner(o, ex, ey, a1, a2, -1); put(o, "fore", ex, ey, a2, -1); arm(o, sx, sy, a1, -1)
     # the pocket: the trousers lie over his hand
-    im = new(); poly(im, [(-20, 8), (-8, 13), (-6, 22), (-9, 34), (-19, 30), (-22, 18)], C); line(im, (-20, 8), (-8, 13), [K0, K0, K1]); line(im, (-20, 9), (-9, 14), [G1, G1, None, G2]); line(im, (-18, 16), (-12, 24), [G1, None, G1, None]); line(im, (-21, 17), (-17, 29), [K2, None, K3]); big(o, im)
+    im = new(); u = 3.2; poly(im, [(x + u, y) for x, y in [(-20.6, 5), (-18, 8), (-8, 13), (-6, 22), (-9, 34), (-19, 30), (-21, 18)]], C)
+    for a_, b_, t_ in (((-20, 8), (-8, 13), [K0, K0, K1]), ((-20, 9), (-9, 14), [G1, G1, None, G2]), ((-18, 16), (-12, 24), [G1, None, G1, None]), ((-20, 17), (-17, 29), [K2, None, K3])): line(im, (a_[0] + u, a_[1]), (b_[0] + u, b_[1]), t_)
+    big(o, im)
     # the arm that holds the scythe; the golden handle is behind his glove
     (sx, sy), a1 = SHOULDER, ARM; a2 = a1; e = rig.rot(rig.sub(J["elbow"], J["shoulder"]), math.radians(a1)); ex, ey = sx + e[0], sy + e[1]; v = rig.rot(rig.sub(J["wrist"], J["elbow"]), math.radians(a2)); wx, wy = ex + v[0], ey + v[1]
     hold.lay(o, hold.LYING, (-hold.HANDLE.height * hold.SMALL, -hold.MID[0] * hold.SMALL), {"hand": ((wx, wy), math.radians(a2))}, (AT[0] * F, (AT[1] + rig.S["ground"] - J["hip"][1]) * F), F, False, AIM, hold.SMALL)

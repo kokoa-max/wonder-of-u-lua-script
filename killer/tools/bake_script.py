@@ -38,6 +38,9 @@ im, e = jab.picture(); im.save(os.path.join(TEX, "jab.png")); E["jab"] = dict(w=
 import bike
 assert (bike.SEAT, (bike.GRIP, bike.FARGRIP), bike.PEG, (bike.PLUG, bike.PLUGAIM)) == (poses.SEAT, poses.GRIPS, poses.PEG, poses.PLUG), "tools/poses.py has other numbers for the motorcycle than tools/bike.py"
 E.update(bike.paint(TEX))
+# the three rings of light round his weapons (two of their pixels are one of his)
+import ring
+E.update(ring.paint(TEX))
 # the liquid that runs out of him when he is hurt
 draw_fx.pain(); E["pain"] = dict(draw_fx.META["pain"])
 F = rig.P["chest_in"]["fine"]
@@ -74,9 +77,9 @@ L += ["    -- THREE MORE VIEWS OF HIM, for his attacks: 2 = half turned to you, 
 q = lambda p: "{ %s, %s }" % (f(p[0] - bike.SEAT[0]), f(p[1])); m = poses.middle()
 L += ["    -- his motorcycle, from the point on the ground under his hips as he sits on it (y up): its own middle on the ground, its axles, how big a wheel is, the middle of the golden handle in its flank and which way that points", "    bike = { mid = %s, rear = %s, front = %s, wheel = %s, plug = { %s, %s }, aim = %s, seat = %s }," % (q((0, 0)), q(bike.REAR), q(bike.FRONT), f(bike.WHEEL), f(m[0]), f(bike.SEAT[1] - m[1]), f(bike.PLUGAIM), f(bike.SEAT[1]))]
 L += ["    -- his skeleton as he stands in the picture: the hip above the ground, and every joint from the hip (forward, up)", "    rest = { hip = %s, %s }," % (f(rig.S["ground"] - HIP[1]), ", ".join("%s = { %s, %s }" % (k, *map(f, up(k))) for k in ("belly", "chest", "neck", "shoulder", "elbow", "wrist", "grip", "leg", "knee", "ankle"))), "    toe = { 22, -10 }, heel = { -6, -10 },      -- the lowest points of his shoe, from the ankle", "    open = %s,                                  -- from his grip along the handle to its opening" % f(hold.REACH), "    pocket = { %s, %s },                        -- the top of his breast pocket, from the joint of his chest" % (f(draw_fx.POCKET[0] - up("chest")[0]), f(-draw_fx.POCKET[1] - up("chest")[1]))]
-L += ["}", "-- his weapons (8 has a second picture: the whip stretched out): how big the picture is, where its left top corner is, from the opening of the handle (x along the weapon,", "-- y to its sharp side), and how many of its pixels are one of his. reach = how far the finished weapon goes out of the handle, edge = how far its sharp side lies from the middle at its widest", "local WEAPON = {"]
+L += ["}", "-- his weapons (8 has a second picture: the whip stretched out): how big the picture is, where its left top corner is, from the opening of the handle (x along the weapon,", "-- y to its sharp side), and how many of its pixels are one of his. reach = how far the finished weapon goes out of the handle, edge = how far its sharp side lies from the middle at its widest,", "-- ring = the place of the three rings of light on it: how far along it the middle one is, how far to its sharp side, how high they are there, how much closer together on a short shaft", "local WEAPON = {"]
 for n in range(1, 10):
-    w = WEAP[n][-1]; L.append("    { %s, reach = %s, edge = %s }," % (", ".join("{ %s }" % ", ".join(map(f, q)) for q in WEAP[n]), f(w[0] / w[4] + w[2]), f(w[1] / w[4] + w[3])))
+    w = WEAP[n][-1]; im = Image.open(os.path.join(TEX, "w%dd.png" % n)); L.append("    { %s, reach = %s, edge = %s, ring = { %s } }," % (", ".join("{ %s }" % ", ".join(map(f, q)) for q in WEAP[n]), f(w[0] / w[4] + w[2]), f(w[1] / w[4] + w[3]), ", ".join(map(f, ring.place(n, im, *WEAP[n][0][2:])))))
 L += ["}"]
 # poses: every joint as an angle, so that the script only has to go from one pose to the next
 def r1(v): v = round(float(v), 1); return "0" if v == 0 else str(int(v)) if v == int(v) else str(v)

@@ -45,7 +45,7 @@ def save(name, a): im = Image.fromarray(np.clip(np.round(a), 0, 255).astype(np.u
 P = {}
 
 # ---------------------------------------------------------------- THE CARD OF HIS PRESCRIPT: a thin frame of light with three pins; its fourth corner falls apart into streaks. The three lines are written into it by the game.
-# There are two of them: the cyan one, and a red one for the three secret prescripts (its title is written by the game too: the name)
+# There are two of them: the cyan one, and a red one for the two secret prescripts (its title is written by the game too: the name)
 CW, CH = 470, 249; COLD = dict(line=CYAN, pale=PALE, glow=(60, 180, 235), inside=(7, 12, 20), pin=(8, 22, 34)); HOT = dict(line=(246, 70, 64), pale=(255, 206, 190), glow=(222, 40, 40), inside=(20, 6, 9), pin=(40, 8, 12))
 def card(c, title):
     w, h = CW * Z, CH * Z; a = np.zeros((h, w, 4), np.float32); yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); m = 13 * Z; x0, y0, x1, y1 = m, 9 * Z, w - m, h - 9 * Z
@@ -103,7 +103,7 @@ def flame(w, h, seed):
 for name, head, sign, foot in (("dbg_todo", "PRESCRIPT", "no", "NOT DONE"), ("dbg_done", "PRESCRIPT", "ok", "DONE"), ("dbg_form1", "MODE", "1", "PHASE 1"), ("dbg_form2", "MODE", "gold", "PHASE 2")):
     a = tile(WIDE, HIGH); write(a, head, 3 if len(head) > 8 else 2 * Z, WIDE * Z / 2, 14 * Z, CYAN, shade=False); ring(a, WIDE * Z / 2, 82 * Z, 36 * Z, sign); write(a, foot, 3 * Z if len(foot) < 6 else 2 * Z, WIDE * Z / 2, 130 * Z, WHITE); save(name, a)
 
-# HIS THREE SECRET WEAPONS: the clone (he, and his black double back to back with him), the gloves, the motorcycle. Bright = he has it
+# HIS TWO SECRET WEAPONS: the clone (he, and his black double back to back with him), the motorcycle. Bright = he has it
 def pale(im, w=2):
     """a picture with a pale edge, like the weapons"""
     b = cv2.copyMakeBorder(np.array(im), w + 1, w + 1, w + 1, w + 1, cv2.BORDER_CONSTANT); al = b[..., 3].astype(np.float32) / 255; o = np.zeros(b.shape, np.float32)
@@ -113,7 +113,7 @@ def fit(im, w, h): im = im.crop(im.getbbox()); k = min(w / im.width, h / im.heig
 def him(p): c = Image.new("RGBA", (900, 560), (0, 0, 0, 0)); hold.show(c, hold.make(p), (450, 530), 1.0, 0, layer=p.get("layer", "hand")); return c
 def part(n): return Image.open(os.path.join(TEX, n + ".png")).convert("RGBA")
 def ink(im, c=(10, 11, 16), k=.35): a = np.array(im).astype(np.float32); a[..., :3] = a[..., :3].mean(2, keepdims=True) * k * np.array((.8, .85, 1.1)) * .5 + np.array(c); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA")
-BROAD = 187                                                                                              # (three of them are as broad as five weapons)
+BROAD = 280                                                                                              # (the two of them are as broad as five weapons)
 def secret(name, text, art):
     a = tile(BROAD, TILE)
     for im, cx, cy in art: stamp(a, im, cx * Z, cy * Z)
@@ -126,7 +126,6 @@ if os.path.exists(os.path.join(TEX, "bike_r.png")):
     for x, y in (bike.REAR, bike.FRONT): v = part("wheel"); c.alpha_composite(v, (round(gx + x * 2 - v.width / 2), round(gy - y * 2 - v.height / 2)))
     for n, (ax, ay) in (("bike_r", (310, 226)), ("bike_f", (6, 284))): v = part(n); c.alpha_composite(v, (gx - ax, gy - ay))
     secret("dbg_bike", "BIKE", [(pale(fit(c, 168 * Z, 78 * Z)), BROAD / 2, 47)])
-f = part("hand"); f = f.crop(f.getbbox()); f = ink(f.resize((f.width * 6, f.height * 6), Image.NEAREST), k=.9); g = f.transpose(Image.FLIP_LEFT_RIGHT); secret("dbg_gloves", "GLOVES", [(pale(fit(g, 62 * Z, 66 * Z)), 58, 46), (pale(fit(f, 62 * Z, 66 * Z)), 129, 46)])
 
 # ---------------------------------------------------------------- THE ROUND BUTTONS, in the look of the others
 def disc(a=(236, 240, 248), b=(150, 162, 188)):

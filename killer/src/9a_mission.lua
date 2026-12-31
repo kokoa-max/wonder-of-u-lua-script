@@ -2,8 +2,8 @@
 -- 26d. HIS PRESCRIPT. The golden handle gives it to him: he takes it out, looks at it, it gives two notes, and three different things to do stand on the card on your screen: one of moving, one of his skills
 --      and weapons, one of fighting. Which ones, and how much of each, is drawn by chance every time. When all three are done it beeps three times and says CLEAR_, and until he has used the red skill he
 --      has his power boost: quicker, harder, wilder. The red skill is only free when the prescript is done and all of his weapons have been used. A while after he has used it the next one comes.
---      After every two normal ones a SECRET one comes: SAIKAI, A SILENT WAY, NURTURING WAY. Its card is red and carries its name, its three things are always the same, and when it is done he has the secret
---      weapon that belongs to it (S.secret): his clone, his black gloves, his motorcycle.
+--      After every two normal ones a SECRET one comes: SAIKAI, NURTURING WAY. Its card is red and carries its name, its three things are always the same, and when it is done he has the secret
+--      weapon that belongs to it (S.secret): his clone, his motorcycle.
 --      (in the script it is called his mission. S.mission.st: "none" = there is none yet, "open" = he is at it, "done" = CLEAR_; secret = the secret one it is, or nothing; cleared = so many normal ones since)
 ---------------------------------------------------------------------
 do
@@ -78,7 +78,7 @@ do
             fill(i, k or was or "hit")
         end
     end
-    -- A SECRET ONE: the first of the three whose weapon he does not have yet
+    -- A SECRET ONE: the first of them whose weapon he does not have yet
     local function nextSecret()
         local Q = CONFIG.SECRET
         for i = 1, seqLen(Q) do if S.secret[Q[i].gear] ~= true then return Q[i] end end
@@ -285,7 +285,7 @@ do
             if not L.done then
                 if L.k == "marked" then S.markFirst = true
                 elseif L.k == "again" then S.same = M.last
-                elseif L.k == "still" then S.wantVx = 0; return true
+                elseif L.k == "still" then if S.t - S.lastHurtT > 4 then S.wantVx = 0; return true end       -- (nobody leaves him alone: he fights first)
                 elseif L.k == "nonstop" then return toAndFro()
                 elseif L.k == "ram" then if rightThrough() then return true end
                 elseif L.w then if K.can(L.w) then S.yellow = L.w end

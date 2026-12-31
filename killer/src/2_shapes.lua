@@ -32,10 +32,10 @@ local SHAPE = {
     rear = { w = 37, h = 63, at = { 18, 64 }, fine = 2 },
     pad = { w = 13, h = 14, at = { 4, 8 }, fine = 2 },
     pad_far = { w = 13, h = 14, at = { 4, 8 }, fine = 2 },
-    back = { w = 89, h = 93, at = { 45, 184 }, fine = 3 },
-    back_low = { w = 89, h = 92, at = { 45, 92 }, fine = 3 },
+    back = { w = 90, h = 93, at = { 44, 184 }, fine = 3 },
+    back_low = { w = 90, h = 92, at = { 44, 92 }, fine = 3 },
     -- seen from behind: where his hand holds the handle and where his neck is (from the floor under his hips, y up), how far his head bends, where the scythe points, how wide it still looks (it lies on its flat side)
-    behind = { grip = { 33.9, 95.9 }, head = { 2.5, 182.5 }, nod = 4, aim = 70, flat = 0.32 },
+    behind = { grip = { 35.6, 95.6 }, head = { 2.5, 182.5 }, nod = 4, aim = 70, flat = 0.32 },
     -- THREE MORE VIEWS OF HIM, for his attacks: 2 = half turned to you, -2 = half turned away, -1 = from behind. His trunk is one picture then; near, far = his two shoulders, neck = where his head sits on it (from his
     -- hips, y up). root = where his legs hang from (to the left and to the right, up), slide = so far his shoulders give way (to the side, up), pad = so far (radians) his shoulder pads turn with the arm, hide = from here on
     -- they are not seen: the arm comes straight out of the corner of his jacket
@@ -50,17 +50,18 @@ local SHAPE = {
     pocket = { 0, 19 },                        -- the top of his breast pocket, from the joint of his chest
 }
 -- his weapons (8 has a second picture: the whip stretched out): how big the picture is, where its left top corner is, from the opening of the handle (x along the weapon,
--- y to its sharp side), and how many of its pixels are one of his. reach = how far the finished weapon goes out of the handle, edge = how far its sharp side lies from the middle at its widest
+-- y to its sharp side), and how many of its pixels are one of his. reach = how far the finished weapon goes out of the handle, edge = how far its sharp side lies from the middle at its widest,
+-- ring = the place of the three rings of light on it: how far along it the middle one is, how far to its sharp side, how high they are there, how much closer together on a short shaft
 local WEAPON = {
-    { { 508, 116, -50.292, -31.206, 1.85 }, reach = 224.347, edge = 31.507 },
-    { { 226, 105, -39.273, -17.773, 2.2 }, reach = 63.454, edge = 29.954 },
-    { { 364, 45, -39.273, -2.773, 2.2 }, reach = 126.182, edge = 17.682 },
-    { { 362, 41, -36.091, -9.136, 2.2 }, reach = 128.454, edge = 9.5 },
-    { { 400, 115, -45.182, -25.955, 2.2 }, reach = 136.636, edge = 26.318 },
-    { { 408, 233, -79.273, -53.227, 2.2 }, reach = 106.182, edge = 52.682 },
-    { { 509, 155, -46.362, -39.135, 1.999 }, reach = 208.316, edge = 38.419 },
-    { { 505, 96, -47.951, -11.896, 1.345 }, { 503, 31, -47.743, -12.376, 1.23 }, reach = 361.134, edge = 12.823 },
-    { { 508, 300, -178.141, -40.961, 1.47 }, reach = 167.414, edge = 163.107 },
+    { { 508, 116, -50.292, -31.206, 1.85 }, reach = 224.347, edge = 31.507, ring = { 124, 0.15, 58, 1 } },
+    { { 226, 105, -39.273, -17.773, 2.2 }, reach = 63.454, edge = 29.954, ring = { 23, -0.046, 36, 0.74 } },
+    { { 364, 45, -39.273, -2.773, 2.2 }, reach = 126.182, edge = 17.682, ring = { 62, -0.273, 36, 1 } },
+    { { 362, 41, -36.091, -9.136, 2.2 }, reach = 128.454, edge = 9.5, ring = { 66, -0.727, 44, 1 } },
+    { { 400, 115, -45.182, -25.955, 2.2 }, reach = 136.636, edge = 26.318, ring = { 64, 0.863, 40, 1 } },
+    { { 408, 233, -79.273, -53.227, 2.2 }, reach = 106.182, edge = 52.682, ring = { 33, 0.409, 42, 0.82 } },
+    { { 509, 155, -46.362, -39.135, 1.999 }, reach = 208.316, edge = 38.419, ring = { 106, 1.393, 60, 1 } },
+    { { 505, 96, -47.951, -11.896, 1.345 }, { 503, 31, -47.743, -12.376, 1.23 }, reach = 361.134, edge = 12.823, ring = { 34, 0.002, 34, 1 } },
+    { { 508, 300, -178.141, -40.961, 1.47 }, reach = 167.414, edge = 163.107, ring = { 35, 0.193, 42, 0.82 } },
 }
 -- his poses (made from tools/poses.py; every one of them names all 19 numbers, so the script has nothing to fill in when it starts). drop = how far his hips sink; lean = how far he bends forward; look = how much his head stays upright; arm, fore, hand = the angles of his near
 -- upper arm (0 = it hangs, 90 = straight ahead), of the forearm against it and of the hand; farm, ffore, fhand = the far arm; aim = where the weapon points (0 = down, 90 = ahead, 180 = up, 270 = behind him);

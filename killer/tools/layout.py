@@ -5,7 +5,7 @@ SKILL = {"yellow": (742, -296, 158), "green": (590, -412, 158), "darkblue": (880
 ICON = {"yellow": "skill_yellow", "green": "skill_green", "darkblue": "skill_blue", "lightblue": "skill_light_blue", "red": "skill_red"}
 SMALL = {"run": (440, -176, 114), "switch": (440, -300, 114), "mission": (440, -424, 114), "jump": (314, -424, 114), "auto": (925, 330, 114), "debug": (575, 470, 114)}
 CARD = (-840, 420, 470)                                                              # the card of his prescript (cyan; the red one of a secret prescript lies in the same place): its middle, its upper edge is at y + 125
-WIN = (222, 200, 112)                                                                # the debug window: its middle from left to right, its lower edge, the size of one tile. 3 x 3 weapons, on their right prescript and mode, below them the three secret weapons
+WIN = (222, 200, 112)                                                                # the debug window: its middle from left to right, its lower edge, the size of one tile. 3 x 3 weapons, on their right prescript and mode, below them the two secret weapons
 A = {}
 for g, (x, y, s) in SKILL.items():
     A[g] = (x, y, s, s, ICON[g], "yellow_on" if g == "yellow" else "red_on" if g == "red" else "first_on", True)
@@ -27,7 +27,7 @@ for pre in ("", "s"):
 x, y, t = WIN
 for n in range(9): A["use%d" % (n + 1)] = (x + (n % 3 - 2) * t, y + (2.5 - n // 3) * t, t, t, "dbg_w%d" % (n + 1), "debug_on", False)
 for i, (g, pic) in enumerate((("todo", "dbg_todo"), ("done", "dbg_done"), ("form1", "dbg_form1"), ("form2", "dbg_form2"))): A[g] = (x + (1 + i % 2) * t, y + (2.25 - 1.5 * (i // 2)) * t, t, 1.5 * t, pic, "debug_on", False)
-for i, g in enumerate(("clone", "gloves", "bike")): A[g] = (x - 2.5 * t + 5 * t * (i + .5) / 3, y - .5 * t, 5 * t / 3, t, "dbg_" + g, "debug_on", False)
+for i, g in enumerate(("clone", "bike")): A[g] = (x - 2.5 * t + 5 * t * (i + .5) / 2, y - .5 * t, 5 * t / 2, t, "dbg_" + g, "debug_on", False)
 JOYSTICK = (-880, -250, 320)
 UNTOUCHED = {p + g for p in ("", "s") for g in ("card", "line1", "line2", "line3", "cleared")}  # only to look at. (The flames are a part of the red button: whichever of the two is on top, a tap there means RED)
 WORDS = {"line1": 30, "line2": 30, "line3": 30, "sline1": 30, "sline2": 30, "sline3": 30, "scard": 34, "switch": 17}                       # the script writes on these: the size of the letters
