@@ -324,7 +324,7 @@ do
             local g = K.gears[i - 13]
             playCues(CONFIG.CUE_BUTTON)
             K.own(g, not S.secret[g])
-            if not S.secret[g] and S.gear == g then K.switch(true, true) end          -- (he was just using it: back to his nine)
+            if not S.secret[g] and S.gear == g then K.setGear(nil) end          -- (he was just using it: back to his nine)
             log("[Outis] DEBUG: " .. (CONFIG.GEAR_NAMES[g] or g) .. (S.secret[g] and " on: SWITCH reaches it after the scythe" or " off"))
         end
     end

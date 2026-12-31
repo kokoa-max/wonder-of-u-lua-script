@@ -422,6 +422,7 @@ do
     end
     local WP = {}                                       -- the pictures of his weapons: WP[number][moment]
     for n = 1, 9 do WP[n] = {} end
+    K.piece, K.weapon = PIECE, WP                       -- (his clone copies them: 9a_clone.lua)
     -- THE THREE RINGS OF LIGHT round the weapons of the red skill in his golden form (tools/ring.py): in each of them a white-hot point races round the blade and drags a thin golden line behind it.
     -- i = the moment that is shown now (0: there are no rings), n = the weapon they belong to, t0 = since when. Each moment has two pictures: f lies in front of the blade, b behind it
     -- (x, top = where they are seen from the point under his hips, in his pixels, and how high they reach: the word he says stays above them)
@@ -466,8 +467,10 @@ do
                 rot, wide, long = atan2(s * si, co) / D2R, wide * s / d, long * d
             end
         end
+        local wx, wy = S.A.x + x * PXM * fs, S.A.y + S.up + y * PXM
+        c.wx, c.wy, c.wr, c.ws, c.wl = wx, wy, rot * f, wide * f, long      -- (his clone does the same, flipped)
         sprScale(c, wide * f, long)
-        sprMove(c, S.A.x + x * PXM * fs, S.A.y + S.up + y * PXM, rot * f)
+        sprMove(c, wx, wy, rot * f)
         sprShow(c)
     end
     K.lay = lay

@@ -209,6 +209,17 @@ local CONFIG = {
 
     -- HIS SECRET WEAPONS. SWITCH reaches them after his nine weapons, as soon as he has them
     OWN             = { clone = false, bike = false },       -- true: he has it from the start
+    -- SAIKAI: HIS CLONE, made of the black liquid. It copies every one of his moves, flipped: at rest it stands at his back, in a fight it strikes from the other side of his target
+    TWIN_DAMAGE     = 0.5,              -- so much of his damage each of its own blows does (0 = it is only to be seen)
+    TWIN_BACK       = 0.74,             -- metres between the two while they stand back to back
+    TWIN_FORM       = { 0.50, 0.14 },   -- s: so long it takes to rise out of its puddle: in peace, in the middle of a fight
+    TWIN_MELT       = { 0.32, 0.06 },   -- s: and to melt
+    TWIN_WAIT       = 0.28,             -- s: he has stood still for so long: it comes back to his back
+    TWIN_FAR        = 9,                -- m: when he walks off it walks the other way; so far away from him it melts
+    TWIN_JUMP       = 1.3,              -- m: his target has flown further than that: it melts and comes up again there. Nearer than that it glides over
+    TWIN_GLIDE      = 24,               -- metres a second
+    TWIN_COLOR      = { 0.42, 0.45, 0.62 },               -- its weapons are his, but as dark as ink
+    TWIN_DRIP       = 0.40,             -- s: about so often a drop falls off it
     -- NURTURING WAY: HIS MOTORCYCLE. The golden handle pours it out under him and is then plugged into its flank: the black liquid is its fuel, and it leaks everywhere. The joystick drives it. He whips
     -- by himself whoever he passes, and whoever stands in its way is run over. As long as he sits on it he cannot use his skills: SWITCH, and he gets off
     BIKE_SPEED      = { 10, 17 },       -- metres a second: as usual, with RUN on
@@ -403,6 +414,7 @@ local CONFIG = {
     },
     CUE_HAMMER   = { "bang", "quake", "weight2", "weight", "hack" }, CUE_PULL = { "chain", "chain2", "swish" },
     CUE_BOLT     = { "bolt", "bolt2" },
+    CUE_TWIN     = { "gurgle", "slosh", "tight" }, CUE_TWIN_QUICK = { "tight" }, CUE_TWIN_GONE = { "gulp" },
     CUE_BIKE     = { "gurgle", "slosh", "rev" }, CUE_PLUG = { "clink", "chain", "weight2" }, CUE_OFF = { "gulp", "slosh", "chain" }, CUE_REV = { "rev", "rev2" }, CUE_SKID = { "skid", "rev2" }, CUE_RAM = { "crash", "weight2", "rip" },
     CUE_MOTOR    = { { "motor" }, { "motor2" }, { "motor3" }, { "motor4" } },         -- the strokes of the engine: standing (one and the other), driving, at full speed
     CUE_HURT     = { "weight", "rip", "crack" },
@@ -451,6 +463,15 @@ local CONFIG = {
         { "leak1", "leak1", 5714, 1 }, { "leak2", "leak2", 5715, 1 }, { "leak3", "leak3", 5716, 1 }, { "leak4", "leak4", 5717, 1 },
         -- the ring of light round his weapons, four moments of it: its rear half (b) behind the blade, its front half (f) in front of it
         { "halo1b", "halo1b", 5746, 1 }, { "halo2b", "halo2b", 5747, 1 }, { "halo3b", "halo3b", 5748, 1 }, { "halo4b", "halo4b", 5749, 1 },
+        -- HIS CLONE, behind him: its puddle, its cuts and its stab, its body from the back to the front (the second number: his other arm lies in front of his chest, his hand is in his pocket), its weapons
+        -- (the same pictures as his), its handle, its hand and arm in front of them
+        { "c_pool", "c_pool", 5529, 1 }, { "cutC", "cutC", 5511, 2 }, { "stabC", "stabC", 5512, 1 },
+        { "c_hand_far", "c_hand_far", 5531, 1, 5548 }, { "c_fore_far", "c_fore_far", 5532, 1, 5547 }, { "c_arm_far", "c_arm_far", 5533, 1 }, { "c_foot_far", "c_foot_far", 5534, 1 },
+        { "c_shin_far", "c_shin_far", 5535, 1 }, { "c_thigh_far", "c_thigh_far", 5536, 1 }, { "c_foot", "c_foot", 5538, 1 }, { "c_shin", "c_shin", 5539, 1 }, { "c_thigh", "c_thigh", 5540, 1 },
+        { "c_waist", "c_waist", 5541, 1 }, { "c_belly", "c_belly", 5542, 1 }, { "c_head", "c_head", 5543, 1 }, { "c_chest", "c_chest", 5544, 1 }, { "c_trunk", "c_trunk", 5545, 1 },
+        { "v1d", "w1d", 5551, 1 }, { "v2d", "w2d", 5552, 1 }, { "v3d", "w3d", 5553, 1 }, { "v4d", "w4d", 5554, 1 }, { "v5d", "w5d", 5555, 1 }, { "v6d", "w6d", 5556, 1 }, { "v7d", "w7d", 5557, 1 },
+        { "v8d", "w8d", 5558, 1 }, { "v8e", "w8e", 5559, 1 }, { "v9d", "w9d", 5561, 1 },
+        { "c_handle", "c_handle", 5562, 1 }, { "c_hand", "c_hand", 5563, 1, 5537 }, { "c_fore", "c_fore", 5564, 1 }, { "c_arm", "c_arm", 5565, 1 },
         { "halo1f", "halo1f", 5827, 1 }, { "halo2f", "halo2f", 5828, 1 }, { "halo3f", "halo3f", 5829, 1 }, { "halo4f", "halo4f", 5830, 1 },
         -- his weapons (w8e = the whip stretched out). They lie in front of his body, behind the handle and his fingers (the second number: behind his trunk and his head)
         { "w1d", "w1d", 5783, 1, 5751 }, { "w2d", "w2d", 5787, 1, 5752 }, { "w3d", "w3d", 5791, 1, 5753 }, { "w4d", "w4d", 5795, 1, 5754 }, { "w5d", "w5d", 5799, 1, 5755 },

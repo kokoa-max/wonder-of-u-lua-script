@@ -41,6 +41,12 @@ E.update(bike.paint(TEX))
 # the three rings of light round his weapons (two of their pixels are one of his)
 import ring
 E.update(ring.paint(TEX))
+# his clone: his own body pictures, cast in the black liquid, its cuts and the puddle it stands in (fine = so many of its pixels are one of his)
+import clone
+for n, im, q in clone.pictures(TEX): im.save(os.path.join(TEX, n + ".png")); E[n] = dict(w=im.width, h=im.height, fine=q.get("fine", rig.BIG))
+for n, im in clone.effects(TEX): im.save(os.path.join(TEX, n + ".png")); E[n] = dict(w=im.width, h=im.height)
+for n, m in (("cutC", "cutA"), ("stabC", "thrust")): assert (E[n]["w"], E[n]["h"]) == (E[m]["w"], E[m]["h"]); E[n] = dict(E[m])
+E["c_pool"]["fine"] = clone.BIG
 # the liquid that runs out of him when he is hurt
 draw_fx.pain(); E["pain"] = dict(draw_fx.META["pain"])
 F = rig.P["chest_in"]["fine"]

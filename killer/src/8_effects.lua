@@ -75,7 +75,16 @@ do
         if not q then return end
         q.x, q.y, q.dir, q.b0, q.b1, q.T, q.hold, q.fade, q.r, q.al, q.left, q.wx = x, y, dir, b0, b1, T, hold, max(0.01, fade), r, al or 1, (b1 > b0) == (dir > 0), nil
         q.n = nil
+        if kind ~= "cutM" and kind ~= "cutK" and (al or 1) > 0.4 then q.c2, q.M = K.twinTake("cutC"), S.twin.M end      -- (his clone cuts at the same moment, in ink; M: the mirror as it stands now. It may move on while the cut still fades)
         return q
+    end
+    -- the cut of his clone: the same one flipped, black. th = the angle at which the head of HIS cut is, r = how far out it is
+    local TW = {}
+    local function twinArc(q, x, y, th, left, r, al)
+        local M, E = q.M, EFFECT.cutC
+        TW.kind, TW.c = "cutC", q.c2
+        left = not left
+        pin(TW, 2 * M - x, y, 180 - th - (left and E.head or 180 - E.head), left and r / E.r or -r / E.r, r / E.r, 1, 1, 1, al)
     end
     local function arcStep(q, age)
         local E = EFFECT[q.kind]
@@ -85,7 +94,9 @@ do
             tx, ty = tx - mx, ty - my
             local m = clamp(sqrt(tx * tx + ty * ty), 1.2, 3.2) / E.r
             local r, g, b = cool(q, 0)
-            pin(q, mx, my, atan2(ty, tx) / D2R - (q.left and E.head or 180 - E.head), q.left and m or -m, m, r, g, b, q.al * clamp(age / 0.05, 0, 1) * (1 - clamp((age - q.T) / q.fade, 0, 1)))
+            local th, al = atan2(ty, tx) / D2R, q.al * clamp(age / 0.05, 0, 1) * (1 - clamp((age - q.T) / q.fade, 0, 1))
+            pin(q, mx, my, th - (q.left and E.head or 180 - E.head), q.left and m or -m, m, r, g, b, al)
+            if q.c2 then twinArc(q, mx, my, th, q.left, m * E.r, al) end
             return
         end
         local k = K.swing(clamp(age / q.T, 0, 1))
@@ -107,6 +118,7 @@ do
         end
         local r, g, b_ = cool(q, (q.kind == "cutM" and q.blue) and 0.35 + 0.3 * z or 0.45 * z)      -- (in his golden form the two lines that are left of it are deep blue)
         pin(q, x, y, th - (q.left and E.head or 180 - E.head), q.left and m or -m, m, r, g, b_, al)
+        if q.c2 then twinArc(q, x, y, th, q.left, m * E.r, al) end
     end
     STEP.cutA, STEP.cutB, STEP.cutM, STEP.cutK = arcStep, arcStep, arcStep, arcStep
     -- A whole cut of his, all its three moments. thin: the slim, quick one; ink: how much of it is left behind (0 = none)
@@ -151,13 +163,15 @@ do
         for i = 1, 2 do
             local whole = i == 1
             local q = (whole or k >= 0.6) and new(whole and "thrust" or "split", whole and hold + ((k >= 0.6) and 0.02 or fade) or fade, whole and wait or wait + hold) or nil
-            if q then q.x, q.y, q.a, q.len, q.k, q.hold, q.flip, q.thin = x, y, a, len, k, hold, flip, k < 0.6 end
+            if q then q.x, q.y, q.a, q.len, q.k, q.hold, q.flip, q.thin = x, y, a, len, k, hold, flip, k < 0.6; if whole and k >= 0.4 then q.c2, q.M = K.twinTake("stabC"), S.twin.M end end
         end
     end
     function STEP.thrust(q, age)
         local z = q.thin and clamp((age - q.hold) / (q.life - q.hold), 0, 1) or 0
         local r, g, b = cool(q, z * 0.6)
-        pin(q, q.x, q.y, q.a, q.len / EFFECT.thrust.long * lerp(0.45, 1, out(age / 0.04)), PXM * q.k * q.flip * lerp(1, 0.25, z), r, g, b, 1 - z * z)
+        local mx, my = q.len / EFFECT.thrust.long * lerp(0.45, 1, out(age / 0.04)), PXM * q.k * q.flip * lerp(1, 0.25, z)
+        pin(q, q.x, q.y, q.a, mx, my, r, g, b, 1 - z * z)
+        if q.c2 then TW.kind, TW.c = "stabC", q.c2; pin(TW, 2 * q.M - q.x, q.y, 180 - q.a, mx, my, 1, 1, 1, 1 - z * z) end
     end
     function STEP.split(q, age)
         local z = age / q.life
@@ -168,15 +182,19 @@ do
     end
 
     -- THE ARMS OF THE BARRAGE: his forearm with the stiletto, torn off in lines of speed (tools/jab.py; two of its pixels are one of his). (x, y) = his shoulder, up = degrees above the ground (90 = level)
+    local jabs = 0
     function K.jabAt(x, y, dir, aim, life)
         if not (fin(x) and fin(y)) then return end
         local q = new("jab", life)
-        if q then q.x, q.y, q.dir, q.a, q.i = x, y, dir, (aim - 90) * dir, rand(0.16, 0.30) end
+        jabs = jabs + 1
+        local his = K.twinHere() and jabs % 2 == 0          -- (every other one belongs to his clone)
+        if his then x, dir = 2 * S.twin.M - x, -dir end
+        if q then q.x, q.y, q.dir, q.a, q.i, q.ink = x, y, dir, (aim - 90) * dir, rand(0.16, 0.30), his end
     end
     function STEP.jab(q, age)
         local k = age / q.life
         local a, go = q.a * D2R, q.i + 0.10 * out(k)        -- (it still flies a little)
-        local B = q.blue and CONFIG.WEAPON_BLUE
+        local B = q.ink and CONFIG.TWIN_COLOR or q.blue and CONFIG.WEAPON_BLUE
         pin(q, q.x + cos(a) * go * q.dir, q.y + sin(a) * go * q.dir, q.a, PXM / 2 * q.dir, PXM / 2, B and B[1] or 1, B and B[2] or 1, B and B[3] or 1, 1 - k ^ 3)
     end
 

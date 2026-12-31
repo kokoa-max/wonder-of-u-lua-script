@@ -131,6 +131,7 @@ local function tick()
     run("joints", K.solve)
     run("draw", K.drawBody)
     if S.ride then run("motorcycle", K.drawBike) end
+    run("clone", K.twinStep)
     run("colour", K.tintStep)
     run("held", K.heldStep)
     run("effects", K.effectsStep)

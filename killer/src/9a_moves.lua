@@ -170,8 +170,10 @@ do
         if Wk then setVel(Wk.e, 0, S.air and Wk.vy or 0) end
     end
     -- it goes through a living at (x, y). ang = the way the weapon moves there (degrees in the world); push = { along dir, up }; nth: the first two of a blow get the whole light
+    K.thrown = throw
     local function cutLiving(R, x, y, dir, dmg, ang, push, heavy, nth)
         if not R or R.gone or not x then return end
+        R.cutT = S.t
         local mx, my = cos(ang * D2R), sin(ang * D2R)
         K.hurtBody(R, dmg * S.F.dmg, not heavy)
         K.hitBy(R, dmg * S.F.dmg, not S.small and (S.act and S.act.n or S.with) or nil)        -- (his mission counts his hits. S.with: the whip from his motorcycle)
@@ -222,7 +224,7 @@ do
             if push then K.pushObj(O, d * push[1] * 0.8, push[2]) end
             K.sparkAt(O.x, O.y, 1.2)
         end
-        return done, no
+        return done + K.twinMow(x0, x1, dir, from, high, dmg, ang, push, only, tall), no      -- (his clone strikes at the same moment)
     end
     -- the living nearest to him between cx - hw and cx + hw
     function K.nearestIn(cx, hw)
@@ -496,7 +498,8 @@ do
         nextWeapon(A, CONFIG.TOSS_TIME + 0.07, K.takeOut())
     end
     -- ONE OF HIS SKILLS (name = the button)
-    local function only(name) return name == "yellow" and S.yellow or nil end
+    -- (with his clone, SWITCH is past his nine weapons: the yellow one takes any of them by chance then)
+    local function only(name) return name == "yellow" and (S.gear == "clone" and K.pickWeapon() or S.yellow) or nil end
     local function begins(name)                             -- (his mission may have asked for it. The red one is used now: from now on it has to be earned again)
         K.skillUsed(name)
         if big(name) then K.lock(false); K.redUsed() end

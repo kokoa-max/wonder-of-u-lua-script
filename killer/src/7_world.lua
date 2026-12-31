@@ -439,6 +439,7 @@ end
 local function drop(list, i, n)
     local q = list[i]
     give(q.c)
+    if q.c2 then give(q.c2); q.c2 = nil end             -- (the same one of his clone)
     n = n or seqLen(list)
     list[i] = list[n]; list[n] = nil
 end
