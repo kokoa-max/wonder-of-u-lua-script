@@ -1,4 +1,4 @@
-"""The panel's four small buttons (MARK, RUN, JUMP, AUTO; the four skills carry the user's own pictures, see skill_buttons.py. They are pale discs with a rim of his gold, he himself or his sign inside, the name below) and the picture of the save in the game's list: Outis in front of all nine weapons.
+"""Three of the panel's small buttons (RUN, JUMP, AUTO; the others are drawn by screen.py; the skills carry the user's own pictures, see skill_buttons.py). They are pale discs with a rim of his gold, he himself or his sign inside, the name below) and the picture of the save in the game's list: Outis in front of all nine weapons.
 usage: python draw_buttons.py <textures folder>"""
 import math, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
@@ -33,8 +33,6 @@ def outline(im, c, w=2):
     """a thin line round it, so that his black suit stands out"""
     a = np.array(im); p = cv2.copyMakeBorder(a, w, w, w, w, cv2.BORDER_CONSTANT); m = cv2.dilate((p[..., 3] > 90).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * w + 1,) * 2)); o = np.zeros_like(p); o[m > 0] = (*c, 255); o = Image.fromarray(o, "RGBA"); o.alpha_composite(Image.fromarray(p, "RGBA")); return o
 B = {}
-# MARK: the flower
-L = empty(); lay(L, P("mark"), 128, 106); B["mark"] = name(inside(disc((46, 58, 98), (18, 22, 44)), L), "MARK")
 # RUN: he and what the ink leaves of him
 L = empty(); r_ = him(poses.RUNIN); lay(L, size(tint(P("c_run"), (.16, .20, .34), .55), .66), 78, 108); lay(L, size(r_, .74), 142, 110); B["run"] = name(inside(disc(), L), "RUN")
 # JUMP: he leaps, an arrow of ink under him
@@ -68,5 +66,5 @@ d.rectangle((0, 0, N - 1, N - 1), outline=(*INK, 255), width=12); d.rectangle((8
 I.save(os.path.join(TEX, "save_icon.png"))
 if len(sys.argv) > 2:
     o = Image.new("RGB", (1710, 540), (125, 123, 118))
-    for i, n in enumerate(("attack", "golden", "mark", "run", "jump", "auto")): o.paste(B[n], (6 + i % 3 * 268 + (268 if False else 0), 6 + i // 3 * 268), B[n]); s_ = B[n].resize((96, 96), Image.LANCZOS); o.paste(s_, (820 + i % 3 * 110, 40 + i // 3 * 120), s_)
+    for i, n in enumerate(("run", "jump", "auto")): o.paste(B[n], (6 + i % 3 * 268 + (268 if False else 0), 6 + i // 3 * 268), B[n]); s_ = B[n].resize((96, 96), Image.LANCZOS); o.paste(s_, (820 + i % 3 * 110, 40 + i // 3 * 120), s_)
     o.paste(I.convert("RGB"), (1180, 12)); s_ = I.convert("RGB").resize((160, 160), Image.LANCZOS); o.paste(s_, (840, 330)); o.save(sys.argv[2])

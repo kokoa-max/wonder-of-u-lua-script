@@ -38,16 +38,21 @@ def make(d):
     if "on" in d: a = to(d["aim"]); g = d["grip"]; p = bend(p, (g[0] + a[0] * (REACH + d["on"]), g[1] + a[1] * (REACH + d["on"])), True, d.get("fhand", 0))
     elif "other" in d: p = bend(p, d["other"], True, d.get("fhand", 0))
     if "farm" in d: p["farm"], p["ffore"], p["fhand"], p["fshort"] = d["farm"]        # his far arm given as angles: upper arm, forearm, hand, and how much shorter the forearm is seen
+    if "fshort" in d: p["fshort"] = d["fshort"]
     if "narm" in d: p["arm"], p["fore"], p["hand"], p["nshort"] = d["narm"]           # the same for his near arm
     if "both" in d: a = to(d["aim"]); (w, r) = rig.solve(p)["hand"]; g = add(w, rot(sub(J["grip"], J["wrist"]), r)); p = bend(p, (g[0] - p.get("x", 0) - a[0] * d["both"], g[1] - p.get("y", 0) - a[1] * d["both"]), True, d.get("fhand", 0))      # both hands on the handle: the other one so far behind the first
-    for k in ("aim", "turn", "over", "behind", "open", "pocket", "nohead", "inside", "nopen", "reach"): p[k] = d.get(k, 0)      # inside = 1: the handle is in his breast pocket, not in his hand. nopen = 1: his near hand is open too
+    for k in ("aim", "turn", "over", "behind", "open", "pocket", "nohead", "inside", "nopen", "reach", "left"): p[k] = d.get(k, 0)      # left = 1: the handle is in his far hand. inside = 1: the handle is in his breast pocket, not in his hand. nopen = 1: his near hand is open too
     p["open"] = free(d)
     return p
-def lay(canvas, im, corner, o, at, z, flip, aim, scale, turn=0):
+def lay(canvas, im, corner, o, at, z, flip, aim, scale, turn=0, which="hand", slide=0):
     """im into the scene: corner = the picture's corner in weapon coordinates (x along the weapon, 0 = opening), scale = his pixels per picture pixel"""
-    (w, a) = o["hand"]; g = add(w, rot(sub(J["grip"], J["wrist"]), a)); d = to(aim); e = (d[1], -d[0]) if turn else (-d[1], d[0]); s = -1 if flip else 1; ox, oy = g[0] + d[0] * REACH, g[1] + d[1] * REACH; X, Y = at[0] + s * ox * z, at[1] + (oy + J["hip"][1] - rig.S["ground"]) * z; k = 1 / (z * scale)
+    (w, a) = o[which]; g = add(w, rot(sub(J["grip"], J["wrist"]), a)); d = to(aim); e = (d[1], -d[0]) if turn else (-d[1], d[0]); s = -1 if flip else 1; ox, oy = g[0] + d[0] * (REACH + slide), g[1] + d[1] * (REACH + slide); X, Y = at[0] + s * ox * z, at[1] + (oy + J["hip"][1] - rig.S["ground"]) * z; k = 1 / (z * scale)
     m = (d[0] * s * k, d[1] * k, -corner[0] / scale - (d[0] * s * X + d[1] * Y) * k, e[0] * s * k, e[1] * k, -corner[1] / scale - (e[0] * s * X + e[1] * Y) * k)
     canvas.alpha_composite(im.transform(canvas.size, Image.AFFINE, m, Image.NEAREST))
+def fingers(canvas, o, at, z, flip, which="hand"):
+    """his back hand holds the golden handle: his fingers and his thumb once more ("grip"), now over the handle that lies in the hollow of that hand"""
+    (jx, jy), a = o[which]; q = rig.P["grip"]; b = rig.fine(q); k = b / z; s = -1 if flip else 1; c, sn = math.cos(a), math.sin(a); X, Y = at[0] + s * jx * z, at[1] + (jy + J["hip"][1] - rig.S["ground"]) * z; px, py = q["at"][0] * b, q["at"][1] * b
+    canvas.alpha_composite(rig.IMG["grip"].transform(canvas.size, Image.AFFINE, (c * k * s, -sn * k, px - c * k * s * X + sn * k * Y, sn * k * s, c * k, py - sn * k * s * X - c * k * Y), Image.NEAREST))
 LYING = HANDLE.rotate(-90, expand=True)                                             # opening to the right, chain below
 CACHE = {}
 def picture(n):
@@ -60,8 +65,11 @@ def show(canvas, pose, at, z, n=0, flip=False, layer="hand", **more):
     def front(c, o, a, zz, f):
         if blade and layer == "hand": blade(c, o, a, zz, f)
         if pose.get("inside"): return
-        lay(c, LYING, (-HANDLE.height * SMALL, -MID[0] * SMALL), o, a, zz, f, aim, SMALL, turn)
+        lay(c, LYING, (-HANDLE.height * SMALL, -MID[0] * SMALL), o, a, zz, f, aim, SMALL, turn, held, pose.get("slide", 0))      # (slide: so far he has pushed it up out of his hand to look at it)
+        if pose.get("swap") or pose.get("left"): fingers(c, o, a, zz, f, held)
+    held = "hand_far" if pose.get("left") else "hand"
     ex = {"fore" if pose.get("pocket") else "hand": front}      # (the hand in his pocket: the handle sticks out of it, in front of his trousers)
+    if pose.get("swap") or pose.get("left"): row = rig.layers(p); ex = {row[row.index("fore_far" if pose.get("left") else "fore") + 1]: front}      # (in his back hand it lies in front of that hand and of its sleeve)
     if pose.get("swap") and layer == "hand": layer = next(k for k in rig.layers(p) if k in ["head", "hand_far"] + rig.TRUNKS)      # (in his far hand: the weapon lies behind his trunk, in front of his legs)
     if blade and layer != "hand": ex[layer] = blade
     return rig.draw(canvas, p, at, z, flip=flip, extra=ex, **more)

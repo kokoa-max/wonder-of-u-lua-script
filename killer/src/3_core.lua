@@ -214,8 +214,8 @@ local S = {
     real = 0, stop = nil,               -- the game's own clock (t is his: it stands still in a hit stop); how long that still goes on
     own = {},                           -- ids that belong to the chip (never hunted, never hurt by it)
     pool = {},
-    allCar = {}, nCar = 0,
-    cscan = { list = nil, i = 0, passes = 0, done = false },
+    allCar = {}, nCar = 0, nEarly = 0,
+    cscan = { list = nil, i = 0, passes = 0, done = false, all = false },       -- (done: he can appear; all: the pictures he only needs later are there too)
     face = 1, fs = 1, turnT = -99,
     A = { x = nil, y = nil },           -- the point on the floor under his hips
     up = 0,                             -- how high he is above it in a leap of his own (metres; his block stays on the ground)
@@ -253,18 +253,22 @@ end
 -- 3. HIS PICTURES: hidden one-part objects in the save, found by their sorting order
 ---------------------------------------------------------------------
 -- (LIGHT AT THE START: the game calls a chip overloaded that does too much in its first moments. So the lists are gone through once, and AT says at once which picture has which order)
-local AT, TOTAL_CAR = {}, 0
+local AT, TOTAL_CAR, EARLY_CAR = {}, 0, nil
 CONFIG.TEX_PX = {}
 do
     local function add(k, o, n, low, px, body, more)
-        local Q = { k = k, o = o, low = low, more = more, body = body }
+        local Q = { k = k, o = o, low = low, more = more, body = body, late = EARLY_CAR ~= nil }
         for j = 0, n - 1 do AT[o + 10 * j] = Q end
         if low then AT[low] = Q end                         -- (a weapon that was just resting on his shoulder when the chip was started again)
         if more then AT[more] = Q end                       -- (the golden handle, plugged into his motorcycle)
         S.pool[k], CONFIG.TEX_PX[k], TOTAL_CAR = {}, px, TOTAL_CAR + n
     end
     for _, d in ipairs(CONFIG.PIECES) do local s = SHAPE[d[2]]; add(d[1], d[3], 1, d[4], { s.w * 2, s.h * 2 }, true, d[5]) end
-    for _, d in ipairs(CONFIG.FX) do add(d[1], d[3], d[4], d[5], EFFECT[d[2]]) end
+    for _, d in ipairs(CONFIG.FX) do
+        if d[1] == CONFIG.LATE_FROM then EARLY_CAR = TOTAL_CAR end
+        add(d[1], d[3], d[4], d[5], EFFECT[d[2]])
+    end
+    EARLY_CAR = EARLY_CAR or TOTAL_CAR
 end
 -- several chips share the map: each carrier is claimed by one of them
 local function claims()
@@ -385,6 +389,7 @@ local function tryCarrier(v)
     local c = { e = e, kind = kind, ord = stored, lowO = low, low = (o == Q.more and o) or o ~= stored, claim = mine, raw = true, vis = false, okT = S.t + 10 }
     S.own[e._id] = true
     S.nCar = S.nCar + 1
+    if not Q.late then S.nEarly = S.nEarly + 1 end
     S.allCar[S.nCar] = c
     sendVis(e, 0)
     if Q.body then settle(c) end
@@ -392,7 +397,7 @@ local function tryCarrier(v)
 end
 local function carrierScan()
     local sc = S.cscan
-    if sc.done then return end
+    if sc.all or (sc.done and S.t < sc.lateT) then return end
     if not sc.list then
         sc.startT = sc.startT or S.t
         if sc.busy and S.t < (sc.nextT or 0) then return end    -- some are still claimed: look again in a moment
@@ -400,15 +405,21 @@ local function carrierScan()
         local ok, l = false, nil
         if entity and entity.findAll then ok, l = pcall(entity.findAll) end
         if (not ok or type(l) ~= "table") and entity and entity.all_id then ok, l = pcall(entity.all_id) end
-        if not ok or type(l) ~= "table" then sc.done = true; log("[Outis] the world list is not available: no sprites"); return end
+        if not ok or type(l) ~= "table" then sc.done, sc.all = true, true; log("[Outis] the world list is not available: no sprites"); return end
         sc.list, sc.i, sc.passes, sc.busy = l, 0, sc.passes + 1, false
     end
+    local n0 = S.nCar
     for _ = 1, CONFIG.CARRIER_SCAN_PER_TICK do
-        if S.nCar >= TOTAL_CAR or BUD.n > CONFIG.START_CALLS then break end
+        if S.nCar >= TOTAL_CAR or BUD.n > CONFIG.START_CALLS or (sc.done and S.nCar - n0 >= 2) or (not sc.done and S.nEarly >= EARLY_CAR) then break end
         local v = sc.list[sc.i + 1]
         if v == nil then break end
         sc.i = sc.i + 1
         pcall(tryCarrier, v)
+    end
+    if not sc.done and S.nEarly >= EARLY_CAR and S.nCar < TOTAL_CAR then      -- (he can appear; the others follow in a moment, from here on in the list)
+        sc.done, sc.lateT, sc.startT = true, S.t + CONFIG.LATE_AFTER, S.t + CONFIG.LATE_AFTER
+        log("[Outis] sprites ready: " .. S.nCar .. "/" .. TOTAL_CAR .. ", the others follow")
+        return
     end
     if S.nCar >= TOTAL_CAR or sc.list[sc.i + 1] == nil then
         sc.list = nil
@@ -416,7 +427,7 @@ local function carrierScan()
         -- are looked for again (for up to 12 passes, about 10 s)
         -- (a chip the game just restarted waits until the old chip's claims run out: a few seconds)
         if S.nCar >= TOTAL_CAR or (sc.passes >= 2 and not sc.busy) or S.t - sc.startT > 6 then
-            sc.done = true
+            sc.done, sc.all = true, true
             log("[Outis] sprites ready: " .. S.nCar .. "/" .. TOTAL_CAR)
         end
     end

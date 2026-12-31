@@ -51,7 +51,9 @@ do
     S.idle = { k = 0, at = 6, t0 = -99, len = 1, nod = 0 }
     local I = S.idle
     local function idlePose()
-        I.k = clamp(I.k + ((CONFIG.IDLE_POSE and not (S.act or S.down or S.out)) and S.dt / max(0.01, CONFIG.IDLE_TIME) or -S.dt / 0.13), 0, 1)
+        -- (when his near hand takes the handle out, the other one leaves his chest at once: it would stick out behind his back)
+        local up = CONFIG.IDLE_POSE and (S.left or not (S.out or S.reach > 0)) and not (S.act or S.down)
+        I.k = clamp(I.k + (up and S.dt / max(0.01, CONFIG.IDLE_TIME) or -S.dt / 0.09), 0, 1)
         if I.k <= 0 or S.act or S.down then return end
         local breath, q = T.lean, easeIO(I.k)
         K.pose(POSE.idle, q)
@@ -69,7 +71,7 @@ do
         if ends then T.drop = lerp(drop, POSE.run.drop, k * sqrt(k)) end    -- (his hips come up a little ahead of the rest: so his knees straighten evenly, and don't snap straight at the end)
         if k < 0.9 then T.pocket = hand end
         if k < 0.5 and I.k > 0 then T.over, T.open = over, open end
-        if S.out then T.pocket = nil end
+        if S.out and not S.left then T.pocket = nil end
         local a = 2 * pi * (W.ph - 0.25)
         local b = a - CONFIG.RUN_LATE
         k = k * lerp(CONFIG.RUN_TWEEN[1], CONFIG.RUN_TWEEN[2], r)
@@ -114,29 +116,52 @@ do
         local h, soft = dt / n, ends and 28 or 11
         for _ = 1, n do W.vx = W.vx - (190 * W.x + soft * W.vx) * h; W.x = W.x + W.vx * h end
         if not S.act then local x = clamp(W.x * f, -14, 14); T.hx, T.lean = T.hx + 0.45 * x, T.lean + 0.85 * x end
+        if S.left and S.out then T.aim = POSE.pull2.aim end -- (he still has it in his other hand, upright)
         if Rd and Rd.k > 0 then K.ridePose(Rd, Rd.k) end    -- (he is just getting on or off)
     end
+    -- he stands as always, one hand in its pocket, and looks at the golden handle in the other one. q = since when
+    function K.watchPose(q)
+        K.pose(POSE.idle); K.pose(POSE.watch, easeIO(clamp(q / 0.24, 0, 1)))
+        T.quick = lerp(1.2, 4, clamp(q / 0.30, 0, 1))
+        K.nearHand(POSE.watch.arm)
+    end
+    function K.nearHand(a) T.pocket = abs((P.arm or 0) - a) < 7 end        -- (it is behind the cloth only when it has got there)
     K.chan, K.posed = CHAN, POSED
-    -- THE GOLDEN HANDLE. It sits in his breast pocket, and that is where it is while he stands, walks, runs and is hurt. For an attack his hand goes there and pulls it out; when he is done he
-    -- puts it back. Only his near arm does that, whatever the rest of him does meanwhile (he can walk).
-    -- S.out = it is in his hand. S.reach = 1: he is taking it out, -1: he is putting it back, 0: neither
-    S.out, S.reach = false, 0
-    local NEAR = { "arm", "fore", "hand", "nshort", "aim" }
-    local Rc = { t0 = 0, wait = 0, done = false, arm = 0, fore = 0, hand = 0, nshort = 0, aim = 0 }        -- (where his arm was when he began)
+    -- THE GOLDEN HANDLE. It sits in his breast pocket, and that is where it is while he stands, walks, runs and is hurt. For an attack his near hand goes there and pulls it out; when he is done he
+    -- puts it back. Only this arm does that, whatever the rest of him does meanwhile (he can walk). When he only wants to look at it, the hand that lies on his chest anyway does all that.
+    -- S.out = it is in his hand, S.left = in that other one. S.reach = 1: he is taking it out, -1: he is putting it back, 0: neither
+    S.out, S.reach, S.left = false, 0, false
+    local NEAR = { "arm", "fore", "hand", "nshort", "aim", take = POSE.take, pull = POSE.pull, time = CONFIG.TAKE_TIME }
+    local FAR = { "farm", "ffore", "fhand", "fshort", "aim", take = POSE.take2, pull = POSE.pull2, time = CONFIG.TAKE_CALM }
+    local Rc = { t0 = 0, wait = 0, done = false, H = NEAR, 0, 0, 0, 0, 0 }                                -- (H = with which hand; 1..5: where that arm was when he began)
+    -- HE TOSSES IT from one hand to the other: it flies up in a bow, turns over once and lands where the weapon will be (x, y = where it starts; nil: from the hand without the weapon)
+    local Ts = { t0 = 0, T = 1, x = nil, y = nil, at = -9 }
+    function K.toss(time)
+        if S.t - Ts.at > 0.6 then Ts.x, Ts.y = nil, nil end
+        Ts.t0, Ts.T = S.t, max(0.03, time)
+        S.toss = Ts
+    end
     local function near(a, b, over_) return b + (a - b + over_) % 360 - over_ end                         -- (the way from one angle to another: over the front if both ways are nearly as long)
     local function begin(way)
-        S.reach, Rc.t0, Rc.done = way, S.t, false
-        for i = 1, 5 do local n = NEAR[i]; Rc[n] = P[n] or T[n] or 0 end
-        Rc.arm, Rc.aim = near(Rc.arm, POSE.take.arm, 150), near(Rc.aim, POSE.pull.aim, 180)
+        local H = S.left and FAR or NEAR
+        S.reach, Rc.t0, Rc.done, Rc.H = way, S.t, false, H
+        for i = 1, 5 do local n = H[i]; Rc[i] = P[n] or T[n] or 0 end
+        Rc[1], Rc[5] = near(Rc[1], H.take[H[1]], 150), near(Rc[5], H.pull.aim, 180)
         playCues(CONFIG.CUE_REACH)
     end
-    -- he needs it: gives how long it takes until he has it in his hand (0: he still has it)
-    function K.takeOut()
-        if S.out then S.reach = 0; return 0 end             -- (he was just about to put it away: it simply stays in his hand)
-        if S.reach ~= 1 then begin(1) end
-        return max(0, CONFIG.TAKE_TIME[1] + CONFIG.TAKE_TIME[2] - (S.t - Rc.t0))
+    -- he needs it: gives how long it takes until he has it in his hand (0: he still has it). left: he only wants to look at it
+    function K.takeOut(left)
+        left = left or false
+        if S.out then                                       -- (he was just about to put it away: it simply stays in his hand, or flies over into the other one)
+            S.reach = 0
+            if S.left ~= left then S.left, Ts.x, Ts.y, Ts.at = left, J.gx, J.gy, S.t; K.toss(0.16) end
+            return 0
+        end
+        if S.reach ~= 1 or S.left ~= left then S.left = left; begin(1) end
+        local L = Rc.H.time
+        return max(0, L[1] + L[2] - (S.t - Rc.t0))
     end
-    -- after the pose of his action: his near arm on its way to the pocket or away from it
+    -- after the pose of his action: his arm on its way to the pocket or away from it
     function K.pocketStep()
         if S.down then S.reach = 0; return end
         if S.ride and S.ride.p ~= "call" then S.reach, Rc.wait = 0, S.t; return end                             -- (it is plugged into his motorcycle, or he whips with it)
@@ -147,37 +172,41 @@ do
         end
         if S.reach == 0 then
             if not S.out or S.act or S.next then Rc.wait = S.t; return end
-            if S.t - Rc.wait < CONFIG.PUT_AFTER then return end
+            if S.t - Rc.wait < CONFIG.PUT_AFTER and not S.left then return end
             begin(-1)
         elseif S.reach < 0 and S.act then S.reach = 0; return end
         if not S.act and S.t - S.painT < CONFIG.HURT_TIME then Rc.t0 = Rc.t0 + S.dt; return end                -- (just now he holds his face)
-        local L = (S.reach > 0) and CONFIG.TAKE_TIME or CONFIG.PUT_TIME
+        local H = Rc.H
+        local L, far, short = (S.reach > 0) and H.time or CONFIG.PUT_TIME, H == FAR, H[4]
         local t1, t2 = max(0.01, L[1]), max(0.01, L[2])
-        local q = S.t - Rc.t0
+        local q, k, D = S.t - Rc.t0, 0, nil
         if q < t1 then
             -- to the pocket: with an empty hand, or with the handle in it
-            local k, D = easeIO(q / t1), (S.reach > 0) and POSE.take or POSE.pull
-            for i = 1, 5 do local n = NEAR[i]; T[n] = lerp(Rc[n], D[n] or 0, k) end
-            T.nshort = min(0.6, T.nshort + 0.36 * sin(k * pi))        -- (close to his chest, not in a wide circle in front of him)
-            T.reach = k > 0.55
+            k, D = easeIO(q / t1), (S.reach > 0) and H.take or H.pull
+            for i = 1, 5 do local n = H[i]; T[n] = lerp(Rc[i], D[n] or 0, k) end
+            T[short] = min(0.6, T[short] + 0.36 * sin(k * pi))        -- (close to his chest, not in a wide circle in front of him)
+            T.reach = not far and k > 0.55
+            if far then T.open = k < 0.4 and (T.open or POSE.idle.open) or nil end      -- (it closes when it gets there)
             T.nod = (T.nod or 0) - 9 * k                    -- (he looks down at it)
         else
             if not Rc.done then
                 Rc.done, S.out = true, S.reach > 0
+                if not S.out then S.left = false end
                 playCues(S.out and CONFIG.CUE_TAKE or CONFIG.CUE_PUT)
             end
-            local k, D = easeIO((q - t1) / t2), S.out and POSE.pull or POSE.take
-            for i = 1, 5 do local n = NEAR[i]; T[n] = lerp(D[n] or 0, T[n] or 0, k) end
-            T.nshort = min(0.6, T.nshort + 0.30 * sin(k * pi))
-            T.reach = k < 0.35
+            k, D = easeIO((q - t1) / t2), S.out and H.pull or H.take
+            for i = 1, 5 do local n = H[i]; T[n] = lerp(D[n] or 0, T[n] or 0, k) end
+            T[short] = min(0.6, T[short] + 0.30 * sin(k * pi))
+            T.reach = not far and k < 0.35
+            if far and k < 0.4 then T.open = nil end
             T.nod = (T.nod or 0) - 9 * (1 - k)
             if q >= t1 + t2 then
                 S.reach, Rc.wait = 0, S.t
                 if S.out and J.ox then local x, y = K.W(J.ox, J.oy); K.star(x, y, 0.12, 0.14) end          -- (the gold glints)
             end
         end
-        for i = 1, 5 do local n = NEAR[i]; P[n] = T[n] end  -- (exactly so, not a moment late)
-        T.pocket = nil
+        for i = 1, 5 do local n = H[i]; P[n] = T[n] end     -- (exactly so, not a moment late)
+        if far then T.over = true else T.pocket = nil end
     end
     -- BEING HURT: one still picture. He leans back with a hand over his face, one knee drawn up, and the liquid runs out of his breast pocket and winds round him (K.painAt); then he is himself
     -- again. In the middle of an attack or in the air only his body jerks
@@ -351,7 +380,8 @@ do
             armAt(A1, P.arm, P.fore, P.hand, cr, 0, P.nshort)
             armAt(A2, P.farm, P.ffore, P.fhand, cr, P.deep, P.fshort)
         end
-        J.sx, J.sy, J.gx, J.gy = A1.sx, A1.sy, A1.gx, A1.gy
+        local H = S.left and A2 or A1                   -- (the hand the golden handle is in)
+        J.sx, J.sy, J.gx, J.gy = A1.sx, A1.sy, H.gx, H.gy
         corner(J.elbow, SEL, A1.ex, A1.ey, A1.a * D2R, A1.f * D2R, -1)
         corner(J.elbow_far, SEL, A2.ex, A2.ey, A2.a * D2R, A2.f * D2R, -1)
         c, s = cos(cr), sin(cr)
@@ -426,17 +456,12 @@ do
     -- THE THREE RINGS OF LIGHT round the weapons of the red skill in his golden form (tools/ring.py): in each of them a white-hot point races round the blade and drags a thin golden line behind it.
     -- i = the moment that is shown now (0: there are no rings), n = the weapon they belong to, t0 = since when. Each moment has two pictures: f lies in front of the blade, b behind it
     -- (x, top = where they are seen from the point under his hips, in his pixels, and how high they reach: the word he says stays above them)
-    local HALO = { f = {}, b = {}, i = 0, n = 0, t0 = 0, many = 4, x = 0, top = 0 }
+    local HALO = { f = {}, b = {}, i = 0, n = 0, t0 = 0, many = 4, x = 0, top = 0, tried = false, ok = false }
     S.ring = HALO
     -- the hidden objects for his body and his weapons are his for good
     function K.bindPictures()
         if S.bound then return end
         local all = true
-        for i = 1, HALO.many do
-            if not HALO.f[i] then HALO.f[i] = take("halo" .. i .. "f") end
-            if not HALO.b[i] then HALO.b[i] = take("halo" .. i .. "b") end
-            if not (HALO.f[i] and HALO.b[i]) then all = false end
-        end
         for n, Q in pairs(PIECE) do
             if not Q.c then Q.c = take(n); if Q.c then Q.c.sx = nil else all = false end end
         end
@@ -516,31 +541,42 @@ do
         Q.lx, Q.ly = 1 + Q.ax * k, 1 + Q.ay * k
     end
     local TRUNK, VIEW = { "turned", "half", "rear" }, SHAPE.view
-    -- THE GOLDEN HANDLE in his hand. S.slide = so far it is pushed up out of his fist: he looks at it. S.toss = { t0, T } : HE TOSSES IT from his near hand, which has taken it out of the pocket, over to
-    -- the other one; it flies up in a bow, turns over once and lands where the weapon will be
+    -- THE GOLDEN HANDLE in his hand. S.slide = so far it is pushed up out of his fist: he looks at it. S.toss: it flies from one hand to the other (K.toss)
+    -- IN HIS FAR HAND WE SEE HIS PALM: there the handle lies in the hollow of it, and his fingers and his thumb close over it ("grip": the same fingers once more, in front of the handle)
     -- S.plug = a number: it is plugged into the flank of his motorcycle (and has gone down with it by so many pixels)
     local PLUG, INFLANK = SHAPE.bike, nil
     for i = 1, seqLen(CONFIG.PIECES) do if CONFIG.PIECES[i][1] == "handle" then INFLANK = CONFIG.PIECES[i][5] end end
-    local function drawHandle()
-        if S.plug then put("handle", PLUG.plug[1], PLUG.plug[2] - S.plug, PLUG.aim - 180, 1); order(PIECE.handle.c, INFLANK); return end
-        if not S.out then putOff("handle"); return end
+    local function drawHandle(far, over_)
+        if S.plug then put("handle", PLUG.plug[1], PLUG.plug[2] - S.plug, PLUG.aim - 180, 1); order(PIECE.handle.c, INFLANK); putOff("grip"); return end
+        if not S.out then putOff("handle"); putOff("grip"); return end
         local x, y, rot, Q, G = J.gx, J.gy, P.aim - 180, PIECE.handle.c, S.toss
         local k = G and clamp((S.t - G.t0) / G.T, 0, 1) or 1
         if k < 1 then
-            x, y = lerp(J.A2.gx, x, k), lerp(J.A2.gy, y, k) + CONFIG.TOSS_HIGH * 4 * k * (1 - k)
+            x, y = lerp(G.x or J.A2.gx, x, k), lerp(G.y or J.A2.gy, y, k) + CONFIG.TOSS_HIGH * 4 * k * (1 - k)
             rot = rot - 360 * CONFIG.TOSS_TURNS * (1 - k)
-        elseif G then S.toss = nil
+        elseif G then S.toss, G.x, G.y = nil, nil, nil
         elseif S.slide then x, y = x + J.dx * S.slide, y + J.dy * S.slide end
         put("handle", x, y, rot, T.turn and -1 or 1)
-        order(Q, T.swap and k >= 1)                     -- (in his far hand it lies behind the fingers of that one)
+        local held = (T.swap or S.left) and k >= 1
+        order(Q, held and not over_)
+        if held then put("grip", far.wx, far.wy, far.h); order(PIECE.grip.c, over_) else putOff("grip") end
     end
     local function noRing()
         if HALO.i > 0 then sprHide(HALO.f[HALO.i]); sprHide(HALO.b[HALO.i]); HALO.i = 0 end
     end
+    local function haveRings()                              -- (their pictures are taken over later than he is, see LATE_FROM: when they are needed for the first time)
+        if HALO.tried or not S.cscan.all then return HALO.ok end
+        HALO.tried, HALO.ok = true, true
+        for i = 1, HALO.many do
+            HALO.f[i], HALO.b[i] = take("halo" .. i .. "f"), take("halo" .. i .. "b")
+            if not (HALO.f[i] and HALO.b[i]) then HALO.ok = false end
+        end
+        return HALO.ok
+    end
     -- they run out of the handle together with the weapon and along it to their place, and get wider with every blow. z = how far the weapon has taken its shape
     local function drawRing(Q, up, lx, ly, z)
         local G = WEAPON[Q.n].ring
-        if z < 0.35 or not S.bound or not CONFIG.RING_LIGHT then noRing(); return end
+        if z < 0.35 or not CONFIG.RING_LIGHT or not haveRings() then noRing(); return end
         if HALO.i == 0 or HALO.n ~= Q.n then HALO.n, HALO.t0 = Q.n, S.real end
         local k = 1 - (1 - clamp((S.real - HALO.t0) / CONFIG.RING_OUT, 0, 1)) ^ 3
         local i = floor((S.real / CONFIG.RING_TURN % 1) * HALO.many) + 1
@@ -591,12 +627,66 @@ do
     -- In his golden form (S.aged: already behind the smoke on the way there, and still when he lies on the ground afterwards) the burn on it is worse and his hair gets grey
     -- nape: he looks away from us, so it is the back of his head (you drew it with his black hair: in his golden form he looks to the side instead)
     local HEADS = { head = true, head_m = true, head2 = true, head2_m = true, nape = true }
+    -- THE BLOOD OUT OF THE WOUND ON HIS FACE (tools/wound.py): a thin run from its lower end down to his chin. It creeps down, hangs there, lets a drop fall and is a little shorter again.
+    -- W.k = how long it is now (1 = down to his chin), on its way from a to b since t0 in T seconds; x, y = its lower end (in his pixels); seen: his face can be seen
+    -- c = the drop that falls just now (one at a time; false: none), px, py, vx, vy = where it is and how fast, down = since when it lies on the ground, floor = the ground
+    local Wo = { k = 0.7, a = 0.7, b = 1, t0 = 0, T = 1, x = 0, y = 0, seen = false, hurt = -99, c = false, px = 0, py = 0, vx = 0, vy = 0, t1 = 0, down = false, down_y = 0, floor = 0 }
+    S.wound = Wo
     local function drawHead(x, y, rot, wide, high)
         local back = T.behind and -1 or 1
         local left, aged = (S.fs < 0) ~= (back < 0), (S.gold or S.aged) and true or false
         local name = (T.nape and not aged) and "nape" or left and (aged and "head2_m" or "head_m") or (aged and "head2" or "head")
         for n in pairs(HEADS) do if n ~= name then putOff(n) end end
         put(name, x, y, rot * back, back, wide, high)
+        Wo.seen = CONFIG.WOUND_BLEEDS and name ~= "nape" and not S.still
+        if not Wo.seen then putOff("trickle"); return end
+        local G, a = SHAPE.wound, rot * back * D2R
+        local co, si, ox, oy = cos(a), sin(a), G[1] * back * wide, G[2] * high
+        x, y = x + ox * co - oy * si, y + ox * si + oy * co
+        put("trickle", x, y, rot * back, back, wide * CONFIG.WOUND_WIDE[aged and 2 or 1], high * Wo.k)
+        ox, oy = G[3] * back * wide, G[4] * high * Wo.k
+        Wo.x, Wo.y = x + ox * co - oy * si, y + ox * si + oy * co
+    end
+    function K.woundStep()
+        local t, A = S.t, S.act
+        if not S.air then Wo.floor = S.A.y end
+        if Wo.seen then
+            if S.hurtT ~= Wo.hurt then Wo.hurt = S.hurtT; Wo.T = min(Wo.T, max(0.05, t - Wo.t0 + 0.15)) end      -- (a blow on him: it runs at once)
+            local k = clamp((t - Wo.t0) / Wo.T, 0, 1)
+            Wo.k = lerp(Wo.a, Wo.b, k * k * (3 - 2 * k))
+            if k >= 1 then
+                if Wo.b < 1 then
+                    local E = CONFIG.WOUND_DROP[(S.gold or S.aged) and 2 or 1]
+                    Wo.a, Wo.b, Wo.t0, Wo.T = Wo.b, 1, t, rand(E[1], E[2])
+                elseif not Wo.c and not S.fell and (not A or A.kind == "check" or A.kind == "show") then
+                    -- (while he fights it only hangs there: everything is too fast for a drop then)
+                    local c = take("drip")
+                    if c then
+                        Wo.px, Wo.py = K.W(Wo.x, Wo.y)
+                        Wo.c, Wo.vx, Wo.vy, Wo.t1, Wo.down = c, (S.vx or 0) * 0.25, 0, t, false
+                        order(c, T.view ~= nil and T.view < 0)              -- (half turned away it falls on the other side of him)
+                    end
+                    Wo.a, Wo.b, Wo.t0, Wo.T = 1, rand(0.50, 0.72), t + 0.04, 0.14
+                end
+            end
+        end
+        local c = Wo.c
+        if not c then return end
+        local n, dt = (S.gold or S.aged) and 2 or 1, S.dt
+        local m = PXM / TEXEL / EFFECT.drip.fine * CONFIG.WOUND_BIG[n]
+        if S.hidden or t - Wo.t1 > 4 then give(c); Wo.c = false
+        elseif Wo.down then
+            local k = (t - Wo.down) / CONFIG.WOUND_SPLASH[n]
+            if k >= 1 then give(c); Wo.c = false; return end
+            local w = 1.5 + 1.5 * min(1, k * 6)
+            K.fine(c, Wo.px, Wo.down_y, 0, m * w, m * 0.30, 1, 1, 1, floor((1 - k * k) * 8 + 0.5) / 8)
+        else
+            Wo.vy, Wo.vx = Wo.vy - 11 * dt, Wo.vx * (1 - min(1, 2 * dt))
+            Wo.px, Wo.py = Wo.px + Wo.vx * dt, Wo.py + Wo.vy * dt
+            if Wo.py < Wo.floor + 0.02 then Wo.down, Wo.down_y = t, Wo.floor + 0.012 end
+            if t - Wo.t1 > 1.6 then give(c); Wo.c = false; return end               -- (it has fallen over an edge)
+            K.fine(c, Wo.px, max(Wo.py, Wo.floor + 0.012), 0, m, m * (1 + min(0.5, -Wo.vy * 0.07)), 1, 1, 1, 1)
+        end
     end
     -- (one picture in place of all his pieces but his head)
     local function only(name)
@@ -625,7 +715,7 @@ do
                 if c then sprHide(c) end
                 noRing()
                 shown.st = 0
-                S.isHidden = true
+                S.isHidden, Wo.seen = true, false
             end
             return
         end
@@ -664,7 +754,7 @@ do
         put("arm", nearA.sx, nearA.sy, nearA.a); put("fore", nearA.ex, nearA.ey, nearA.f, 1, 1, ka); putCorner("elbow", ea)
         order(PIECE.arm.c, T.reach)
         -- (his free hand is open, or it is the closed one; behind him it is a little darker, like his whole far arm)
-        local free, front = CONFIG.OPEN_HAND and T.open, over_ or T.swap or false
+        local free, front = CONFIG.OPEN_HAND and not (S.left and S.out) and T.open, over_ or T.swap or false
         if free then
             local Q, d = PIECE.palm, front and 1 or 0.86
             if Q.dim ~= d then Q.dim = d; if Q.c then Q.c.al = nil end end
@@ -672,7 +762,7 @@ do
         else putOff("palm") end
         if free and not T.swap then putOff("hand_far") else put("hand_far", farA.wx, farA.wy, farA.h); order(PIECE.hand_far.c, over_) end
         if free and T.swap then putOff("hand") else put("hand", nearA.wx, nearA.wy, nearA.h); order(PIECE.hand.c, T.pocket) end
-        drawHandle()
+        drawHandle(farA, over_)
         drawWeapon()
     end
     -- red for a moment when he was hurt; thin air while he shoots through somebody

@@ -703,7 +703,7 @@ do
         local dt = S.dt
         nightStep(); bigStep(); markStep(); windStep()
         fxStep(S.drops, dt, 11, 0, true, 2, true)
-        K.goreStep(dt)
+        K.goreStep(dt); K.woundStep()
         K.shakeStep()
         K.sayStep(dt)                                       -- (after the camera, so that the word stays in the picture)
     end

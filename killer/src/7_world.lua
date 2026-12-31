@@ -137,7 +137,8 @@ do
         local L = S.life
         local M = L.map
         if not M then
-            if S.t < (L.mapMin or 1) or not (L.mapAsk or (L.n == 0 and S.t >= (L.mapT or 0))) or over() then return end
+            -- (not before all of his own pictures are his, see LATE_FROM: he would look at every single one of them)
+            if S.t < (L.mapMin or 1) or not S.cscan.all or not (L.mapAsk or (L.n == 0 and S.t >= (L.mapT or 0))) or over() then return end
             L.mapAsk = nil
             L.mapMin, L.mapT = S.t + 0.5, S.t + CONFIG.MAP_EVERY
             local l = K.mapList()

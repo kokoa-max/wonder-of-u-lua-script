@@ -264,15 +264,24 @@ do
     end
     -- the living he goes for now: whoever is nearest, on either side of him; the marked one counts as if it stood a little nearer. A loose piece of a body only if there is no whole one, somebody who
     -- is surely dead only if there is nobody else. (keep: the one he was after already: he does not turn round for a hand's breadth)
+    function K.beside(R, most)                              -- (who is the nearest to this one, not further away than that? Somebody who lies there counts too)
+        local best = nil
+        for _, Q in pairs(S.life.roots) do
+            if Q ~= R and Q.x and not Q.gone and not Q.piece and abs(Q.x - R.x) < most and abs(Q.y - R.y) < 1.5 then best, most = Q, abs(Q.x - R.x) end
+        end
+        return best
+    end
     function K.target(far, keep)
         far = far or CONFIG.SEEK
         local M, best, bc = S.mark, nil, 1e9
-        local pull = (S.auto and S.markFirst) and 40 or CONFIG.MARK_PULL            -- (AUTO, and his mission asks for the marked one)
+        local pull = (S.auto and S.markFirst) and 40 or CONFIG.MARK_PULL            -- (AUTO, and his prescript asks for the marked one)
+        local two = S.auto and S.twoFirst                   -- (AUTO, and it asks for two at once: two who stand together are worth a longer way)
         for _, R in pairs(S.life.roots) do
             if R.x and not R.gone and not R.eaten and abs(R.y - S.A.y - 1.0) < 3.5 then
                 local c = abs(R.x - S.A.x)
                 if c < far then
                     c = c - ((R == M) and pull or 0) - ((R == keep) and 1.2 or 0) + (R.piece and 300 or 0) + (R.dead and 1000 or 0)
+                    if two and K.beside(R, 1.3) then c = c - 7 end
                     if c < bc then best, bc = R, c end
                 end
             end
@@ -351,7 +360,6 @@ do
     for m = 1, seqLen(MOVE) do READY[m] = POSE[m].carry or POSE[m].wind; HOLD[m] = (m > 11) and POSE[m].wind or READY[m] end
     HOLD[5], HOLD[8] = POSE[5].wind, POSE[8].wind
     local STILL = { arm = 24, fore = 58, aim = 108 }        -- (so he holds the handle out in front of him as soon as it is out of his pocket; then he tosses it over to his other hand)
-    local TOSS = { t0 = 0, T = 1 }
 
     local function phase(A, p) A.p, A.p0, A.did = p, S.t, 0 end
     -- does another weapon follow this one? (Also when the next skill was pressed while he was still at it)
@@ -379,7 +387,7 @@ do
     function K.unlock()                                     -- (looked at whenever one of the two is done)
         if S.ready or not allUsed() or not K.missionDone() then return end
         S.ready, S.readyT = true, S.t
-        log("[Outis] all of his weapons have been used and his mission is done: RED is ready")
+        log("[Outis] all of his weapons have been used and his prescript is done: RED is ready")
     end
     -- he strikes with it: it has been used. (What he does in the red skill itself doesn't count)
     local function use(A)
@@ -387,7 +395,7 @@ do
         if A.red or A.gold or S.ready or USED[A.n] then return end
         USED[A.n] = true
         K.unlock()
-        if not S.ready and allUsed() then log("[Outis] all of his weapons have been used. RED still needs his mission") end
+        if not S.ready and allUsed() then log("[Outis] all of his weapons have been used. RED still needs his prescript") end
     end
     local function pressed(A) local n = S.next; return n ~= nil and not A.gold and not A.list and CONFIG.SKILLS[n] ~= nil and not great(n) and not K.locked(n) end
     local function goesOn(A) return A.gold or A.count < A.most or pressed(A) end
@@ -524,6 +532,7 @@ do
         S.behind, S.blank, S.clean = false, false, false
         S.aged, S.slide, S.flip = nil, nil, nil
         S.toss, S.finish = nil, nil
+        if S.left and S.out then S.idle.k = 1 end           -- (he stands as always: his near hand has never left its pocket)
         S.wp.st, S.wp.px, S.wp.py = 0, 0, 0
         K.stretch(0, 0)
         S.usedT = S.t
@@ -719,7 +728,11 @@ do
         local d = S.face
         if x then d = (x >= x0) and 1 or -1 end
         local behind = m == 9 or m == 10
-        if x and (behind or (A.count > 1 and rand(0, 1) < (S.boost and 0.8 or CONFIG.SIDES))) then d = -d end      -- (with his power boost he is nearly always on its other side)
+        local Q = x and S.auto and S.twoFirst and K.beside(R, 16) or nil
+        if Q then                                           -- (AUTO, and his prescript asks for two at once: from the outer side, so that it flies to the other one; the whip pulls it there)
+            d = (Q.x >= R.x) and 1 or -1
+            if CONFIG.THROW[m][1] < 0 then d = -d end
+        elseif x and (behind or (A.count > 1 and rand(0, 1) < (S.boost and 0.8 or CONFIG.SIDES))) then d = -d end      -- (with his power boost he is nearly always on its other side)
         local x1 = x0
         if x then x1 = x - d * wanted(m) elseif A.gold then x1 = x0 + d * rand(-1.5, 2.5) end
         x1 = K.freeSpot(x1, -d)
@@ -806,7 +819,7 @@ do
                 if A.did == 0 and q >= 0 then               -- (before that he takes the handle out)
                     A.did = 1
                     if A.old then playCues(CONFIG.CUE_MELT) end
-                    if A.count == 1 then TOSS.t0, TOSS.T = S.t, max(0.03, pour / fast); S.toss = TOSS; runIn(A) else place(A) end        -- (in a chain he is already on his way back)
+                    if A.count == 1 then K.toss(pour / fast); runIn(A) else place(A) end        -- (in a chain he is already on his way back)
                 end
                 if A.count == 1 and q >= 0 then K.pose(POSE.toss); T.quick = 7
                 elseif A.count == 1 then T.arm, T.fore, T.aim, T.quick = STILL.arm, STILL.fore, STILL.aim, 1.4
@@ -1066,16 +1079,16 @@ do
             if A.did == 0 then A.did = 1; if not A.calm then K.painAt(C[1], 0.26) end end
             if A.calm or q >= C[1] then
                 phase(A, "take")
-                K.takeOut()
+                K.takeOut(true)
                 if CONFIG.DARK > 0 then K.night(min(0.9, CONFIG.DARK * 1.2), 40, "black", 0.5) end
                 A.cam = K.camTake(12)
                 if A.cam then K.camGlide(S.A.x - 0.10, S.A.y + 1.30, min(A.cam.z, CONFIG.CHANGE_NEAR[1]), 0.60, true) end
             end
         elseif A.p == "take" then
             -- ...and then he stands there quite calmly, and takes something out of his breast pocket
-            K.pose(POSE.watch, easeIO(clamp(q / 0.24, 0, 1)))
+            K.watchPose(q)
             if (S.out and S.reach == 0 and q > 0.26) or q > 1.2 then
-                S.out, S.reach = true, 0
+                S.out, S.reach, S.left = true, 0, true
                 phase(A, "watch")
                 playCues(CONFIG.CUE_OPEN)
             end
@@ -1083,7 +1096,7 @@ do
             -- HE LOOKS AT THE GOLDEN HANDLE LIKE AT A WATCH. It ticks; with every tick it swings a little on its chain and glints
             K.pose(POSE.watch)
             local k = easeIO(clamp(q / 0.20, 0, 1))
-            S.slide = 9 * k
+            S.slide = CONFIG.WATCH_UP * k
             T.nod = -15 * k
             if q > 0.24 + 0.40 * A.did and q < C[2] - 0.08 then
                 A.did, A.tick = A.did + 1, S.t
@@ -1109,7 +1122,7 @@ do
             end
             if not S.aged and q > 0.40 then S.aged = true end                                   -- (it is closed: nobody sees it)
             if A.did == 1 and q > 0.58 then A.did = 2; playCues(CONFIG.CUE_LIFT) end
-            S.slide = 9 * (1 - easeIO(clamp(q / 0.16, 0, 1)))
+            S.slide = CONFIG.WATCH_UP * (1 - easeIO(clamp(q / 0.16, 0, 1)))
             T.nod = lerp(12, 1, easeIO(clamp((q - 0.10) / 0.50, 0, 1)))
             if q < 0.5 then T.hx = ((S.pic % 4 < 2) and 0.7 or -0.7) * (1 - q / 0.5) end         -- (he trembles)
             if not A.woke and q > C[3] - 0.50 then A.woke = true; playCues(CONFIG.CUE_WAKE) end
@@ -1120,10 +1133,12 @@ do
             Gold.fire = 1 + 0.9 * (1 - k) ^ 2               -- (it shoots up, and then it burns calmly)
             if q > C[4] then Gold.fire = 1; phase(A, "calm"); K.night(0, 0, nil, nil, 0.6); K.camBack(0.7) end
         else
-            -- he lowers his arms and stands there as if nothing had happened
-            T.quick = 1.2
+            -- he lowers his arms and stands there as if nothing had happened, one hand in its pocket, the other one, with the handle, on his chest
+            K.pose(POSE.idle, easeIO(clamp(q / 0.35, 0, 1)))
+            T.quick, T.aim = 1.2, POSE.pull2.aim
+            K.nearHand(POSE.idle.arm)
             if q > 0.25 then A.still, A.free = false, true end
-            if q > C[5] then K.endAct() end
+            if q > C[5] or (A.free and (S.air or abs(S.wantVx or 0) > 0.1)) then K.endAct() end
         end
     end
 

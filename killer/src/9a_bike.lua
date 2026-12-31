@@ -358,6 +358,7 @@ do
             return
         end
         if R or S.down or S.hidden or S.rush or S.air or S.next or (S.act and not S.act.free) or not S.walker then return end
+        if not S.cscan.all then S.cscan.lateT = 0; return end               -- (its pictures are not there yet: right away, please)
         if S.act then K.endAct() end
         R = Rd
         R.k, R.g, R.q, R.h, R.c, R.hop, R.dip, R.dipV, R.tip, R.buzz, R.ang = 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0

@@ -1,7 +1,8 @@
 """Build Outis.melsave: Lua chip + 20 hidden Synthesizers + two hidden triggers (Living, All) + a hidden walker block + two hidden hit blocks, each watched
-by a Damage Sensor + a spare walker block (metal, far above) + a hidden lamp (the glow of his golden aura) + the panel, made of four (tools/layout.py: joystick, five skills in two sets of pictures, the red one also in gray,
-RUN, SWITCH, MISSION, MARK, JUMP, AUTO, DEBUG, the mission card, the debug window)
-+ one-part picture holders for his body, his nine weapons and the effects.
+by a Damage Sensor + a spare walker block (metal, far above) + a hidden lamp (the glow of his golden aura) + the panel, made of five (tools/layout.py: joystick, five skills in two sets of pictures, all of them also in gray,
+RUN, SWITCH, PRESCRIPT, JUMP, AUTO, DEBUG, the card of his prescript and the red one of a secret prescript, the debug window)
++ one-part picture holders for his body, his nine weapons, his motorcycle, his clone and the effects.
+The chip gets the short version of the script (tools/slim.py: the same program, without the indentation and the small comments).
 Everything (speed, buttons, blocks, pictures, drawing orders) is read from the script, so the save always matches it.
 Usage: python build_outis_save.py <outis.lua> <textures dir> <out.melsave>   (needs melon-lua, Pillow)"""
 import io, json, os, re, sys, tempfile, zipfile
@@ -13,6 +14,7 @@ from ui_v2 import convert as ui_to_v2
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from damage_sensor import sensor, STORED as SENSOR_STORED
 import layout as SCREEN
+from slim import slim
 
 src, tex, out = sys.argv[1], sys.argv[2], sys.argv[3]; NAME = "Outis"
 code = open(src, encoding="utf-8").read()
@@ -27,25 +29,26 @@ SOUND_LIMIT = float(one(r"\bSOUND_LIMIT\s*= (\d+)"))
 def size_of(name): return tuple(float(v) for v in one(r"\b" + name + r"\s*= \{([^}]*)\}").split(",")[:2])
 TRIG_LIVING, TRIG_ALL = size_of("TRIG_LIVING"), size_of("TRIG_ALL")
 # his pictures: { drawing order, picture }, the same lists the script reads (a last number, if there is one, is the place a picture takes when it lies behind something: only the script needs it)
-pics = [(int(o), t) for k, t, o in re.findall(r'\{ "(\w+)", "(\w+)", (\d+)(?:, \d+)* \}', section("PIECES"))]; assert len(pics) == 34, len(pics)
+pics = [(int(o), t) for k, t, o in re.findall(r'\{ "(\w+)", "(\w+)", (\d+)(?:, \d+)* \}', section("PIECES"))]; assert len(pics) == 36, len(pics)
 body = len(pics)
 for k, t, o, n in re.findall(r'\{ "(\w+)",\s*"(\w+)",\s*(\d+), (\d+)(?:, \d+)? \}', section("FX")): pics += [(int(o) + i * 10, t) for i in range(int(n))]
-others = {int(v) for v in re.findall(r'\{ "\w+",\s*"\w+",\s*\d+, (\d{4}) \}', section("PIECES"))} | {int(v) for v in re.findall(r'\{ "\w+",\s*"\w+",\s*\d+, \d+, (\d{4}) \}', section("FX"))}
-assert not others & {o for o, t in pics} and others, "a second place is already taken"
+others = [int(v) for m in re.findall(r'\{ "\w+",\s*"\w+",\s*\d+((?:, \d{4})+) \}', section("PIECES")) for v in m[2:].split(", ")] + [int(v) for v in re.findall(r'\{ "\w+",\s*"\w+",\s*\d+, \d+, (\d{4}) \}', section("FX"))]
+assert not set(others) & {o for o, t in pics} and len(others) == len(set(others)) > 20, "a second place is already taken"
 assert len({o for o, t in pics}) == len(pics), "two holders share a drawing order"
 from lupa.lua52 import LuaRuntime as _L; _e = _L().eval('function(s) local f, e = load(s); return e or "" end')(code); assert _e == "", "the script does not compile: " + _e
-assert len(pics) * TPS <= 10500, ("more than the real game takes", len(pics), TPS)      # (what ran without an overload in the real game: 184 holders x 90 and 88 x 120, most of them at rest; 127 x 61 with everything moving. Of his 169 never more than 54 are seen at once, 33 on average)
+assert len(pics) <= 184 and TPS <= 61, ("more than the real game takes", len(pics), TPS)      # (what ran without an overload in the real game: 184 holders x 90 and 88 x 120, most of them at rest; 127 x 61 with everything moving. Holders that nobody sees cost nothing while he runs)
 for o, t in pics:
     w, h = Image.open(os.path.join(tex, t + ".png")).size; assert w <= 512 and h <= 512, (t, w, h)
 
 # what the chip switches on the screen (1 = you see it, 0 = you don't), and what of it is there when he is placed
-OUTPUTS = ["red_on", "red_off", "red2_on", "red2_off", "first_on", "gold_on", "lines_on", "clear_on", "debug_on"]; assert {a[5] for a in SCREEN.A.values() if a[5]} == set(OUTPUTS); assert all("o.%s" % o in code for o in OUTPUTS)
+OUTPUTS = ["red_on", "red_off", "red2_on", "red2_off", "first_on", "gold_on", "yellow_on", "yellow_off", "ride1_on", "ride2_on", "card_on", "lines_on", "clear_on", "scard_on", "slines_on", "sclear_on", "debug_on"]; assert {a[5] for a in SCREEN.A.values() if a[5]} == set(OUTPUTS); assert all("o.%s" % o in code for o in OUTPUTS)
 def setting(n): return one(r"\b" + n + r"\s*= (true|false)") == "true"
 READY, GOLDEN = setting("START_READY") or not setting("RED_LOCKED"), setting("START_GOLDEN")
-FIRST = {"red_on": READY and not GOLDEN, "red_off": not READY and not GOLDEN, "red2_on": READY and GOLDEN, "red2_off": not READY and GOLDEN, "first_on": not GOLDEN, "gold_on": GOLDEN, "lines_on": False, "clear_on": False, "debug_on": setting("START_DEBUG"), None: True, "": False}
-PADS = tuple(re.findall(r'"(\w+)"', one(r"\bPAD_INPUTS\s*= \{([^}]*)\}"))); assert len(PADS) == len(SCREEN.PANELS) == 4, PADS
+FIRST = {"red_on": READY and not GOLDEN, "red_off": not READY and not GOLDEN, "red2_on": READY and GOLDEN, "red2_off": not READY and GOLDEN, "first_on": not GOLDEN, "gold_on": GOLDEN, "yellow_on": True, "card_on": True, "debug_on": setting("START_DEBUG"), None: True, "": False}
+FIRST.update({o: False for o in OUTPUTS if o not in FIRST})
+PADS = tuple(re.findall(r'"(\w+)"', one(r"\bPAD_INPUTS\s*= \{([^}]*)\}"))); assert len(PADS) == len(SCREEN.PANELS) == 5, PADS
 s = MelsaveSession()
-chip = s.add_lua_chip(code, x=0.0, y=-1.0, title=NAME, tps=TPS, instruction_cost=LIMIT,
+chip = s.add_lua_chip(slim(code), x=0.0, y=-1.0, title=NAME, tps=TPS, instruction_cost=LIMIT,
     inputs=[{"name": n, "type": "entity"} for n in SYNTHS + ("walker", "spare", "lamp") + PADS + ("self_chip",) + HB]
          + [{"name": w + str(i + 1), "type": t} for i in range(NHB) for w, t in (("dmg", "number"), ("hits", "number"), ("cnt", "entity"))]
          + [{"name": "living", "type": "array_entity"}, {"name": "living_trigger", "type": "entity"},
@@ -76,7 +79,7 @@ s.connect(trig_all, "entity array", chip, "inside", name="inside")
 s.connect(trig_all, "entity", chip, "all_trigger", name="all_trigger")
 synths = [s.add_item(262, x=0.8 + 0.6 * (i % 10), y=-1.0 - 0.6 * (i // 10)) for i in range(len(SYNTHS))]
 for dev, inp in zip(synths, SYNTHS): s.connect(dev, "entity", chip, inp, name=inp)
-# the panel: a joystick and the buttons (names from the script), on four UI controllers, each read by the chip through one wire
+# the panel: a joystick and the buttons (names from the script), on five UI controllers, each read by the chip through one wire
 names = dict(re.findall(r'(\w+) = "([A-Z0-9 ]+)"', one(r"BUTTON_NAMES\s*= \{([^}]*)\}")))
 BUTTONS = [(g, names[g]) for g in re.findall(r'"(\w+)"', one(r"BUTTONS\s*= \{([^}]*)\}"))]
 AT = SCREEN.A; assert {g for g, _ in BUTTONS} == set(AT) and len({t for _, t in BUTTONS}) == len(BUTTONS), {g for g, _ in BUTTONS} ^ set(AT)
@@ -102,13 +105,15 @@ os.remove(tmp)
 # the words that are on the mission card from the start (they are seen only if the game should not let the script write its own ones): MISSION_PLAIN, with the least of each
 def of(name, *more): return re.findall(r'"([^"]*)"', one(r"\b" + name + r"\s*= \{([^}]*)\}"))
 MANY = {k: int(v) for k, v in re.findall(r"(\w+) = \{ (\d+),", one(r"\bMISSION_MANY\s*= \{((?:[^{}]|\{[^}]*\})*)\}"))}; KIND = {k: (w, u) for k, w, u in re.findall(r'(\w+) = \{ "([^"]+)"(?:, "([^"]*)")?', one(r"\blocal KIND = \{\n([\s\S]*?)\n    \}"))}
-WORDS = {"line%d" % i: "- %s 0/%d%s" % (KIND[k][0], MANY[k], KIND[k][1]) for i, k in enumerate(of("MISSION_PLAIN")[:3], 1)}; assert not any("%" in v for v in WORDS.values()) and set(WORDS) | {"switch"} == set(SCREEN.WORDS), WORDS
-INK = tuple(float(v) for v in one(r"\bLINE_OPEN\s*= \{([^}]*)\}").split(",")) + (1.0,)
+WORDS = {"line%d" % i: "- %s 0/%d%s" % (KIND[k][0], MANY[k], KIND[k][1]) for i, k in enumerate(of("MISSION_PLAIN")[:3], 1)}; assert not any("%" in v for v in WORDS.values())
+# (the red card: the script writes on it before it is seen for the first time; without the right to write he gets no secret prescripts at all)
+WORDS.update({"scard": "SECRET", "sline1": "- 1", "sline2": "- 2", "sline3": "- 3"}); assert set(WORDS) | {"switch"} == set(SCREEN.WORDS), WORDS
+INK = {k: tuple(float(v) for v in one(r"\b" + n + r"\s*= \{([^}]*)\}").split(",")) + (1.0,) for k, n in (("l", "LINE_OPEN"), ("s", "SECRET_OPEN"))}
 panel = {}
 for g, text in BUTTONS:
     x, y, w, h, pic, by, _ = AT[g]; k = Image.open(os.path.join(tex, button_picture(g))).width / 256 if pic.startswith("skill_") else 1       # (a skill drawn past its round is shown that much bigger: the round itself keeps its size)
     panel[text] = {"x": x, "y": y, "w": round(w * k, 1), "h": round(h * k, 1), "icon": png(button_picture(g)), "text": WORDS.get(g, ""), "show": FIRST[by], "touch": g not in SCREEN.UNTOUCHED}
-    if g in SCREEN.WORDS: panel[text].update(words=True, font=SCREEN.WORDS[g], ink=INK, written=g in WORDS)       # (SWITCH has no word yet: the script switches its letters on)
+    if g in SCREEN.WORDS: panel[text].update(words=True, font=SCREEN.WORDS[g], ink=INK["s" if g[:5] in ("sline", "scard") else "l"], written=g in WORDS)       # (SWITCH has no word yet: the script switches its letters on)
 x, y, w = SCREEN.JOYSTICK; panel[JOY] = {"kind": "joystick", "x": x, "y": y, "size": w}
 ui_to_v2(tmp2, tmp2 + ".v2", panel, slim=True)
 os.remove(tmp2); tmp2 += ".v2"

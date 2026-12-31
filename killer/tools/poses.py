@@ -38,25 +38,29 @@ def eye(lean, look, dx=0, dy=0):
     """where his eye is (from his hip) when he leans so far: a hand goes there to cover his face"""
     p = dict(rig.ZERO); p.update(waist=-lean * .62, belly=-lean * .22, chest=-lean * .16, head=lean * look); c, a = rig.solve(p)["head"]; q = rig.add(c, rig.rot((6, -11), a)); return (round(q[0] + dx, 1), round(q[1] + dy, 1))
 STAND = dict(drop=0, front=(0, 0, 0), back=(0, 0, 0), lean=0, grip=(-2, 26), other=(-2, 26), aim=45, open=0)
+# (fshort: his open hand is a quarter bigger than it was drawn first; his forearm is seen so much shorter that it still covers the same part of his face)
 # the user's three pictures of poses: he stands with one hand in his pocket and the other one on his chest; he runs with a hand over his face; hurt he leans back and covers his face
 IDLE = dict(A(5), lean=0, look=.8, grip=(4, 11), aim=45, farm=(46, 219, 5, .56), over=1, open=-1, pocket=1, inside=1)
-RUN = dict(drop=30, front=(-27, -74, 45), back=(-91, -58, 0), lean=38, look=.55, grip=(-9, -3), aim=-52, other=eye(38, .55, 4, 1), fhand=-6, over=1, open=1, pocket=1, inside=1)
+RUN = dict(drop=30, front=(-27, -74, 45), back=(-91, -58, 0), lean=38, look=.55, grip=(-9, -3), aim=-52, other=eye(38, .55, 4, 1), fhand=-6, fshort=.08, over=1, open=1, pocket=1, inside=1)
 def tween(s):
     """his run is one pose, and it is always this pose; it only stretches out (s = 1) and gathers again (s = -1), to the front and to the back. His head stays at its height"""
     lean = RUN["lean"] + 4.5 * s; f, b, g = RUN["front"], RUN["back"], RUN["grip"]
     return dict(RUN, lean=lean, drop=RUN["drop"] - 3.6 * s, front=(f[0] + 9 * s, f[1] + 5 * s, f[2]), back=(b[0] - 15 * s, b[1] - 9 * s, b[2] + (6 if s < 0 else 0)), grip=(g[0] - 7 * s, g[1] + s), other=eye(lean, .55, 4 + 2.5 * s, 1))
 LONG, SHORT = tween(1), tween(-1)
-PAIN = dict(drop=2, front=(30, 14, 0), back=(8, -34, 34), lean=-15, look=1.6, grip=(17, -9), aim=112, other=eye(-15, 1.6, 2, 0), fhand=-10, over=1, open=1, inside=1)
+PAIN = dict(drop=2, front=(30, 14, 0), back=(8, -34, 34), lean=-15, look=1.6, grip=(17, -9), aim=112, other=eye(-15, 1.6, 2, 0), fhand=-10, fshort=.08, over=1, open=1, inside=1)
 # he takes the golden handle out of his breast pocket: his hand is at the pocket (the forearm points half towards us, so it is seen shorter), then he pulls it out. Only his near arm counts
 TAKE = dict(lean=2, look=.9, narm=(25, 170, 10, .43), aim=180, reach=1, inside=1)
 PULL = dict(lean=2, look=.9, narm=(25, 162, 10, .41), aim=168, reach=1)
+# when he only wants to look at it, his other hand does that, the one that lies on his chest anyway: it slides up to the pocket, closes and comes out with the handle in its palm (left = 1). The near one stays where it is
+TAKE2 = dict(lean=2, look=.6, grip=(4, 11), aim=186, farm=(46, 178, 12, .46), over=1, pocket=1, inside=1)
+PULL2 = dict(lean=2, look=.6, grip=(4, 11), aim=186, farm=(40, 166, 18, .45), over=1, pocket=1, left=1)
 RUNIN = dict(drop=29, front=(12, -30, 22), back=(-89, -58, 0), lean=35, look=.9, grip=reach(35, 190, r=62), aim=-62, other=reach(35, 184, True, 58))
 HURT = dict(A(17, -14), lean=-15, look=-.8, grip=(-30, 16), aim=10, other=(-3, -70), over=1)
-# his health is gone for the first time: he stands there and checks the golden handle like a pocket watch, the other hand in his trouser pocket. Then the burn on his face flares up and his hand closes round the
+# his health is gone for the first time: he stands there and checks the golden handle like a pocket watch, his near hand in his trouser pocket. Then the burn on his face flares up and his hand closes round the
 # handle; then the golden fire comes out of him: his chest forward, his arms spread low
-WATCH = dict(A(7, -4), lean=3, look=0, narm=(14, 118, -20, .30), aim=190, other=POCKET)
-SCORCH = dict(A(10, -8), lean=-4, look=.4, narm=(20, 92, -6, .34), aim=152, other=POCKET)
-RISE = dict(A(26, -12), lean=-9, look=.1, grip=reach(-9, 230, r=80), aim=8, other=reach(-9, -46, True, 80), open=1, inside=1)
+WATCH = dict(A(6, -4), lean=3, look=0, grip=(4, 11), aim=190, farm=(14, 118, -20, .30), over=1, pocket=1, left=1)
+SCORCH = dict(A(9, -8), lean=-4, look=.4, grip=(4, 11), aim=170, farm=(20, 92, -6, .34), over=1, pocket=1, left=1)
+RISE = dict(A(26, -12), lean=-9, look=.1, grip=reach(-9, 230, r=80), aim=128, other=reach(-9, -46, True, 80), fist=1, left=1)
 def ready(deg=36, lean=8, up=-35, aim=65, r=70): return dict(A(deg, -14), lean=lean, look=.75, grip=reach(lean, up, r=r), aim=aim, other=reach(lean, 176, True, 80))      # wide A, a little bent, the weapon low before him, the other arm stretched out straight behind him
 # THE USER'S FIVE PICTURES OF POSES, for any weapon; every angle is measured in them. view = 2: half turned to us, -2: half turned away, -1: from behind (rig.VIEW); round = 1: his chest points away from the target. swap = 1: the
 # weapon is in his far hand, behind his trunk. nape = 1: he looks away from us, we see the back of his head. toes = 1: the far shoe points backwards, toe = 1: the near one. narm, farm = the arms as angles: upper arm, forearm against it,

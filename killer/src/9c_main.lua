@@ -105,7 +105,7 @@ local function tick()
     local slow = S.half == 1 or (S.bound and t - S.halfT > 0.021)
     S.half = slow and 0 or 1
     if slow then S.frame = S.frame + 1 end
-    if not S.cscan.done then run("pictures", carrierScan) end
+    if not S.cscan.all then run("pictures", carrierScan) end
     READY = false
     run("walker", walkerStep)
     if not S.cscan.done then S.status = "finding pictures"; return end

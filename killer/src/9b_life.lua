@@ -115,7 +115,7 @@ do
             end
             if S.fell then
                 S.fell = nil
-                S.out, S.reach, S.aged = false, 0, nil      -- (the handle is back in his pocket, and he is as he was at the start)
+                S.out, S.reach, S.left, S.aged = false, 0, false, nil      -- (the handle is back in his pocket, and he is as he was at the start)
                 local x, y = S.A.x, S.A.y
                 K.whirl(0.20)
                 K.flakesAt(x, y + 0.9, 2.0, 0.55)
@@ -203,7 +203,7 @@ function K.refuse()
         S.lockLogT = S.t
         local k, n = K.used()
         if k >= n and not K.missionDone() then K.screen("new") end
-        log("[Outis] RED is still locked: " .. k .. " of his " .. n .. " weapons used, his mission is " .. (K.missionDone() and "done" or "not done"))
+        log("[Outis] RED is still locked: " .. k .. " of his " .. n .. " weapons used, his prescript is " .. (K.missionDone() and "done" or "not done"))
     end
 end
 -- begins a skill if he is free for it; else it is kept and comes right after

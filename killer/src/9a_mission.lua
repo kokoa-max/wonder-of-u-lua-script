@@ -154,13 +154,16 @@ do
     local BLOW = { t = -9, rid = nil, two = false }         -- (the blow that is landing just now: when, on whom first, was there a second one)
     function K.hitBy(R, dmg, n)                             -- (every hit; n = with this weapon, nothing: one of the further cuts of his power boost)
         R.hisT, R.dealt = S.t, (R.dealt or 0) + dmg
-        if R.piece or R.killed or R.dead then return end
+        if R.piece then return end
+        if n then                                           -- (two at once: somebody who lies there already counts as well)
+            if S.t - BLOW.t > CONFIG.MISSION_AT_ONCE then BLOW.t, BLOW.rid, BLOW.two = S.t, R.rid, false
+            elseif BLOW.rid ~= R.rid and not BLOW.two then BLOW.two = true; K.did("both", 1) end
+        end
+        if R.killed or R.dead then return end
         HIT[R.rid] = R
         R.marked = (R == S.mark)
         if not n then return end
         R.by = n
-        if S.t - BLOW.t > 0.12 then BLOW.t, BLOW.rid, BLOW.two = S.t, R.rid, false
-        elseif BLOW.rid ~= R.rid and not BLOW.two then BLOW.two = true; K.did("both", 1) end
         K.did("hit", 1); K.did("combo", 1); K.did("weapon", 1, n)
     end
     local function killed(R)
@@ -277,13 +280,30 @@ do
         S.wantFace = (dx > 0) and 1 or -1; S.wantVx = S.wantFace * CONFIG.RUN_SPEED
         return true
     end
+    -- HIS PATIENCE: some lines cannot be done where he is just now (two at once, and there is only one). When nothing on the card has moved for a long time although there is somebody to fight, he takes the
+    -- handle out and gets another prescript, as if you had pressed the button. (A secret one comes again after the next)
+    local Wait = { n = 0, sum = -1, t = 0 }
+    local function stuck()
+        local sum = 0
+        for i = 1, 3 do sum = sum + (LINE[i].done and 1000 or LINE[i].c) * i end
+        if Wait.n ~= M.n or Wait.sum ~= sum then Wait.n, Wait.sum, Wait.t = M.n, sum, S.t; return false end
+        if CONFIG.MISSION_PATIENCE <= 0 or S.t - Wait.t < CONFIG.MISSION_PATIENCE then return false end
+        Wait.t = S.t
+        local R = K.target(CONFIG.AUTO_SEEK)
+        if not (R and R.x) or R.dead then return false end  -- (nobody is there: that is no reason)
+        log("[Outis] AUTO: this prescript gets nowhere here, he asks for another one")
+        K.askMission()
+        return true
+    end
     function K.missionHelp()
-        S.markFirst, S.same = false, nil
+        S.markFirst, S.twoFirst, S.same = false, false, nil
         if M.st ~= "open" then H.x0, H.goal = nil, nil; return end
+        if stuck() then return true end
         for i = 1, 3 do
             local L = LINE[i]
             if not L.done then
                 if L.k == "marked" then S.markFirst = true
+                elseif L.k == "both" then S.twoFirst = true
                 elseif L.k == "again" then S.same = M.last
                 elseif L.k == "still" then if S.t - S.lastHurtT > 4 then S.wantVx = 0; return true end       -- (nobody leaves him alone: he fights first)
                 elseif L.k == "nonstop" then return toAndFro()
@@ -341,7 +361,7 @@ do
         A = K.newAct("check")
         A.still, A.free, A.what = false, true, what
         K.phase(A, "take")
-        K.takeOut()
+        K.takeOut(true)
         return true
     end
     local function tell(A)
@@ -355,16 +375,16 @@ do
         if abs(S.wantVx or 0) > 0.1 or S.air or S.t - S.painT < CONFIG.HURT_TIME then tell(A); K.endAct(); return end
         T.quick = 4
         if A.p == "take" then
-            K.pose(POSE.watch, easeIO(clamp(q / 0.24, 0, 1)))
+            K.watchPose(q)
             if (S.out and S.reach == 0 and q > 0.26) or q > 1.0 then
-                S.out, S.reach = true, 0
+                S.out, S.reach, S.left = true, 0, true
                 K.phase(A, "look")
                 playCues(CONFIG.CUE_OPEN)
             end
         else
             K.pose(POSE.watch)
             local k = easeIO(clamp(q / 0.20, 0, 1)) * (1 - easeIO(clamp((q - 1.35) / 0.20, 0, 1)))
-            S.slide = 9 * k
+            S.slide = CONFIG.WATCH_UP * k
             T.nod = -15 * k
             if A.did == 0 and q > 0.24 then
                 A.did = 1

@@ -14,6 +14,7 @@ os.makedirs(OUT, exist_ok=True)
 W, H, BIG = 84, 262, 2
 HEAD, MIRRORED, CHEST, POCKET, MIDDLE, ARM, OPEN, BACK, HANDLE = "35", "36", "25", "37", "26", "18", "38", "43", "23"      # numbers of the pictures he wears: his head, the other side of it (when he looks to the left),
 # his chest, the same with the golden handle in its pocket, his middle, his arm, his open hand, his back hand (closed, seen from its inner side), the handle
+OPEN_SIZE = 1.25                                    # his open hand is shown so much bigger than it was drawn (the user: "make the extra hand i sent you a little bigger")
 FINE = 3                                            # his heads and the chest with the handle are drawn three times as fine as the rest
 THIGH, SHIN, FOOT = "31", "32", "33"                # his redrawn leg: the thigh is 5 pixels longer than the first one, the shin 3 shorter
 STRANDS = "22"                                      # the light strands in the hair of picture 24 are dark: there he has the hair of this picture (also the user's own drawing)
@@ -97,13 +98,19 @@ for name, n in (("head2", NEW_OTHER), ("head2_m", NEW_BURNT)): save3(name, layer
 save("chest", layer(CHEST), at="chest", neck="neck", shoulder="shoulder")
 save3("chest_in", under(layer3(POCKET), fine(layer(CHEST))), at="chest", neck="neck", shoulder="shoulder")     # (one column and one row of the chest are missing in the new picture: there the first one is behind it)
 g = PIC[OPEN].rotate(180); c = Image.new("RGBA", (g.width + 4, g.height + 4), (0, 0, 0, 0)); c.alpha_composite(g, (2, 2)); c = bleed(c); c.resize((c.width * BIG, c.height * BIG), Image.NEAREST).save(os.path.join(OUT, "palm.png"))
-SHAPES["palm"] = {"w": c.width, "h": c.height, "at": (6, 3), "grip": (7, 11)}      # his open hand hangs down from the wrist, the thumb in front (drawn with the fingers up)
+k = OPEN_SIZE; SHAPES["palm"] = {"w": round(c.width * k, 2), "h": round(c.height * k, 2), "at": (round(6 * k, 2), round(3 * k, 2)), "grip": (round(7 * k, 2), round(11 * k, 2)), "fine": round(BIG / k, 4)}      # his open hand hangs down from the wrist, the thumb in front (drawn with the fingers up). It is the picture as it was sent, only shown a little bigger
 save("belly", under(layer(MIDDLE), turn(layer(CHEST), "chest")), at="belly", chest="chest")
 save("waist", under(layer("04"), turn(layer(MIDDLE), "belly")), at="hip", belly="belly")
 for side, f in (("", lambda i: i), ("_far", far)):
     save("thigh" + side, f(thigh), at="leg", knee="knee"); save("shin" + side, f(shin), at="knee", ankle="ankle"); save("foot" + side, f(foot), at="ankle")
     save("arm" + side, f(plain(arm)) if side else arm, at="shoulder", elbow="elbow"); save("fore" + side, f(fore), at="elbow", wrist="wrist")
     save("hand" + side, layer(BACK) if side else hand, at="wrist", grip="grip")
+# ---------------------------------------------------------------- HIS GRIP: of the back hand one sees the inner side, so the golden handle lies in its hollow, and the four fingers and the thumb close over it. They are the same
+# pixels of the user's picture once more, as a picture of their own ("grip") that lies in front of the handle. FINGERS: row of the picture -> from which column on it is a finger or the thumb
+FINGERS = {3: (11, 12), 4: (9, 13), 5: (10, 14), 6: (10, 14), **{r: (0, 14) for r in range(8, 15)}, 7: (0, 4)}
+g = np.array(layer(BACK)); keep = np.zeros(g.shape[:2], bool); x, y = AT[BACK]
+for r, (c0, c1) in FINGERS.items(): keep[y + r, x + c0:x + c1] = True
+keep[y + 7, x + 10:x + 14] = True; g[~keep] = 0; save("grip", Image.fromarray(g, "RGBA"), at="wrist", grip="grip")
 # ---------------------------------------------------------------- the sharp corners of a bent knee and elbow: triangles of his own cloth, point on top. "edge" = how far the outer edge of the upper and of the lower piece is from the joint, "far" = how far the point may go
 def corner(inner):
     w, h, rim = 40, 24, 2; a = np.zeros(((h + 2 * rim) * BIG, (w + 2 * rim) * BIG, 4), np.uint8); r = rim * BIG

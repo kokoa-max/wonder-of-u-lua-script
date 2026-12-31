@@ -113,7 +113,10 @@ do
     function K.twinStep()
         local mine = S.gear == "clone"
         if not mine and Cl.p == "off" and Cl.wet <= 0 then return end
-        if not Cl.have then fetch() end
+        if not Cl.have then
+            if not S.cscan.all then S.cscan.lateT = 0; return end       -- (its pictures are not there yet: right away, please)
+            fetch()
+        end
         local t, dt, x, A = S.t, S.dt, S.A.x, S.act
         local fight = A and (A.kind == "attack" or A.kind == "golden") or false
         local up = Cl.p == "on" or Cl.p == "form"
