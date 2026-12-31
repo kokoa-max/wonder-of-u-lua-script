@@ -18,9 +18,11 @@ do
     local Du = { a = 0, z = 6, now = 0, goal = 6, need = 0, y = nil, t = -9, see = true, on = false, sky = { kind = "dusk" }, land = { kind = "floor" } }
     local HALF = EFFECT.dusk.at[1] * TEXEL                  -- half as wide as the picture is at its own size
     local function duskStep(dt)
-        -- (only while he uses the red skill in his golden form. All the rest of the time the map stays as bright as it is)
+        -- (only while he uses the red skill in his golden form; in his first form only in the silence before the last cut, when he has no light of his own behind him: there the dark closes in on him from all
+        --  sides, and he is a black shape in what is left of the daylight. All the rest of the time the map stays as bright as it is)
         local act = S.act
-        local want = (S.gold and act and act.gold and not act.free and not act.over and not S.down and S.A.x) and CONFIG.GOLDEN_NIGHT or 0
+        local deep = act and (S.gold and act.gold or act.grand and act.kind == "golden" and (act.p == "high" or act.p == "shot")) or false
+        local want = (deep and not act.free and not act.over and not S.down and S.A.x) and CONFIG.GOLDEN_NIGHT or 0
         if want <= 0 and not Du.on then return end
         if S.real >= Du.t or S.real < Du.t - 1 then
             Du.t = S.real + ((S.cam and (S.cam.on or S.cam.go)) and 0.05 or 0.15)
@@ -35,7 +37,7 @@ do
         if abs(Du.goal - Du.z) > 0.015 * Du.goal then Du.z = Du.z + (Du.goal - Du.z) * perTick(0.07, dt) end
         Du.z = max(Du.z, Du.need)
         if not Du.see then want = 0 end
-        Du.a = (act and act.over) and 0 or Du.a + clamp(want - Du.a, -dt * 1.8, dt * 2.6)          -- (over: his last cut is done, and behind the white flash the dark is gone at once)
+        Du.a = (act and act.over) and 0 or Du.a + clamp(want - Du.a, -dt * 1.8, dt * (S.gold and 2.6 or 3.4))          -- (over: his last cut is done, and behind the white flash the dark is gone at once)
         if Du.a < 0.01 then
             Du.a = 0
             if Du.on then Du.on = false; off(Du.sky); off(Du.land) end

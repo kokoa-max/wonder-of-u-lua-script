@@ -51,7 +51,7 @@ While a weapon moves it stretches along its way and gets thinner or wider across
 | Dark blue | 3 random weapons in a row |
 | Light blue | 4 random weapons in a row |
 | Yellow | 3 attacks with one single weapon, which stays in his hand all the time. SWITCH changes which one |
-| Red | all 9 weapons, each one once, in a random order. Locked and gray until all nine weapons have been used AND his prescript is done |
+| Red | all 9 weapons: the eight others once each in a random order, then the scythe as the big last hit (see "The end of the red skill"). Locked and gray until all nine weapons have been used AND his prescript is done |
 
 The red skill has to be earned twice. Every weapon he uses counts, and weapons that have not been used yet are drawn first, so green, dark blue and light blue once each (2 + 3 + 4) are just enough. And his prescript has to be done. Then the button
 gets its colours, golden fire burns behind it, and the black aura bursts out of his back. Using the red skill locks it again and ends his power boost (`RED_LOCKED` in the settings, false = always free).
@@ -94,7 +94,7 @@ He keeps both for as long as he is on the map.
 - It is made of the black liquid and copies all of his moves, flipped: it stands on the other side of a mirror and does what he does, at the same moment.
 - He stands: back to back with him. He walks off: it goes the other way and melts when it is too far away, and comes up again behind his back when he stops. In a fight it takes the other side of his target, for every blow anew, with cuts of ink. Its blows do half of his damage on top of his (`TWIN_DAMAGE`).
 - Its body is drawn anew out of the shapes of his (black, wet, two eyes that shine), in ten pieces; its legs end in drops, and it stands in a puddle of ink. Its weapons are plain liquid shapes: a blade, an axe, a whip, a scythe. It is a picture: nobody can hit it, and it does not touch anything.
-- The last cut of the golden finisher belongs to him alone.
+- The big last hit of the red skill belongs to him alone.
 
 ## His motorcycle (`src/9a_bike.lua`, `tools/bike.py`)
 
@@ -111,7 +111,7 @@ PRESCRIPT: NOT DONE / DONE (for whoever does not feel like doing it). MODE: PHAS
 
 ## He counts
 
-The word at the top of the screen says how many of the nine weapons he has used: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. At Neuf all of them have been used. In the red skill he counts from Un to Neuf again; in the finisher the eight quick
+The word at the top of the screen says how many of the nine weapons he has used: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. At Neuf all of them have been used. In the red skill he counts from Un to Neuf again: the eight quick
 attacks are Un to Huit, and Neuf comes in the silence before the last cut. The strip is a stroke of his ink with my own pixel letters (`tools/words.py`). It lies on the panel, always at the same place, so it can be read whatever the camera does, and it costs no picture holder (`COUNTS`, false = he does not count).
 
 One press is the whole row (`SKILLS` in the settings). A skill that is pressed meanwhile comes right after it. In a row no weapon comes twice.
@@ -146,23 +146,31 @@ What the study of a professional with one handle and many weapons taught me, and
 
 - Any living. For every weapon he takes the one that is nearest to him then. One of them carries his mark: at about the same distance that one comes first (`MARK_PULL`). Every ten seconds the mark goes on to another one by itself (`MARK_EVERY`).
 - A hit only makes him flinch; he does not strike back by himself. He follows a target that is still flying.
-- In the golden finisher he jumps into the middle of a group and hits everybody else first. The marked one is kept for the finisher.
+- In the red skill of his golden form he jumps into the middle of a group and hits everybody else first. The marked one is kept for the last cut.
 
 ## His two auras (`tools/aura.py`, `src/8b_auras.lua`)
 
 - Black: only while the red skill is ready. Long silky ribbons of ink fan out from the middle of his back with fine pale-golden rays between them, soft black smoke creeps over the ground, small needles fly off. It stays behind when he dashes.
 - Golden: in his golden form, always. A web of soft light without outlines, nearly white close to him, yellow, then amber, that flows upwards; a ring of pale violet light round his feet. One of the game's own lamps glows with it.
   The map stays as bright as it is. Only in his red skill the world round him is nearly black, and at the moment of a hit he is a dark shape in front of the light; the dark ends with the white flash of the last cut (`FLAMES`, `BLACK`, `GOLDEN_NIGHT`, `GLOW_LIGHT`).
+  In his first form he has no light of his own: there the map is only dimmed during the red skill, and in the silence before the last cut the dark closes in on him from all sides until he is a black shape in what is left of the daylight.
 - In the red skill of the golden form three golden rings of light turn round every weapon, close together with a small gap (`tools/ring.py`, `RING_...`). They run out of the handle with the weapon and flare up with every blow.
 
-## Golden form and finisher
+## Golden form
 
 - There is no button for it. When his 5000 health are gone he does not fall (or choose PHASE 2 in the debug window). He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch. A curtain of smoke (`tools/veil.py`) closes over his face, and when it lifts
   the burn is worse and his hair is grey (the user's own two heads, as drawn). Then golden fire bursts out of him: 5000 health again, quicker and stronger, his buttons change to their second pictures, and it stays.
 - All his attacks turn blue: cuts, stabs, needle lines, stars on the target and the flakes. The weapons themselves stay as they are.
-- The red skill becomes the finisher: eight quick hits with changing weapons, each time at the one he has left alone for the longest time, then the scythe held high in complete silence, black, one giant cut from very near while the camera pulls back, everything stands still, a white
-  flash. Then he stands with his back to the camera, one hand in his pocket, the other one low on the scythe with a straight arm, the blade on the ground (`tools/back_view.py`: broad shoulders, a slim back, a small waist). Hardly any blood in it.
+- In the red skill the eight quick hits come even faster, each time at the one he has left alone for the longest time.
 - When these 5000 are gone too he falls for good. Any button brings him back as he was at the start.
+
+## The end of the red skill (both forms; `RED_FINALE`, false = nine plain attacks in his first form)
+
+- After eight weapons the scythe takes its shape and goes round and round (`GOLDEN_FLURRY`), then one huge cut upwards.
+- He holds it high in complete silence, black, one giant cut from very near while the camera pulls back, everything stands still, a white flash.
+- Then he stands with his back to the camera, one hand in his pocket, the other one low on the scythe with a straight arm, the blade on the ground (`tools/back_view.py`: broad shoulders, a slim back, a small waist). Hardly any blood in it.
+- In his first form the cuts are white instead of blue, and there are no rings of light and no golden fire. From the silence on nothing can hurt him; before that he can still be shot down into his golden form.
+- He borrows your camera for it. If you have moved it yourself, or were looking at something else, it goes back to exactly that place.
 
 ## Colours of his attacks
 
@@ -177,8 +185,7 @@ What the study of a professional with one handle and many weapons taught me, and
 
 - Never the same weapon twice in one row.
 - Weapons he has not used yet come first, until all nine have been used and the red skill is ready.
-- The red skill takes a fresh pack and plays all of it.
-- The scythe at the end of the golden finisher is not part of the draw.
+- The red skill takes a fresh pack. The scythe is not part of its draw: it is kept for the end. (Switched off in the debug window: the greatsword does the last hit, without that the bastard sword.)
 
 ## The save
 

@@ -25,13 +25,15 @@
     another one by itself.
     HIS GOLDEN FORM: the first time his health is at 0 he does not fall. He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch; it ticks. Then
     a curtain of smoke closes over his face, and when it lifts the burn is worse and his hair has got grey. Golden fire bursts out of him and from now on burns behind him: 5000 new health, blue
-    cuts, everything he does is quicker and harder, and your skill buttons get new pictures. The red skill is bigger in it: the world gets dark, three golden rings of light turn round every weapon,
-    eight quick attacks into the whole group (the one with the mark is kept for the end), then the scythe, a moment of silence, and one last cut across the whole screen, after which he stands there with
-    his back to you, one hand in his pocket. When that health is gone too, he falls for good; any button brings him back as he was in the beginning.
+    cuts, everything he does is quicker and harder, and your skill buttons get new pictures. In the red skill the world gets dark round his light, three golden rings of light turn round every weapon,
+    and the attacks before the scythe go into the whole group (the one with the mark is kept for the end). When that health is gone too, he falls for good; any button brings him back as he was in the
+    beginning.
 
     HIS FIVE SKILLS: one press, and he uses several weapons one after the other, each of them drawn by chance:
-        S1 green 2 weapons  -  S2 dark blue 3 weapons  -  S3 light blue 4 weapons  -  red all nine weapons, each one once
+        S1 green 2 weapons  -  S2 dark blue 3 weapons  -  S3 light blue 4 weapons  -  red all nine weapons
         yellow: one weapon only, three times. SWITCH chooses which one
+    THE RED ONE: eight weapons, each one once, and then the scythe. It goes round and round, he holds it high in complete silence, one last cut goes across the whole screen, and he stands there with his back
+    to you, one hand in his pocket. The same in both of his forms.
     Press the next skill while he is still at it: he goes straight on with it as soon as he is through.
     THE RED ONE HAS TO BE EARNED: its button is gray until he has used every one of his weapons and has done his prescript. Then a black aura bursts out of his back and stays until you use it.
 
@@ -183,10 +185,11 @@ local CONFIG = {
     GOLDEN_SPEED    = 1.25,             -- he attacks so much quicker in it
     GOLDEN_DAMAGE   = 1.25,             -- everything hurts so much more
     -- the red skill in it
-    GOLDEN_HITS     = 8,                -- so many quick attacks...
+    RED_FINALE      = true,             -- the red skill of his first form ends like the one of his golden form: the scythe is kept for the end, goes round and round and cuts across the whole screen (false: nine weapons in a row, no more)
+    GOLDEN_HITS     = 8,                -- the red skill of his golden form: so many quick attacks before the scythe...
     GOLDEN_RUSH     = 1.40,             -- ...this quick
+    GOLDEN_FLURRY   = 5,                -- the end of the red skill, in both forms: the scythe goes round so many times
     LAST_STANDS     = 1.35,             -- after the last cut he stands there with his back to it: so many seconds
-    GOLDEN_FLURRY   = 5,                -- then the scythe goes round so many times
     GOLDEN_LAST     = 420,              -- the damage of the last cut
     GOLDEN_WIDE     = 9,                -- so far to both sides the last cut goes
     GOLDEN_BLUE     = { 0.74, 0.94, 1.0 },      -- the colour of all cuts in it: so they flash up...
@@ -196,7 +199,7 @@ local CONFIG = {
     -- HIS TWO AURAS. Gold: always in his golden form. Black: only while the red skill is ready
     FLAMES          = 1.0,              -- how high the golden light rises (0 = none)
     BLACK           = 1.0,              -- how strong the black aura is (0 = none)
-    GOLDEN_NIGHT    = 0.88,             -- in the red skill of his golden form, and only there, the world round him gets dark, so that his light shines: how dark (0 = as bright as always, 1 = black)
+    GOLDEN_NIGHT    = 0.88,             -- in the red skill of his golden form (and in his first form right before its last cut) the world round him gets dark, so that his light shines: how dark (0 = as bright as always, 1 = black)
     GOLDEN_SHADE    = 0.30,             -- in the red skill of it he strikes as a dark shape before his own light: how much of his colours is left (1 = all)
     RING_LIGHT      = true,             -- ...and round every weapon of it run three golden rings of light (true / false)
     RING_OUT        = 0.22, RING_TURN = 0.26,               -- s: until they have run from the handle to their place on the weapon; for the white-hot points to go round the blade once

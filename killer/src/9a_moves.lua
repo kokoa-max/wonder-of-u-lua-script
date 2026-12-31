@@ -397,8 +397,9 @@ do
         K.unlock()
         if not S.ready and allUsed() then log("[Outis] all of his weapons have been used. RED still needs his prescript") end
     end
-    local function pressed(A) local n = S.next; return n ~= nil and not A.gold and not A.list and CONFIG.SKILLS[n] ~= nil and not great(n) and not K.locked(n) end
-    local function goesOn(A) return A.gold or A.count < A.most or pressed(A) end
+    -- (A.grand: the red skill, in both of his forms. It ends with the scythe, see 26b: whatever is pressed meanwhile waits until that is over)
+    local function pressed(A) local n = S.next; return n ~= nil and not A.grand and not A.list and CONFIG.SKILLS[n] ~= nil and not great(n) and not K.locked(n) end
+    local function goesOn(A) return A.grand or A.count < A.most or pressed(A) end
     K.goesOn = goesOn
     -- WHICH OF THE MOVES OF A WEAPON: they take turns (the first one by chance), so it never looks the same twice in a row
     local TURN = {}
@@ -411,7 +412,7 @@ do
     end
     -- THE DRAW: any of his weapons, but as long as there are some he has not used yet it is one of those (so five short skills at most, and the red one is ready). After that it works like a
     -- pack of cards: a weapon that was drawn stays out until all the others had their turn, and none comes twice in the same row.
-    -- (A.gold: the red skill in his golden form. There the scythe is kept for the end, so its eight attacks show the eight other weapons)
+    -- (not9: the red skill. There the scythe is kept for the end, so its eight attacks show the eight other weapons)
     local last, OUT, ROW = 0, {}, {}
     function K.newPack() for i = 1, 9 do OUT[i] = false end end
     local function newRow() for i = 1, 9 do ROW[i] = false end end
@@ -472,7 +473,7 @@ do
     local function nextWeapon(A, T, first)
         first = first or 0
         A.count = A.count + 1
-        A.n = A.only and can(A.only) and A.only or A.list and A.list[A.count] or K.pickWeapon(A.gold, A.gold or A.red)
+        A.n = A.only and can(A.only) and A.only or A.list and A.list[A.count] or K.pickWeapon(A.grand, A.grand or A.red)
         if not WEAPON[A.n] then A.n = 1 end
         last = A.n
         -- (the weapon he has in his hand already, once more: it keeps its shape. Any other one flows back first)
@@ -498,11 +499,17 @@ do
         S.usedT = S.t
         return ONE
     end
+    -- (the red skill of his first form: one attack less, because the last one is the scythe's big one)
+    local function keep(A)
+        A.grand = A.red and CONFIG.RED_FINALE and true or false
+        if A.grand then A.most = max(A.count + 1, A.most - 1) end
+    end
     -- list: these weapons in this order; most: so many attacks in a row; red: it is the red skill; only: always this weapon (the yellow skill)
     function K.startAttack(R, list, most, red, only)
         local A = newAct("attack", R)
         newRow()
         A.list, A.most, A.red, A.only = list, most or 1, red or false, only
+        keep(A)
         nextWeapon(A, CONFIG.TOSS_TIME + 0.07, K.takeOut())
     end
     -- ONE OF HIS SKILLS (name = the button)
@@ -523,6 +530,7 @@ do
         local n = S.next
         if S.redOver and not big(n) then K.boostOver() end  -- (the red skill is over, and with it his power boost)
         A.from, A.most, A.red, A.only = A.count, A.count + rowOf(n), big(n), only(n)
+        keep(A)
         begins(n)
         S.next = nil
         newRow()
@@ -926,12 +934,12 @@ do
                 end
                 W.st = (q < 0.14) and 2 or 1
             elseif m == 17 then W.st = (q < 0.20) and 2 or 1 end
-            if (A.gold and A.count < A.most) or (not A.gold and goesOn(A)) then
+            if (A.grand and A.count < A.most) or (not A.grand and goesOn(A)) then
                 if q > (S.boost and CONFIG.BOOST_NEXT or A.gold and 0.18 or CONFIG.NEXT_AFTER) then
                     if A.count >= A.most and pressed(A) then goOn(A) end
                     nextWeapon(A, CONFIG.COUNT_NEXT)
                 end
-            elseif A.gold and q > 0.24 then K.lastAct(A)
+            elseif A.grand and q > 0.24 then K.lastAct(A)
             elseif q > M.stay then
                 phase(A, "back")
                 playCues(CONFIG.CUE_MELT)
@@ -1143,13 +1151,13 @@ do
     end
 
     ---------------------------------------------------------------------
-    -- 26b. THE RED SKILL IN HIS GOLDEN FORM. Eight quick attacks at the others, then the scythe goes round and round the one with the mark. Light bursts out of his hands and is gone, and for a
-    --      moment there is not a sound: he stands there with the scythe high over his head, a dark shape in his golden light. The camera shoots over to the others, everything is black, and one
+    -- 26b. THE END OF THE RED SKILL, the same one in both of his forms. Eight attacks with the others (in his golden form they are quicker, see K.startFinale), then the scythe goes round and round the
+    --      one with the mark. Light bursts out of his hands and is gone, and for a moment there is not a sound: he stands there with the scythe high over his head, a dark shape before the light. The camera shoots over to the others, everything is black, and one
     --      last cut goes across the whole screen. White; then he stands on the far side with his back to it (and to you), one hand in his pocket, the scythe low in the other one
     ---------------------------------------------------------------------
     function K.startFinale(R)
         local A = newAct("attack", R)
-        A.gold, A.most = true, max(1, CONFIG.GOLDEN_HITS)
+        A.gold, A.grand, A.most = true, true, max(1, CONFIG.GOLDEN_HITS)
         K.pace(true)
         K.newPack(); newRow()
         if CONFIG.DARK > 0 then K.night(min(0.9, CONFIG.DARK * 1.2), 40, "black", 0.25) end
@@ -1158,6 +1166,7 @@ do
     -- after the eighth attack: the scythe. (Switched off in the debug window: another big one does its work)
     function K.lastAct(A)
         A.kind, A.old = "golden", (S.wp.st > 0) and S.wp.n or nil
+        S.up = 0
         A.n, A.m, A.round = K.can(9) and 9 or K.can(7) and 7 or K.can(4) and 4 or any() or 9, 9, 0
         if A.n == 8 then A.n = 9 end                        -- (a whip hangs down: he can't stand there with it)
         local R = S.mark
@@ -1206,7 +1215,7 @@ do
                 end
                 A.dir = d
                 K.turnNow(d)
-                S.duskT = S.t + 0.24
+                if A.gold then S.duskT = S.t + 0.24 end
                 S.spin = { t0 = S.t, T = 0.16, n = 1 }
                 K.stretch(0.20, 0.14)
                 playCues(CONFIG.CUE_ROUND)
@@ -1229,7 +1238,7 @@ do
             if A.did == 0 then
                 A.did = 1
                 local sx, sy = K.W(J.sx, J.sy)
-                S.duskT = S.t + 0.20
+                if A.gold then S.duskT = S.t + 0.20 end
                 K.slash(sx, sy, A.dir, -62, 214, 0.05, 2.9, false, 0.12, 1)
                 playCues(CONFIG.CUE_SWING[7])
                 K.stretch(0.34, 0.20)
@@ -1245,11 +1254,12 @@ do
             if q > 0.52 then
                 phase(A, "high")
                 A.cam = K.camTake(8)
-                K.night(CONFIG.NIGHT, 4, "black", 0.10)
+                -- (in his first form everything is bright for the blink of an eye, then the dark closes in on him: 19g)
+                if A.gold or CONFIG.GOLDEN_NIGHT <= 0 then K.night(CONFIG.NIGHT, 4, "black", 0.10) else K.night(0, 0, nil, nil, 0.10) end
                 playCues(CONFIG.CUE_HIGH)
             end
         elseif A.p == "high" then
-            -- the scythe over his head: light bursts out of his hands with two long needles that cross in it, and is gone. Then nothing moves but his golden light, and there is not a sound
+            -- the scythe over his head: light bursts out of his hands with two long needles that cross in it, and is gone. Then nothing moves (but his golden light), and there is not a sound
             K.pose(POSE.high); T.quick = 6
             local hx, hy = K.W(J.gx or 0, J.gy or 240)
             if A.did == 0 then
@@ -1261,7 +1271,7 @@ do
                 K.shake(0.05, 0.12)
                 if A.cam then K.camGlide(S.A.x, S.A.y + 1.75, min(A.cam.z, 2.3), 0.42, true) end
             end
-            if A.did == 1 and q > 0.14 then A.did = 2; K.say(min(9, A.count + 1), true) end       -- (in the silence, the last number: Neuf)
+            if A.did == 1 and q > 0.14 then A.did = 2; K.say(min(9, A.count - (A.from or 0) + 1), true) end       -- (in the silence, the last number: Neuf)
             S.shade = lerp(1, 0.10, clamp((q - 0.06) / 0.28, 0, 1))
             if q > 0.80 then
                 phase(A, "shot")

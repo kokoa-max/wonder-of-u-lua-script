@@ -678,6 +678,7 @@ do
     function K.camBack(time)
         if not C.on or C.back or C.pT then return end
         C.back, C.bT, C.x1, C.y1, C.z1 = S.real, max(0.01, time), C.x, C.y, C.z
+        if S.act and S.act.eye == 0 then return end         -- (you have moved it yourself: exactly there it goes back to)
         -- (he has fought his way out of what you saw: then it comes to rest where he is, as near as you had it)
         if S.A.x and abs(S.A.x - C.x0) > 1.3 * C.z0 then C.x0 = S.A.x end
         if S.A.y and abs(S.A.y + 1 - C.y0) > 0.9 * C.z0 then C.y0 = S.A.y + 0.6 * C.z0 end
