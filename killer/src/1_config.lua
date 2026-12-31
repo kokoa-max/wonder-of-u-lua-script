@@ -23,11 +23,10 @@
 
     WHO HE GOES FOR: any living, for every weapon the one that is nearest to him then. One of them carries his mark: at about the same distance that one comes first. Every ten seconds the mark goes on to
     another one by itself.
-    HIS GOLDEN FORM: the first time his health is at 0 he does not fall. He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch; it ticks. Then
-    a curtain of smoke closes over his face, and when it lifts the burn is worse and his hair has got grey. Golden fire bursts out of him and from now on burns behind him: 5000 new health, blue
-    cuts, everything he does is quicker and harder, and your skill buttons get new pictures. In the red skill the world gets dark round his light, three golden rings of light turn round every weapon,
-    and the attacks before the scythe go into the whole group (the one with the mark is kept for the end). When that health is gone too, he falls for good; any button brings him back as he was in the
-    beginning.
+    HIS GOLDEN FORM: the first time his health is at 0 he does not fall. He takes the golden handle out, looks at it like at a pocket watch (it ticks), puts it away again and stands there as always.
+    While he does that a curtain of smoke passes over his face; when it lifts the burn is worse and his hair has got grey, and golden light rises behind him: 5000 new health, blue cuts, everything he
+    does is quicker and harder, and your skill buttons get new pictures. In the red skill the world gets dark round his light, three golden rings of light turn round every weapon, and the attacks
+    before the scythe go into the whole group (the one with the mark is kept for the end). When that health is gone too, he falls for good; any button brings him back as he was in the beginning.
 
     HIS FIVE SKILLS: one press, and he uses several weapons one after the other, each of them drawn by chance:
         S1 green 2 weapons  -  S2 dark blue 3 weapons  -  S3 light blue 4 weapons  -  red all nine weapons
@@ -44,14 +43,12 @@
                              kill without being hit
     When all three are done the handle beeps and says CLEAR_, and until he has used the red skill his attacks are wilder: quicker, harder, and behind every blow further cuts. After that the next one comes.
     The button PRESCRIPT: he looks at the handle and gets another one.
-    THE TWO SECRET ONES have a red card. After two that he has done, the next one is a secret one, as long as he does not have its weapon yet. SWITCH reaches it after his nine weapons:
+    THE SECRET ONE has a red card. One prescript in ten is the secret one, as long as he does not have its weapon yet. When it is done SWITCH reaches that weapon after his nine others:
         SAIKAI               hit two at once three times, use the same skill again right away (twice), kill two. He gets HIS CLONE, made of the black liquid: it does everything he does, at the same moment,
                              but flipped. They stand back to back; in a fight it strikes from the other side of the one he goes for. The yellow skill draws a weapon by chance as long as it is there
-        NURTURING WAY        never stop for 200 metres, run three of them over, kill one with the whip. He gets HIS MOTORCYCLE: the black liquid pours it out under him, the handle is plugged into its
-                             flank and feeds it. The joystick drives it; he whips by himself whoever he passes, with six moves that take turns. All five skills are gray until he gets off (SWITCH)
 
-    YOUR BUTTONS: joystick (he walks calmly) - the five skills - RUN - SWITCH (the weapon of the yellow skill, then his secret weapons) - PRESCRIPT - JUMP - AUTO (he fights on his own; touch the joystick
-    and you have control again) - DEBUG (opens a window: which of his weapons can come, the prescript is done or not, his first or his golden form, his two secret weapons).
+    YOUR BUTTONS: joystick (he walks calmly) - the five skills - RUN - SWITCH (the weapon of the yellow skill, then his secret weapon) - PRESCRIPT - JUMP - AUTO (he fights on his own; touch the joystick
+    and you have control again) - DEBUG (opens a window: which of his weapons can come, the prescript is done or not, his first or his golden form, his secret weapon).
 
     All settings are below. Lengths are metres, times are seconds. Nothing under the settings has to be changed.
 ]]
@@ -107,13 +104,12 @@ local CONFIG = {
     -- EVERY WEAPON HAS TWO MOVES, the scythe has three. They take turns, so none of them looks the same twice in a row. (Take a number out, and that move never comes)
     MOVES           = { { 1, 12 }, { 2, 10 }, { 3, 13 }, { 4, 11 }, { 5, 14 }, { 6, 15 }, { 7, 16 }, { 8, 17 }, { 9, 18, 19 } },
     --                  lance hatch. stil. bast. rapier hammer great. whip  scythe  | the other move of: hatchet, bastard sword, lance, stiletto, rapier, hammer, greatsword, whip, scythe, and the scythe's third
-    DAMAGE          = { 110,  90,   80,   140,  105,  165,  190,  85,   115,  95,   110,  115,  100,  115,  160,  195,  110,  120,  115,  110,  110,  115,  130,  140,  105 },      -- (the last six: the whip from his motorcycle)
-    REACH           = { 2.85, 1.40, 1.95, 2.00, 2.10, 1.55, 2.55, 3.85, 2.30, 1.50, 1.95, 2.50, 2.05, 2.10, 1.90, 2.50, 3.85, 2.30, 2.00, 3.85, 3.85, 3.85, 3.85, 3.85, 3.85 },     -- how far it hits, from his middle
-    STAND           = { 1.90, 0.90, 1.40, 1.30, 1.30, 1.15, 1.65, 2.65, 0.95, 1.00, 1.20, 1.45, 1.40, 1.30, 1.25, 1.55, 2.65, 1.40, 1.20, 2.65, 2.65, 2.65, 2.65, 2.65, 2.65 },     -- how far from his target he stands when he strikes
+    DAMAGE          = { 110,  90,   80,   140,  105,  165,  190,  85,   115,  95,   110,  115,  100,  115,  160,  195,  110,  120,  115 },
+    REACH           = { 2.85, 1.40, 1.95, 2.00, 2.10, 1.55, 2.55, 3.85, 2.30, 1.50, 1.95, 2.50, 2.05, 2.10, 1.90, 2.50, 3.85, 2.30, 2.00 },     -- how far it hits, from his middle
+    STAND           = { 1.90, 0.90, 1.40, 1.30, 1.30, 1.15, 1.65, 2.65, 0.95, 1.00, 1.20, 1.45, 1.40, 1.30, 1.25, 1.55, 2.65, 1.40, 1.20 },     -- how far from his target he stands when he strikes
     THROW           = { { 15.0, 3.4 }, { 2.6, 7.6 }, { 4.2, 1.0 }, { 7.0, 4.4 }, { 4.6, 2.8 }, { 3.0, 9.0 }, { 4.4, -6.0 }, { -7.0, 1.8 }, { 6.4, 4.0 }, { 5.6, 2.8 }, { 4.8, 3.0 },
-                        { 3.0, -9.0 }, { 6.0, 1.6 }, { 5.2, 3.0 }, { 2.4, 9.5 }, { 4.2, 5.0 }, { -1.5, -9.0 }, { -3.6, 1.6 }, { 3.4, 4.6 },
-                        { 6.0, 3.4 }, { 5.0, 4.0 }, { 2.5, 9.0 }, { 5.0, 6.0 }, { 9.0, 6.0 }, { 5.0, 6.0 } },     -- how fast who he hits flies off (along his way, up)
-    HEAVY           = { true, false, false, true, false, true, true, false, true, false, false, true, false, false, true, true, false, true, false, false, false, true, false, true, false },    -- a hard hit: more blood, a big burst of fire, everything stands still for longer
+                        { 3.0, -9.0 }, { 6.0, 1.6 }, { 5.2, 3.0 }, { 2.4, 9.5 }, { 4.2, 5.0 }, { -1.5, -9.0 }, { -3.6, 1.6 }, { 3.4, 4.6 } },     -- how fast who he hits flies off (along his way, up)
+    HEAVY           = { true, false, false, true, false, true, true, false, true, false, false, true, false, false, true, true, false, true, false },    -- a hard hit: more blood, a big burst of fire, everything stands still for longer
     HAMMER_WIDE     = 1.9,              -- the hammer: so far to both sides of where it lands everybody is hit
     LEAP            = 1.15,             -- ...and so high he leaps with it
     WHIP_HOLDS      = 0.45,             -- the whip keeps who it caught for so long, while it pulls
@@ -146,16 +142,13 @@ local CONFIG = {
     MISSION_MANY    = { run = { 40, 80 }, walk = { 20, 40 }, jump = { 3, 6 }, switch = { 2, 4 }, still = { 5, 9 }, s1 = { 1, 3 }, s2 = { 1, 2 }, s3 = { 1, 2 }, yellow = { 1, 2 }, weapon = { 2, 4 }, weapons = { 4, 7 },
                         kill = { 1, 2 }, hit = { 8, 16 }, combo = { 6, 12 }, killwith = { 1, 1 }, marked = { 1, 1 }, both = { 1, 2 }, unhurt = { 1, 2 } },
     MISSION_PLAIN   = { "run", "s1", "kill" },              -- these three stand on the card in the save, with the least of each. Should your game not let the script write on the card, it is always this one
-    -- TWO OF HIS PRESCRIPTS ARE SECRET. When he has cleared so many normal ones the next one is one of them (as long as he doesn't have its weapon yet): its card is red and shows its name. It counts like a
-    -- normal one, and when it is done he has a secret weapon as well: from then on SWITCH reaches it, after the scythe. { name, weapon, what he has to do: { what, how much of it, with which weapon } }
-    --   both: hit two at once; again: use the same skill as the last time; nonstop: run so many metres without stopping; ram: run right into somebody
-    SECRET_AFTER    = 2,
+    -- SOME PRESCRIPTS ARE SECRET. Every new prescript is a secret one with this chance (as long as there is one whose weapon he doesn't have yet): its card is red and shows its name. It counts like a normal
+    -- one, and when it is done he has a secret weapon as well: from then on SWITCH reaches it, after the scythe. { name, weapon, what he has to do: { what, how much of it, with which weapon } }
+    --   both: hit two at once; again: use the same skill as the last time
+    SECRET_CHANCE   = 0.10,             -- 0.10 = one in ten (0 = never, 1 = the very next one)
     SECRET          = {
-        { name = "SAIKAI",        gear = "clone",  { "both", 3 },      { "again", 2 }, { "kill", 2 } },
-        { name = "NURTURING WAY", gear = "bike",   { "nonstop", 200 }, { "ram", 3 },   { "killwith", 1, 8 } },
+        { name = "SAIKAI", gear = "clone", { "both", 3 }, { "again", 2 }, { "kill", 2 } },
     },
-    NONSTOP_PAUSE   = 0.45,             -- s: so long he may be slower (he turns round) and it still counts as running on
-    RAM_SPEED       = 7.0,              -- m/s: from this speed on he knocks somebody over by running into them (only while a prescript asks for it)
     MISSION_AFTER   = { 1.5, 5 },       -- s: the first one comes so long after he appeared, the next one so long after he has used the red skill
     MISSION_AT_ONCE = 0.3,              -- s: two different ones that are hit within so short a time have been hit at once
     MISSION_PATIENCE = 45,              -- s: AUTO only: when none of its lines gets any further for so long (he is alone with one, say, and shall hit two at once) he asks for another one. 0 = never
@@ -175,13 +168,12 @@ local CONFIG = {
     RUN_IN          = 34,               -- how fast he shoots at his target (metres a second)
     SIDES           = 0.45,             -- so often he is on the other side of his target for the next attack
     HITS_FRIENDS    = true,             -- whoever stands in the way of a weapon is hit too, not only his target
-    -- HIS GOLDEN FORM: at 0 health he goes down on one knee and stands up again in golden fire
+    -- HIS GOLDEN FORM: at 0 health he looks at the golden handle, and behind a curtain of smoke his face changes
     GOLDEN_FORM     = true,             -- false: there is none, he falls the first time
     START_GOLDEN    = false,            -- he is in it from the start
     HEALTH_GOLDEN   = 5000,             -- his health in it
-    CHANGE          = { 0.38, 1.30, 1.60, 0.75, 0.55 }, -- on the way there he bends under the last hit, looks at the golden handle like at a watch, his face changes behind a curtain of smoke, the fire bursts out of him, he lowers his arms (seconds)
-    CHANGE_NEAR     = { 1.02, 0.72 },           -- how near the camera comes meanwhile (half the height it shows, in metres): while he looks at the handle, while his face changes
-    CHANGE_PUSH     = { 3.4, 5.0, 3.2 },        -- whoever is so near when the fire bursts out is thrown back: how far off, how fast away from him, how fast up
+    CHANGE          = { 1.40, 1.20 },   -- on the way there he looks at the golden handle like at a watch for so long; then he puts it away and stands there as always, and smoke passes over his face (seconds)
+    CHANGE_NEAR     = 1.02,             -- how near the camera comes meanwhile (half the height it shows, in metres)
     GOLDEN_SPEED    = 1.25,             -- he attacks so much quicker in it
     GOLDEN_DAMAGE   = 1.25,             -- everything hurts so much more
     -- the red skill in it
@@ -222,8 +214,8 @@ local CONFIG = {
     MARK_ON         = true,
     MARK_SIZE       = 0.52,
 
-    -- HIS SECRET WEAPONS. SWITCH reaches them after his nine weapons, as soon as he has them
-    OWN             = { clone = false, bike = false },       -- true: he has it from the start
+    -- HIS SECRET WEAPON. SWITCH reaches it after his nine weapons, as soon as he has it
+    OWN             = { clone = false },                      -- true: he has it from the start
     -- SAIKAI: HIS CLONE, made of the black liquid. It copies every one of his moves, flipped: at rest it stands at his back, in a fight it strikes from the other side of his target
     TWIN_DAMAGE     = 0.5,              -- so much of his damage each of its own blows does (0 = it is only to be seen)
     TWIN_BACK       = 0.74,             -- metres between the two while they stand back to back
@@ -236,24 +228,6 @@ local CONFIG = {
     TWIN_COLOR      = { 0.17, 0.18, 0.30 },               -- its cuts are his, but as dark as ink
     TWIN_POOL       = 0.66,             -- metres: half as wide as the puddle it stands in
     TWIN_DRIP       = 0.40,             -- s: about so often a drop falls off it
-    -- NURTURING WAY: HIS MOTORCYCLE. The golden handle pours it out under him and is then plugged into its flank: the black liquid is its fuel, and it leaks everywhere. The joystick drives it. He whips
-    -- by himself whoever he passes, and whoever stands in its way is run over. As long as he sits on it he cannot use his skills: SWITCH, and he gets off
-    BIKE_SPEED      = { 10, 17 },       -- metres a second: as usual, with RUN on
-    BIKE_GAIN       = 28, BIKE_BRAKE = 46, BIKE_ROLL = 17,       -- how quickly it gets faster, brakes when you steer the other way, rolls out when you let go (metres a second in each second)
-    BIKE_TURN       = 0.22,             -- it needs so long to turn round
-    BIKE_FORM       = 0.66, BIKE_MELT = 0.46,        -- so long until it stands there and he sits on it; until it is gone again
-    BIKE_LEAN       = 1.0,              -- how much its front comes up when it shoots off and goes down when it brakes (0 = not at all)
-    BIKE_RAM        = { 5, 12, 4.0, 80 },            -- whoever is in its way is run over from this speed on; the damage: so much, and so much more for every metre a second, so much at most
-    BIKE_THROW      = { 0.80, 0.16, 3.0 },           -- ...they fly off: along its way (x its speed), up (x its speed, and so much more)
-    BIKE_WHIP       = true,             -- he whips by himself whoever is within the whip's reach
-    BIKE_WHIP_GAP   = 0.10,             -- ...so long between two lashes when there is somebody else (or the same one) to whip
-    BIKE_LASHES     = { front = { 20, 22, 23, 24 }, rear = { 21, 25 } },        -- his moves on it, they take turns: forward over his head like a lasso, up from below, two across, caught and dragged along and thrown; to the rear over his head, to the rear past his leg
-    BIKE_SWELL      = { 0.70, 0.08 },   -- the threads of leaking liquid swell for so many seconds, by so much, then they let go
-    BIKE_TEAR       = 1.0,              -- how big the liquid is that the wind tears off it at speed (0 = none)
-    BIKE_DRIP       = { 0.30, 0.09 },   -- ...and a drop falls so often: while it stands, while it drives
-    BIKE_POOL       = 1.15,             -- the pool under it when it stands: how wide (metres to each side, 0 = none)
-    BIKE_CAMERA     = true,             -- your camera goes along with it, if you were watching him. When you move it yourself it leaves you alone for a moment
-    BIKE_SOUND      = 0.55,             -- how loud its engine is (0 = you don't hear it)
 
     -- THE GAME'S OWN BLADES go along with his weapon, hidden: they make real wounds and cut limbs off
     REAL_BLADES     = true,
@@ -392,19 +366,9 @@ local CONFIG = {
         gather   = { "noise",    8,                   100, 0.260, 0.070, 0.030 },
         heart    = { "square",   { 0.56, 0.52, 0.48 }, 80, 0.001, 0.024, 0.050, 0.06 },
         heart2   = { "square",   { 0.52, 0.48, 0.45 }, 80, 0.001, 0.030, 0.060, 0.24 },
-        roar     = { "noise",    6,                   100, 0.040, 0.260, 0.900, 0, 0.45, 23 },
         gold     = { "square",   { 2.99, 2.24, 1.50 }, 78, 0.020, 0.080, 0.900, 0.05, 0, 0, 0.02 },
         hum      = { "triangle", { 2.99, 2.83, 2.69 }, 26, 0.250, 0.300, 0.070 },
         void     = { "triangle", { 0.40, 0.42, 0.60 }, 90, 0.060, 0.500, 0.300, 0, 0.30, 9 },
-        -- his motorcycle: one stroke of the engine and the next, standing and at speed; it roars up; its tyres on the ground; a body against its front
-        motor    = { "square",   { 0.40, 0.31, 0.62 }, 100, 0.002, 0.030, 0.050, 0, 0, 0, 0.30 },
-        motor2   = { "square",   { 0.34, 0.27, 0.52 }, 86, 0.002, 0.026, 0.046, 0, 0, 0, 0.34 },
-        motor3   = { "square",   { 0.62, 0.47, 0.94 }, 100, 0.002, 0.026, 0.040, 0, 0, 0, 0.32 },
-        motor4   = { "square",   { 0.78, 0.58, 1.18 }, 100, 0.002, 0.024, 0.036, 0, 0, 0, 0.34 },
-        rev      = { "square",   { 0.50, 0.42, 0.75 }, 100, 0.004, 0.160, 0.120, 0, 0.75, 34, 0.42 },
-        rev2     = { "noise",    3,                    70, 0.020, 0.140, 0.180, 0, 0.60, 34 },
-        skid     = { "noise",    4,                    90, 0.010, 0.120, 0.160, 0, 0.55, 120 },
-        crash    = { "square",   { 0.84, 0.63, 0.47 }, 100, 0.001, 0.050, 0.160, 0, 0, 0, 0.30 },
         -- the golden handle ticks like a watch; the smoke
         clock1   = { "square",   { 2.67, 2.00, 1.33 }, 100, 0.001, 0.008, 0.045 },
         clock2   = { "noise",    3,                   90, 0.001, 0.006, 0.024 },
@@ -432,25 +396,22 @@ local CONFIG = {
     CUE_HAMMER   = { "bang", "quake", "weight2", "weight", "hack" }, CUE_PULL = { "chain", "chain2", "swish" },
     CUE_BOLT     = { "bolt", "bolt2" },
     CUE_TWIN     = { "gurgle", "slosh", "tight" }, CUE_TWIN_QUICK = { "tight" }, CUE_TWIN_GONE = { "gulp" },
-    CUE_BIKE     = { "gurgle", "slosh", "rev" }, CUE_PLUG = { "clink", "chain", "weight2" }, CUE_OFF = { "gulp", "slosh", "chain" }, CUE_REV = { "rev", "rev2" }, CUE_SKID = { "skid", "rev2" }, CUE_RAM = { "crash", "weight2", "rip" },
-    CUE_MOTOR    = { { "motor" }, { "motor2" }, { "motor3" }, { "motor4" } },         -- the strokes of the engine: standing (one and the other), driving, at full speed
     CUE_HURT     = { "weight", "rip", "crack" },
-    CUE_WAKE     = { "gather", "gold", "heart", "heart2" }, CUE_FLARE = { "roar", "long1", "weight2" }, CUE_ROUND = { "shred4", "steel2", "swish" },
+    CUE_WAKE     = { "gather", "gold", "heart", "heart2" }, CUE_ROUND = { "shred4", "steel2", "swish" },
     CUE_HIGH     = { "ring", "hum" }, CUE_DARK = { "void" }, CUE_LAST = { "long1", "shred3", "shred4", "weight", "hack", "tail" },
     CUE_DOWN     = { "weight", "rip", "crack", "spray", "heart2" }, CUE_FALL = { "weight2", "weight", "hack", "thud", "rip", "tail" }, CUE_BACK = { "snap", "gold" },
     CUE_BUTTON   = { "tick", "chain" }, CUE_LOCKED = { "heel", "cloth" },       -- (locked: the gray button)
     CUE_READY    = { "gather", "void", "heart", "heart2" }, CUE_SHOT = { "close", "swish2" }, CUE_WHITE = { "quake", "weight2", "tail" },          -- the black aura bursts out of him; the end of the last attack
 
     -- HIS PICTURES in the save: { piece, picture, drawing order }. The higher the number, the further in front
-    -- (a second number: his far forearm in front of his chest, his upper arm behind his hand when that one is at his breast pocket, or a weapon behind his head; a third one: the golden handle in the
-    -- flank of his motorcycle)
+    -- (a second number: his far forearm in front of his chest, his upper arm behind his hand when that one is at his breast pocket, or a weapon behind his head)
     -- head_m = the other side of his face: he looks to the left. chest_in = his chest while the golden handle is in its pocket. turned, half, rear = his whole trunk for his attacks: half turned to you, half
     -- turned away, from behind; pad, pad_far = his two shoulders then; nape = the back of his head
     PIECES = {
         { "hand_far", "hand_far", 5660, 5820 }, { "palm", "palm", 5661, 5821 }, { "elbow_far", "elbow_far", 5662, 5822 }, { "fore_far", "fore_far", 5665, 5825 }, { "grip", "grip", 5668, 5852 }, { "arm_far", "arm_far", 5670 },
         { "foot_far", "foot_far", 5675 }, { "knee_far", "knee_far", 5677 }, { "shin_far", "shin_far", 5680 }, { "thigh_far", "thigh_far", 5685 },
         { "foot", "foot", 5730 }, { "knee", "knee", 5732 }, { "shin", "shin", 5735 }, { "thigh", "thigh", 5740 }, { "waist", "waist", 5745 }, { "belly", "belly", 5750 },
-        { "chest_in", "chest_in", 5776 }, { "chest", "chest", 5777 }, { "handle", "handle", 5850, 5667, 5712 }, { "hand", "hand", 5855, 5728 }, { "elbow", "elbow", 5857 }, { "fore", "fore", 5860 }, { "arm", "arm", 5865, 5845 },
+        { "chest_in", "chest_in", 5776 }, { "chest", "chest", 5777 }, { "handle", "handle", 5850, 5667 }, { "hand", "hand", 5855, 5728 }, { "elbow", "elbow", 5857 }, { "fore", "fore", 5860 }, { "arm", "arm", 5865, 5845 },
         { "back", "back", 5779 },                           -- (all of him but his head, seen from behind, at the end of his last attack)
         -- his head, and the burnt side of it (when he looks to the left); in his golden form the burn is worse and his hair gets grey (head2, head2_m)
         { "head", "head", 5766 }, { "head2", "head2", 5767 }, { "head_m", "head_m", 5768 }, { "head2_m", "head2_m", 5769 }, { "nape", "nape", 5870 },
@@ -477,8 +438,6 @@ local CONFIG = {
         { "w1d", "w1d", 5783, 1, 5751 }, { "w2d", "w2d", 5787, 1, 5752 }, { "w3d", "w3d", 5791, 1, 5753 }, { "w4d", "w4d", 5795, 1, 5754 }, { "w5d", "w5d", 5799, 1, 5755 },
         { "w6d", "w6d", 5803, 1, 5758 }, { "w7d", "w7d", 5807, 1, 5762 }, { "w8d", "w8d", 5811, 1, 5756 }, { "w8e", "w8e", 5812, 1, 5757 }, { "w9d", "w9d", 5816, 1, 5765 },
         -- WHAT HE ONLY NEEDS LATER, from here to the end of the list (LATE_FROM): he takes these over when he has been there for a moment, two at a time
-        -- his motorcycle, between his two legs: its wheels, all the rest of it, the liquid that leaks out of it
-        { "wheel", "wheel", 5695, 2 }, { "bike", "bike", 5710, 1 }, { "leak", "leak", 5714, 1 },
         -- the ring of light round his weapons, two moments of it: its rear half (b) behind the blade, its front half (f) in front of it (the second number: when it is turned round the other half lies in front)
         { "halo1b", "halo1b", 5746, 1, 5829 }, { "halo2b", "halo2b", 5747, 1, 5830 },
         -- HIS CLONE, behind him, from the back to the front (the second number: his other arm lies in front of his chest): its body, the four shapes of its weapons, its arm in front of them
@@ -490,7 +449,7 @@ local CONFIG = {
 
     -- THE BLOCKS he consists of for the game (hidden)
     WALKER_INPUT    = "walker", SPARE_INPUT = "spare", CHIP_INPUT = "self_chip", LAMP_INPUT = "lamp",
-    PAD_INPUTS      = { "pad", "pad2", "pad3", "pad4", "pad5" }, -- your panel is made of five (tools/layout.py says what is on which: 1 the joystick and the skills, 2 the small buttons, 3 the debug window, 4 the card of his prescript, 5 the flames and the gray skills)
+    PAD_INPUTS      = { "pad", "pad2", "pad3", "pad4", "pad5" }, -- your panel is made of five (tools/layout.py says what is on which: 1 the joystick and the skills, 2 the small buttons, 3 the debug window, 4 the card of his prescript, 5 the flames)
     PAD_ON          = { 0.5, 6, 2.0 },                   -- he switches all five on by himself: every so many seconds, so often; from then on he asks one of them every so many seconds, and switches it on again if it is off
     WALKER_SIZE     = { 0.42, 0.26 },
     STUCK_STEP      = 1.7, STUCK_TRIES = 2,     -- something low is in his way and he does not get on: a push upwards, so often at most
@@ -505,25 +464,23 @@ local CONFIG = {
     DASH_DROP       = 2.5,              -- no ground where he shot to: he is put back when he has fallen so far
     FIRE_PROOF      = 14, FIRE_HOT = 25, FIRE_WATCH = 2, BODY_TEMP = 22,
     -- YOUR SCREEN: every piece of the panel and its name there (tools/layout.py says where it is). The skills have a second set of pictures for his golden form (... 2); gray: the red one while it is locked;
-    -- ... _g: the others in gray, while he sits on his motorcycle; fire: the flames behind the red one when it is ready; card, line, cleared: his prescript (scard, sline, scleared: a secret one); word: he counts, Un to Neuf;
-    -- news: PRESCRIPT_; use1 to bike: the debug window
+    -- fire: the flames behind the red one when it is ready; card, line, cleared: his prescript (scard, sline, scleared: a secret one); word: he counts, Un to Neuf;
+    -- news: PRESCRIPT_; use1 to clone: the debug window
     BUTTONS         = { "green", "darkblue", "lightblue", "red", "gray", "green2", "darkblue2", "lightblue2", "red2", "gray2", "yellow", "run", "switch", "mission", "jump", "auto", "debug",
-                        "green_g", "darkblue_g", "lightblue_g", "yellow_g", "green2_g", "darkblue2_g", "lightblue2_g",
-                        "fire1", "fire2", "fire3", "card", "line1", "line2", "line3", "cleared", "scard", "sline1", "sline2", "sline3", "scleared", "word1", "word2", "word3", "word4", "word5", "word6", "word7", "word8", "word9", "news", "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "bike" },
+                        "fire1", "fire2", "fire3", "card", "line1", "line2", "line3", "cleared", "scard", "sline1", "sline2", "sline3", "scleared", "word1", "word2", "word3", "word4", "word5", "word6", "word7", "word8", "word9", "news", "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone" },
     BUTTON_NAMES    = { green = "GREEN", darkblue = "DARK BLUE", lightblue = "LIGHT BLUE", red = "RED", gray = "GRAY", green2 = "GREEN 2", darkblue2 = "DARK BLUE 2", lightblue2 = "LIGHT BLUE 2", red2 = "RED 2",
                         gray2 = "GRAY 2", yellow = "YELLOW", run = "RUN", switch = "SWITCH", mission = "PRESCRIPT", jump = "JUMP", auto = "AUTO", debug = "DEBUG",
-                        green_g = "GREEN GRAY", darkblue_g = "DARK BLUE GRAY", lightblue_g = "LIGHT BLUE GRAY", yellow_g = "YELLOW GRAY", green2_g = "GREEN 2 GRAY", darkblue2_g = "DARK BLUE 2 GRAY", lightblue2_g = "LIGHT BLUE 2 GRAY",
                         fire1 = "FIRE 1", fire2 = "FIRE 2", fire3 = "FIRE 3", card = "CARD", line1 = "LINE 1", line2 = "LINE 2", line3 = "LINE 3", cleared = "CLEARED",
                         scard = "SECRET CARD", sline1 = "SECRET LINE 1", sline2 = "SECRET LINE 2", sline3 = "SECRET LINE 3", scleared = "SECRET CLEARED",
                         word1 = "WORD 1", word2 = "WORD 2", word3 = "WORD 3", word4 = "WORD 4", word5 = "WORD 5", word6 = "WORD 6", word7 = "WORD 7", word8 = "WORD 8", word9 = "WORD 9", news = "NEWS",
                         use1 = "USE 1", use2 = "USE 2", use3 = "USE 3", use4 = "USE 4", use5 = "USE 5", use6 = "USE 6", use7 = "USE 7", use8 = "USE 8", use9 = "USE 9",
-                        todo = "NOT DONE", done = "DONE", form1 = "PHASE 1", form2 = "PHASE 2", clone = "CLONE", bike = "BIKE" },
+                        todo = "NOT DONE", done = "DONE", form1 = "PHASE 1", form2 = "PHASE 2", clone = "CLONE" },
     START_DEBUG     = false,            -- the debug window is open from the start
     FIRE_EVERY      = 0.11,             -- s: the flames behind the red button move so often
     TILE_ON         = { 1.0, 1.0, 1.0 }, TILE_OFF = { 0.30, 0.31, 0.35 },          -- the colours of a tile of the debug window: switched on, switched off
     SWITCH_LETTERS  = { 17, 86 },       -- the name of the weapon on SWITCH: how big its letters are (this size is also stored in the save), and how much room there is for it (a long name gets smaller letters)
     SWITCH_NAMES    = { [7] = "G.SWORD" },                -- a shorter name for that button (the whole one would be too small to read there)
-    GEAR_NAMES      = { clone = "CLONE", bike = "BIKE" },                           -- his two secret weapons there
+    GEAR_NAMES      = { clone = "CLONE" },                                          -- his secret weapon there
     LINE_LETTERS    = { 30, 364 }, CARD_LETTERS = { 34, 384 },                     -- the same for the three lines of the prescript on their card, and for the name of a secret one
     LINE_OPEN       = { 0.92, 0.96, 1.0 }, LINE_DONE = { 0.36, 0.92, 1.0 },        -- the letters of the prescript: still to do, done
     SECRET_OPEN     = { 1.0, 0.92, 0.90 }, SECRET_DONE = { 1.0, 0.40, 0.36 },      -- the same on the red card of a secret one
@@ -547,7 +504,7 @@ local CONFIG = {
     SEND_ALPHA      = 0.05, COLOR_AGAIN = 4,
     PARK_HIDDEN     = true, PARK_UP = 45,
     CARRIER_SCAN_PER_TICK = 16, START_CALLS = 45,       -- (when he appears: so many pictures looked at, and so many game calls at most, in one tick)
-    LATE_FROM       = "wheel", LATE_AFTER = 1.5,         -- (his motorcycle, the rings of light and his clone: he takes their pictures over so many seconds after he has appeared, so that his start stays light)
+    LATE_FROM       = "halo1b", LATE_AFTER = 1.5,        -- (the rings of light and his clone: he takes their pictures over so many seconds after he has appeared, so that his start stays light)
     LONGEST         = 0.20,             -- the game let him wait (seconds): so much of it is made up for at once
     FOLLOW          = { 0.07, 0.25 },   -- how softly the drawing follows the hidden block (sideways, up-down: 0..1 in 1/60 s)
     EXPOSE_STATE    = false,

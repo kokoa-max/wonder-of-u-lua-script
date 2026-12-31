@@ -256,14 +256,13 @@ end
 local AT, TOTAL_CAR, EARLY_CAR = {}, 0, nil
 CONFIG.TEX_PX = {}
 do
-    local function add(k, o, n, low, px, body, more)
-        local Q = { k = k, o = o, low = low, more = more, body = body, late = EARLY_CAR ~= nil }
+    local function add(k, o, n, low, px, body)
+        local Q = { k = k, o = o, low = low, body = body, late = EARLY_CAR ~= nil }
         for j = 0, n - 1 do AT[o + 10 * j] = Q end
         if low then AT[low] = Q end                         -- (a weapon that was just resting on his shoulder when the chip was started again)
-        if more then AT[more] = Q end                       -- (the golden handle, plugged into his motorcycle)
         S.pool[k], CONFIG.TEX_PX[k], TOTAL_CAR = {}, px, TOTAL_CAR + n
     end
-    for _, d in ipairs(CONFIG.PIECES) do local s = SHAPE[d[2]]; add(d[1], d[3], 1, d[4], { s.w * 2, s.h * 2 }, true, d[5]) end
+    for _, d in ipairs(CONFIG.PIECES) do local s = SHAPE[d[2]]; add(d[1], d[3], 1, d[4], { s.w * 2, s.h * 2 }, true) end
     for _, d in ipairs(CONFIG.FX) do
         if d[1] == CONFIG.LATE_FROM then EARLY_CAR = TOTAL_CAR end
         add(d[1], d[3], d[4], d[5], EFFECT[d[2]])

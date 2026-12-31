@@ -64,16 +64,14 @@ do
         local want = S.wantVx or 0
         if S.down or S.hidden or (A and A.still) then want = 0 end
         -- (a hit that hurts stops him on the spot, unless he is just doing something with a weapon)
-        local Rd = S.ride and S.ride.k >= 1 and S.ride or nil                          -- (his motorcycle rolls on)
-        local stopped = S.t - S.stopT < CONFIG.HURT_TIME and not S.down and not (A and A.still) and not Rd
-        if Rd then want = K.steer(Rd, want) end
+        local stopped = S.t - S.stopT < CONFIG.HURT_TIME and not S.down and not (A and A.still)
         if stopped then want = 0 end
         if not rushCheck() then
             if stopped then if abs(Wk.vx) > 0.03 then setVel(Wk.e, 0, Wk.vy); Wk.vx = 0 end else K.walkerDrive(want) end
         end
-        if S.wantFace and S.wantFace ~= S.face and not S.down and not (A and A.still) and not Rd and S.t - S.turnT > 0.12 then S.face, S.turnT = S.wantFace, S.t end
+        if S.wantFace and S.wantFace ~= S.face and not S.down and not (A and A.still) and S.t - S.turnT > 0.12 then S.face, S.turnT = S.wantFace, S.t end
         -- coming down from a jump: a thud and a little dust
-        if S.wasAir and not S.air and (S.fallV or 0) < -3 then playCues(CONFIG.CUE_LAND); K.dustAt(S.A.x, S.A.y, 2, 1.0); if Rd then Rd.dipV = Rd.dipV + min(260, -20 * S.fallV) end end
+        if S.wasAir and not S.air and (S.fallV or 0) < -3 then playCues(CONFIG.CUE_LAND); K.dustAt(S.A.x, S.A.y, 2, 1.0) end
         if S.air then S.fallV = min(S.fallV or 0, Wk.vy) else S.fallV = 0 end
         S.wasAir = S.air
     end
@@ -163,7 +161,7 @@ do
     end
     function K.hitStop(time)
         time = time * CONFIG.HIT_STOP
-        if time < 0.01 or S.ride then return end            -- (his motorcycle never stands still in the middle of the road)
+        if time < 0.01 then return end
         S.stop = max(S.stop or 0, time)
         for i = 1, THROWN.n do local R = THROWN[i].R; if R and not R.gone then K.hold(R, 0.6) end end
         local Wk = S.walker
@@ -176,7 +174,7 @@ do
         R.cutT = S.t
         local mx, my = cos(ang * D2R), sin(ang * D2R)
         K.hurtBody(R, dmg * S.F.dmg, not heavy)
-        K.hitBy(R, dmg * S.F.dmg, not S.small and (S.act and S.act.n or S.with) or nil)        -- (his mission counts his hits. S.with: the whip from his motorcycle)
+        K.hitBy(R, dmg * S.F.dmg, not S.small and S.act and S.act.n or nil)        -- (his mission counts his hits)
         if S.pin then K.hold(R, S.pin) elseif push then throw(R, dir * push[1], push[2]) end
         if S.small then                                     -- (one of many quick stabs: a small star, a few drops)
             if nth == 1 then S.hitX, S.hitY, S.hitR = x, y, R; K.star(x + rand(-0.08, 0.16), y + rand(-0.28, 0.28), rand(0.55, 0.85), 0.07) end
@@ -540,6 +538,7 @@ do
         S.behind, S.blank, S.clean = false, false, false
         S.aged, S.slide, S.flip = nil, nil, nil
         S.toss, S.finish = nil, nil
+        if S.gold then S.gold.fire = 1 end
         if S.left and S.out then S.idle.k = 1 end           -- (he stands as always: his near hand has never left its pocket)
         S.wp.st, S.wp.px, S.wp.py = 0, 0, 0
         K.stretch(0, 0)
@@ -966,9 +965,9 @@ do
     -- he stands there and has nothing to do (or only something that can be broken off at any time)
     function K.idles()
         local A = S.act
-        return not ((A and not A.free) or S.ride or S.gear == "bike" or S.next or S.air or S.rush or S.hidden or S.down or abs(S.wantVx or 0) > 0.1 or abs(S.vx or 0) > 0.8 or S.t - S.painT < CONFIG.HURT_TIME)
+        return not ((A and not A.free) or S.next or S.air or S.rush or S.hidden or S.down or abs(S.wantVx or 0) > 0.1 or abs(S.vx or 0) > 0.8 or S.t - S.painT < CONFIG.HURT_TIME)
     end
-    -- (after his nine weapons come the secret ones, as many as he has: 24d. only9: none of those)
+    -- (after his nine weapons come the secret ones, as many as he has: 24c. only9: none of those)
     function K.switch(quiet, only9)
         local w, g = S.yellow or 0, nil
         if quiet or only9 then
@@ -1022,9 +1021,9 @@ do
     end
 
     ---------------------------------------------------------------------
-    -- 26. HIS GOLDEN FORM. The first time his health is at 0 he bends under the last hit, and then he does not fall: he turns the burnt side of his face to you, takes the golden handle out and looks
-    --     at it like at a pocket watch. It ticks. Then a curtain of smoke closes over his face, and when it lifts the burn is worse and burns, and his hair has got grey. Golden fire bursts out of
-    --     him, whoever is near is thrown back, and he puts the handle away. It burns behind him from now on, until that health is gone too (28)
+    -- 26. HIS GOLDEN FORM. The first time his health is at 0 he does not fall. He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch; it ticks.
+    --     Then he puts it away and stands there as always, one hand in his pocket, the other one on his chest. That is all he does. Meanwhile a curtain of smoke passes over his face: when it lifts the
+    --     burn is worse and burns, his hair has got grey, and behind him rises the golden light. It burns there from now on, until that health is gone too (28)
     ---------------------------------------------------------------------
     local Gold = { fire = 0 }
     function K.fullHealth() return (S.form == 2) and CONFIG.HEALTH_GOLDEN or CONFIG.HEALTH end
@@ -1038,37 +1037,22 @@ do
     function K.startChange(calm)
         K.breakOff(); K.letAllGo()                          -- (whatever he was doing: it is over)
         local A = newAct("change")
-        phase(A, "hit")
+        phase(A, "land")
         S.aged, S.slide = nil, 0
         S.wantVx = 0
         S.n.golden = S.n.golden + 1
-        A.calm = calm or false
         if calm then return end
         local x, y = K.W(6, 150)
         K.gore(x, y, 1.15, (S.face > 0) and 20 or 160); K.bleed(x, y, 2, S.face, 1.0)
         K.hitStop(0.10); K.shake(0.10, 0.25)
         playCues(CONFIG.CUE_DOWN)
     end
-    local function burst(A)
-        phase(A, "burst")
+    -- his face is another one, and with it come his new health and his golden light
+    local function golden()
         K.setForm(2)
         S.hp = K.fullHealth()
-        local x, y, G = S.A.x, S.A.y, CONFIG.CHANGE_PUSH
-        Gold.fire = 1.9
-        K.flakesAt(x, y + 1.05, 3.4, 0.7)
-        K.ring(x, y + 0.05, 2.6, 0.6, 0, 0.12, 0.32, 0.14)
-        K.boltAt(1.4, 0.36)
-        K.glowAt(x, y + 1.1, 3.4, 0.9)
-        K.dustAt(x, y, 2, 1.3)
-        K.shake(0.16, 0.45); K.kick(0, 0.18)
-        if A.cam then K.camGlide(x, y + 1.25, min(A.cam.z, 2.7), 0.16) else K.punch(x, y + 1.1, CONFIG.PUNCH_NEAR[2], 0.22) end
-        playCues(CONFIG.CUE_FLARE)
-        for _, R in pairs(S.life.roots) do
-            if R.x and not (R.gone or R.piece) and abs(R.x - x) < G[1] and abs(R.y - y - 1) < 3 then
-                local d = 1 - 0.5 * abs(R.x - x) / G[1]
-                pushBody(R, ((R.x >= x) and 1 or -1) * G[2] * d, G[3] * d)
-            end
-        end
+        Gold.fire = 0
+        playCues(CONFIG.CUE_WAKE)
         log(string.format("[Outis] his golden form: health %d", S.hp))
     end
     function K.changeStep(A)
@@ -1076,24 +1060,18 @@ do
         T.quick = 4
         S.usedT = S.t
         -- (the burnt side of his face is the one you see when he looks to the left)
-        if A.p ~= "hit" and A.p ~= "calm" then
+        if A.p ~= "land" and not A.free then
             S.wantFace = -1
             if S.face ~= -1 and S.t - S.turnT > 0.12 then S.face, S.turnT = -1, S.t end
         end
-        if A.p == "hit" then
-            -- that one was too much: he bends back and holds his face
-            if S.air then A.p0 = S.t; T.lean = T.lean - 12; return end           -- (he comes down first)
-            if not A.calm then K.pose(POSE.hurt); T.quick = 7 end
-            if A.did == 0 then A.did = 1; if not A.calm then K.painAt(C[1], 0.26) end end
-            if A.calm or q >= C[1] then
-                phase(A, "take")
-                K.takeOut(true)
-                if CONFIG.DARK > 0 then K.night(min(0.9, CONFIG.DARK * 1.2), 40, "black", 0.5) end
-                A.cam = K.camTake(12)
-                if A.cam then K.camGlide(S.A.x - 0.10, S.A.y + 1.30, min(A.cam.z, CONFIG.CHANGE_NEAR[1]), 0.60, true) end
-            end
+        if A.p == "land" then
+            if S.air then A.p0 = S.t; return end            -- (he comes down first)
+            phase(A, "take")
+            K.takeOut(true)
+            A.cam = K.camTake(8)
+            if A.cam then K.camGlide(S.A.x - 0.10, S.A.y + 1.30, min(A.cam.z, CONFIG.CHANGE_NEAR), 0.60, true) end
         elseif A.p == "take" then
-            -- ...and then he stands there quite calmly, and takes something out of his breast pocket
+            -- he stands there quite calmly and takes something out of his breast pocket
             K.watchPose(q)
             if (S.out and S.reach == 0 and q > 0.26) or q > 1.2 then
                 S.out, S.reach, S.left = true, 0, true
@@ -1103,10 +1081,10 @@ do
         elseif A.p == "watch" then
             -- HE LOOKS AT THE GOLDEN HANDLE LIKE AT A WATCH. It ticks; with every tick it swings a little on its chain and glints
             K.pose(POSE.watch)
-            local k = easeIO(clamp(q / 0.20, 0, 1))
+            local k = easeIO(clamp(q / 0.20, 0, 1)) * (1 - easeIO(clamp((q - C[1] + 0.20) / 0.20, 0, 1)))
             S.slide = CONFIG.WATCH_UP * k
             T.nod = -15 * k
-            if q > 0.24 + 0.40 * A.did and q < C[2] - 0.08 then
+            if q > 0.24 + 0.40 * A.did and q < C[1] - 0.20 then
                 A.did, A.tick = A.did + 1, S.t
                 playCues(CONFIG.CUE_WATCH[A.did % 2 + 1])
                 local x, y = K.W(J.gx + J.dx * (S.slide + 8), J.gy + J.dy * (S.slide + 8))
@@ -1117,36 +1095,26 @@ do
                 T.aim = T.aim + ((A.did % 2 == 0) and 7 or -7) * sin(u * pi) * (1 - 0.4 * u)
                 T.nod = T.nod - 2.5 * sin(u * pi)
             end
-            if q > C[2] then phase(A, "smoke"); A.tick = nil end
-        elseif A.p == "smoke" then
-            -- HIS FACE CHANGES. The burn hurts again: his hand closes round the handle and his head goes up. Smoke wells up from his collar and closes over his face; when it lifts he is another one
-            K.pose(POSE.scorch)
+            if q > C[1] then phase(A, "away"); A.tick, S.slide = nil, nil; A.puts = true end                -- (puts: his hand goes back to the pocket with it, see K.pocketStep)
+        else
+            -- HE PUTS IT AWAY and stands there as if nothing had happened. Smoke wells up from his collar and closes over his face; when it lifts he is another one
+            K.pose(POSE.idle)
+            T.quick, S.idle.k = 1.2, 1                      -- (and this pose is the one he keeps)
+            K.nearHand(POSE.idle.arm)
             if A.did == 0 then
-                A.did = 1; T.quick = 9
+                A.did = 1
                 local x, y = K.W(J.nx + 1, J.ny + 13)
                 K.veil(x, y, S.face)
                 playCues(CONFIG.CUE_SMOKE)
-                if A.cam then K.camGlide(S.A.x - 0.12, S.A.y + 1.47, min(A.cam.z, CONFIG.CHANGE_NEAR[2]), 0.36) end
+            elseif A.did == 1 and q > 0.40 then A.did = 2; golden()                    -- (it is closed: nobody sees it)
+            elseif A.did == 2 and q > 0.58 then
+                A.did = 3
+                playCues(CONFIG.CUE_LIFT)
+                K.camBack(0.9)
+                A.still, A.free = false, true               -- (from now on he does what you want)
             end
-            if not S.aged and q > 0.40 then S.aged = true end                                   -- (it is closed: nobody sees it)
-            if A.did == 1 and q > 0.58 then A.did = 2; playCues(CONFIG.CUE_LIFT) end
-            S.slide = CONFIG.WATCH_UP * (1 - easeIO(clamp(q / 0.16, 0, 1)))
-            T.nod = lerp(12, 1, easeIO(clamp((q - 0.10) / 0.50, 0, 1)))
-            if q < 0.5 then T.hx = ((S.pic % 4 < 2) and 0.7 or -0.7) * (1 - q / 0.5) end         -- (he trembles)
-            if not A.woke and q > C[3] - 0.50 then A.woke = true; playCues(CONFIG.CUE_WAKE) end
-            if q > C[3] then S.slide = nil; burst(A) end
-        elseif A.p == "burst" then
-            K.pose(POSE.rise); T.quick = 6
-            local k = clamp(q / C[4], 0, 1)
-            Gold.fire = 1 + 0.9 * (1 - k) ^ 2               -- (it shoots up, and then it burns calmly)
-            if q > C[4] then Gold.fire = 1; phase(A, "calm"); K.night(0, 0, nil, nil, 0.6); K.camBack(0.7) end
-        else
-            -- he lowers his arms and stands there as if nothing had happened, one hand in its pocket, the other one, with the handle, on his chest
-            K.pose(POSE.idle, easeIO(clamp(q / 0.35, 0, 1)))
-            T.quick, T.aim = 1.2, POSE.pull2.aim
-            K.nearHand(POSE.idle.arm)
-            if q > 0.25 then A.still, A.free = false, true end
-            if q > C[5] or (A.free and (S.air or abs(S.wantVx or 0) > 0.1)) then K.endAct() end
+            if A.did >= 2 then Gold.fire = easeIO(clamp((q - 0.40) / 0.70, 0, 1)) end         -- (it rises behind him, and then it burns calmly)
+            if q > C[2] or (A.free and (S.air or abs(S.wantVx or 0) > 0.1)) then K.endAct() end
         end
     end
 
@@ -1376,7 +1344,6 @@ do
     end
     -- whatever he was doing: it is over
     function K.breakOff()
-        if S.ride then K.rideOver() end                     -- (his motorcycle falls apart under him)
         local A = S.act
         if A and A.kind == "change" and S.form ~= 2 then K.setForm(2); S.hp = K.fullHealth() end        -- (something went wrong on the way into his golden form: he is in it all the same)
         if A then K.endAct() end

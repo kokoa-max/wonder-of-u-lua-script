@@ -78,16 +78,15 @@ gets its colours, golden fire burns behind it, and the black aura bursts out of 
 
 In AUTO he works on them by himself. Some cannot be done everywhere (hit two at once, with only one living there): when nothing on the card has moved for 45 seconds (`MISSION_PATIENCE`) he takes the handle out and asks for another one.
 
-### The two secret ones
+### The secret one
 
-After two cleared prescripts (`SECRET_AFTER`) a secret one comes: a red card with its name on it and another beep. Clearing it counts like any other one, and it unlocks a secret weapon. SWITCH reaches it after the scythe. What he has to do for it is in `SECRET` in the settings.
+Every new prescript is a secret one with a chance of 10 % (`SECRET_CHANCE`), whether it comes by itself or by the button: a red card with its name on it and another beep. Clearing it counts like any other one, and it unlocks a secret weapon. SWITCH reaches it after the scythe. A weapon that he already has is not offered again. What he has to do for it is in `SECRET` in the settings.
 
 | Name | What he has to do | What he gets |
 | --- | --- | --- |
 | SAIKAI | HIT 2 AT ONCE three times, SAME SKILL AGAIN twice (the same skill twice in a row), KILL 2 | his clone |
-| NURTURING WAY | NEVER STOP for 200 metres (letting go of the joystick = from the beginning), RUN OVER 3, a kill with the whip | his motorcycle |
 
-He keeps both for as long as he is on the map.
+He keeps it for as long as he is on the map. There is room for more secret weapons: a new one needs a line in `SECRET`, a name in `GEARS` (`src/9a_clone.lua`) and a tile in `tools/layout.py`.
 
 ## His clone (`src/9a_clone.lua`, `tools/clone.py`)
 
@@ -96,16 +95,9 @@ He keeps both for as long as he is on the map.
 - Its body is drawn anew out of the shapes of his (black, wet, two eyes that shine), in ten pieces; its legs end in drops, and it stands in a puddle of ink. Its weapons are plain liquid shapes: a blade, an axe, a whip, a scythe. It is a picture: nobody can hit it, and it does not touch anything.
 - The big last hit of the red skill belongs to him alone.
 
-## His motorcycle (`src/9a_bike.lua`, `tools/bike.py`)
-
-- My own drawing of a heavy black motorcycle, from the side. He holds his golden handle against it and black liquid pours out and forms it under him; the handle stays plugged into its side, because the liquid is what it runs on. It leaks everywhere.
-- He sits on it like any rider, both hands on the bars. The joystick drives (`BIKE_SPEED`), its wheels turn, the wind tears ink off it when it is fast, it leans back when it starts and dips when it brakes. Whoever is in the way is run over.
-- Only the whip fits here: he lashes by himself at everybody he passes, with six moves that take turns (over his head, behind him, low, across, one that drags its victim along, one behind the rear wheel).
-- All five skill buttons are gray and dead until SWITCH gets him off again. In AUTO he drives to and fro through everybody.
-
 ## The debug window
 
-DEBUG opens it. Nine tiles, one for each weapon: bright = it can come, dark = it cannot. With only the scythe left, every skill uses only the scythe. The last bright one cannot be switched off. Two broad tiles: his clone and his motorcycle, bright = he has it (no prescript needed).
+DEBUG opens it. Nine tiles, one for each weapon: bright = it can come, dark = it cannot. With only the scythe left, every skill uses only the scythe. The last bright one cannot be switched off. The broad tile below them is his clone, bright = he has it (no prescript needed).
 PRESCRIPT: NOT DONE / DONE (for whoever does not feel like doing it). MODE: PHASE 1 / PHASE 2 changes his form.
 "All weapons used" always means all that are switched on. Without the scythe the greatsword does the last cut (else the bastard sword, else any but the whip).
 
@@ -158,8 +150,8 @@ What the study of a professional with one handle and many weapons taught me, and
 
 ## Golden form
 
-- There is no button for it. When his 5000 health are gone he does not fall (or choose PHASE 2 in the debug window). He turns the burnt side of his face to you, takes the golden handle out and looks at it like at a pocket watch. A curtain of smoke (`tools/veil.py`) closes over his face, and when it lifts
-  the burn is worse and his hair is grey (the user's own two heads, as drawn). Then golden fire bursts out of him: 5000 health again, quicker and stronger, his buttons change to their second pictures, and it stays.
+- There is no button for it. When his 5000 health are gone he does not fall (or choose PHASE 2 in the debug window). He takes the golden handle out, looks at it like at a pocket watch, puts it away and goes into his idle pose (3 seconds in all, `CHANGE`; after 2.3 he already does what you want). While he puts it away a curtain of smoke (`tools/veil.py`) passes over his face, and when it lifts
+  the burn is worse and his hair is grey (the user's own two heads, as drawn). His golden fire rises quietly round him: 5000 health again, quicker and stronger, his buttons change to their second pictures, and it stays.
 - All his attacks turn blue: cuts, stabs, needle lines, stars on the target and the flakes. The weapons themselves stay as they are.
 - In the red skill the eight quick hits come even faster, each time at the one he has left alone for the longest time.
 - When these 5000 are gone too he falls for good. Any button brings him back as he was at the start.
@@ -192,16 +184,16 @@ What the study of a professional with one handle and many weapons taught me, and
 - `src/` is the script in parts, `tools/join.sh` joins and compiles it (`outis.lua`, not in the repository), `tools/build_outis_save.py <script> <textures> <save>` builds the save.
 - 5000 health in both forms. All of it can be set at the top of `src/1_config.lua`.
 - The screen (`tools/layout.py`, after the user's own sketch): joystick; the five skills round the yellow one; RUN, SWITCH, PRESCRIPT and beside it JUMP; AUTO (he hunts by himself and uses his skills one after the other; touch the joystick and he is yours again); DEBUG with its window; the card of his prescript, white or red.
-- It is made of five of the game's UI controllers with 12, 16, 15, 10 and 10 things. 1 = the joystick and all skills, 2 = the small round buttons and the counted words, 3 = the debug window, 4 = the two cards, 5 = the flames and the gray skills.
+- It is made of five of the game's UI controllers with 12, 16, 14, 10 and 3 things. 1 = the joystick and all skills, 2 = the small round buttons and the counted words, 3 = the debug window, 4 = the two cards, 5 = the flames.
   Every object in the save needs a number of its own ("instanceId"): in version 6 all panels had the same one, and the game left the second and third empty without a word. The builder now refuses to write such a save, and the script switches every panel on by itself (`PAD_ON`). What is on the screen is told by wires from the chip ("Element shown"); texts and colours are written by the script.
 - The game's own letters are broad (0.84 of their size, only I, 1 and the stroke are narrow). `K.fit` makes them so small that a text stays on the card and a weapon's name inside the round button (`LINE_LETTERS`, `SWITCH_LETTERS`; the greatsword has a short name there, `SWITCH_NAMES`).
 - The skill buttons carry the user's own pictures, one set for each form. They are not in this repository; `tools/skill_buttons.py <folder with the icons> <textures folder>` prepares them for the save.
-- 125 picture holders at 61 ticks a second. More than 127 are not allowed (the builder refuses them): with 184 of them version 9 got the sign MEMORY OVERLOAD in the real game, versions 6 and 7 with 127 did not, and a test chip that did nothing at all got it with 183. So the holders themselves cost memory all the time, used or not.
-  How it got from 184 to 125: the counted words are on the panel; a flame, a cut or a ring that is needed twice is one picture, turned over or mirrored; the clone and the motorcycle have fewer and bigger pieces and borrow his cuts, his pool and his smoke. Those of the clone, the motorcycle and the rings are taken over a moment after he has appeared (`LATE_FROM`), so that his start stays light.
+- 121 picture holders at 61 ticks a second. More than 127 are not allowed (the builder refuses them): with 184 of them version 9 got the sign MEMORY OVERLOAD in the real game, versions 6 and 7 with 127 did not, and a test chip that did nothing at all got it with 183. So the holders themselves cost memory all the time, used or not.
+  How it got from 184 to 121: the counted words are on the panel; a flame, a cut or a ring that is needed twice is one picture, turned over or mirrored; the clone has fewer and bigger pieces and borrows his cuts and his pool. Those of the clone and the rings are taken over a moment after he has appeared (`LATE_FROM`), so that his start stays light.
 - The script in the save is a shorter version of `outis.lua` (`tools/slim.py`): all settings with their comments, the headings of the sections, but no empty lines and no comments in between. The tool proves that both are the same program, word by word.
 - Version 4 was slowed down in the real game: the sign LUA CHIP OVERLOADED was on from the moment he was placed, and then the game lets a chip run only for about 0.2 seconds of every second. Nobody outside the game knows the exact limit, so version 5 makes everything small that
   happens at the start: the main part runs 17,000 instructions instead of 89,000 (one table with all picture holders instead of counting the same list again and again), the pictures are taken over in small portions, there are 42 fewer of them, and the panels are read one after the other.
-- Seen in the real game: version 6 runs at full speed without the overload sign; joystick, skills, counting and effects are there, its second and third panel were missing. Version 7: all buttons, the mission card with its words and the name on SWITCH are there, still without the overload sign. Version 9: everything is there (the red card and the clone were not in the video), the debug window and all five panels work, the script can show and hide things on the panel by itself, but the sign MEMORY OVERLOAD was on. (Version 10 has not been seen in the real game yet.)
+- Seen in the real game: version 6 runs at full speed without the overload sign; joystick, skills, counting and effects are there, its second and third panel were missing. Version 7: all buttons, the mission card with its words and the name on SWITCH are there, still without the overload sign. Version 9: everything is there (the red card and the clone were not in the video), the debug window and all five panels work, the script can show and hide things on the panel by itself, but the sign MEMORY OVERLOAD was on. (Versions 10 to 12 have not been seen in the real game yet.)
 
 ## What is drawn so far
 

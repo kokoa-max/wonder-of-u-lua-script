@@ -1,5 +1,42 @@
 ---------------------------------------------------------------------
--- 24e. SAIKAI: HIS CLONE, made of the black liquid. It does everything he does, at the same moment, but flipped: between the two of them stands a mirror that nobody sees (S.twin.M = where it stands).
+-- 24c. HIS SECRET WEAPONS: which of them he has, and which one he uses (S.gear: "clone", or nothing: then he fights with his nine weapons alone). SWITCH goes through his nine weapons and then through
+--      the secret ones he has. (Another one needs its name in this list, in OWN, GEAR_NAMES and SECRET of the settings, and a tile in the debug window)
+---------------------------------------------------------------------
+do
+    local GEARS = { "clone" }
+    local MANY = seqLen(GEARS)
+    S.secret = {}                                           -- which of them he has
+    for i = 1, MANY do S.secret[GEARS[i]] = CONFIG.OWN[GEARS[i]] and true or false end
+    K.gears = GEARS
+    -- (what he has won stays in the game's common memory: if you delete him and place him again on the same map he still has it. Should your game not keep it, he has to win it again)
+    local function common()
+        if type(shared) ~= "table" then return {} end
+        if type(shared.outis_secret) ~= "table" then shared.outis_secret = {} end
+        return shared.outis_secret
+    end
+    pcall(function() local was = common(); for i = 1, MANY do if was[GEARS[i]] == true then S.secret[GEARS[i]] = true end end end)
+    local function keep(g) common()[g] = S.secret[g] end
+    function K.own(g, on) S.secret[g] = on and true or false; pcall(keep, g) end
+    -- after the weapon w (or after the secret one he uses now): gives the weapon of the yellow skill, and the secret weapon or nothing
+    function K.nextGear(w)
+        local at = 0
+        if S.gear then for i = 1, MANY do if GEARS[i] == S.gear then at = i end end
+        else for i = w + 1, 9 do if K.can(i) then return i, nil end end end
+        for i = at + 1, MANY do if S.secret[GEARS[i]] then return w, GEARS[i] end end
+        for i = 1, 9 do if K.can(i) then return i, nil end end
+        return w, nil
+    end
+    -- he takes it (nothing: he puts it away). Gives true if that is all there is to do
+    function K.setGear(g)
+        if g == S.gear then return g ~= nil end
+        S.gear = g
+        log("[Outis] SWITCH: " .. (g and ("his secret weapon: " .. g) or "his nine weapons"))
+        return g ~= nil
+    end
+end
+
+---------------------------------------------------------------------
+-- 24d. SAIKAI: HIS CLONE, made of the black liquid. It does everything he does, at the same moment, but flipped: between the two of them stands a mirror that nobody sees (S.twin.M = where it stands).
 --      In peace the mirror is right behind him, so they stand back to back. When he walks off, his clone walks the other way, melts, and rises at his back again as soon as he stands still. In a fight
 --      the mirror stands where his target is: they have it between them and strike from both sides. The clone consists of pictures only, so nobody can hit it. Each of its blows does a part of his damage.
 --      S.twin: p = "off", "form" (it rises out of its puddle), "on", "melt"; k = how much of it is there (0..1); quick = in the middle of a fight; wet = how much of its puddle is there; x = where it is
@@ -148,7 +185,7 @@ do
         local home = x - S.face * CONFIG.TWIN_BACK / 2      -- (the mirror right behind him)
         if mine ~= Cl.mine then Cl.mine, Cl.new = mine, mine end
         -- (not while his form changes, not when he lies on the ground; the end of his last attack belongs to him alone)
-        if not mine or S.down or S.ride or S.behind or S.blank or (A and (A.kind == "change" or (A.kind == "golden" and A.p ~= "call" and A.p ~= "flurry"))) then
+        if not mine or S.down or S.behind or S.blank or (A and (A.kind == "change" or (A.kind == "golden" and A.p ~= "call" and A.p ~= "flurry"))) then
             Cl.stillT = nil
             if up then sink(fight) end
         elseif fight then
@@ -201,7 +238,7 @@ do
     -- ITS BLOWS: everything he does between x0 and x1 it does on the other side of the mirror. Whoever is hit by both of them gets the damage of both, but flies the way HE strikes
     function K.twinMow(x0, x1, dir, from, high, dmg, ang, push, only, tall)
         local part = CONFIG.TWIN_DAMAGE
-        if part <= 0 or S.clean or S.ride or not K.twinHere() then return 0 end
+        if part <= 0 or S.clean or not K.twinHere() then return 0 end
         local M2, h2, done = 2 * Cl.M, (tall or 1.95) / 2, 0
         x0, x1, dir = M2 - x1, M2 - x0, -dir
         local hits, n = bodiesIn((x0 + x1) / 2, S.A.y + h2, abs(x1 - x0) / 2, h2, 8)

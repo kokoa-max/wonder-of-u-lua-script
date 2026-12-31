@@ -119,9 +119,8 @@ local function tick()
         slowSteps()
         S.dt = dt
     end
-    S.status = S.down and "down" or (S.act and S.act.kind or S.ride and "bike" or "ready")
+    S.status = S.down and "down" or (S.act and S.act.kind or "ready")
     run("thrown", K.throwStep)
-    run("gear", K.gearStep)
     run("move", K.moveStep)
     run("turn", K.turnStep)
     run("pose", K.basePose)
@@ -130,7 +129,6 @@ local function tick()
     run("hurt", K.hurtPose)
     run("joints", K.solve)
     run("draw", K.drawBody)
-    if S.ride then run("motorcycle", K.drawBike) end
     run("clone", K.twinStep)
     run("colour", K.tintStep)
     run("held", K.heldStep)

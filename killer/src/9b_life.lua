@@ -190,7 +190,6 @@ end
 function K.actStep()
     if S.down then K.downStep(); return end
     K.echoStep()
-    if S.ride then K.rideStep(S.ride); return end           -- (his motorcycle: 24c)
     local A = S.act
     if not A then return end
     local k = A.kind
@@ -208,7 +207,6 @@ function K.refuse()
 end
 -- begins a skill if he is free for it; else it is kept and comes right after
 function K.ask(name)
-    if S.gear == "bike" or S.ride then playCues(CONFIG.CUE_LOCKED); return end                      -- (on his motorcycle he has no skills)
     if K.locked(name) then K.refuse(); return end
     local A = S.act
     if (A and not A.free) or S.air or S.rush then S.next, S.nextT = name, S.t; return end
@@ -247,7 +245,6 @@ end
 function K.aiStep()
     if not S.auto or S.down then return end
     if S.act then S.lookAt, S.wantVx = nil, 0; return end
-    if S.gear == "bike" then K.rideMind(); return end
     if K.missionHelp() then S.lookAt = nil; return end       -- (he is busy with what his prescript asks for)
     local R = K.target(CONFIG.AUTO_SEEK, S.after)
     S.after = R
@@ -286,14 +283,13 @@ end
 do
     local B = {}                                            -- the buttons pressed just now (one table, filled again each time)
     local OTHER = { "run", "switch", "mission", "jump", "auto", "debug" }        -- (always on your screen)
-    -- (the skills: in his first form, in his golden form, and all of them in gray while he sits on his motorcycle)
+    -- (the skills: in his first form, in his golden form)
     local SKILL = { "green", "darkblue", "lightblue", "yellow", "red", "gray" }
-    local SEEN = { { "green", "darkblue", "lightblue", "yellow", "red", "gray" }, { "green2", "darkblue2", "lightblue2", "yellow", "red2", "gray2" },
-                   { "green_g", "darkblue_g", "lightblue_g", "yellow_g", "red", "gray" }, { "green2_g", "darkblue2_g", "lightblue2_g", "yellow_g", "red2", "gray2" } }
-    local TILE = { "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "bike" }
+    local SEEN = { { "green", "darkblue", "lightblue", "yellow", "red", "gray" }, { "green2", "darkblue2", "lightblue2", "yellow", "red2", "gray2" } }
+    local TILE = { "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone" }
     local TILES = seqLen(TILE)
     local FLAME = { "fire1", "fire2", "fire3" }
-    -- THE DEBUG WINDOW: which of his weapons can come (one of them has to stay), the prescript is done or not, his first or his golden form, which of the two secret weapons he has
+    -- THE DEBUG WINDOW: which of his weapons can come (one of them has to stay), the prescript is done or not, his first or his golden form, which secret weapons he has
     function K.weaponSwitch(w)
         local n = 0
         for i = 1, 9 do if K.can(i) then n = n + 1 end end
@@ -339,19 +335,17 @@ do
             any = any or (B[n] and n ~= "debug")
         end
         -- (of the skills only those are asked that you can see: five in all, the red one or the gray one)
-        local gray = S.ride ~= nil or S.gear == "bike"
-        local set = (S.gold and 2 or 1) + (gray and 2 or 0)
+        local set = S.gold and 2 or 1
         local L = SEEN[set]
-        if set ~= S.set then S.set = set; for q = 1, 4 do for i = 1, 6 do S.buttons[SEEN[q][i]] = nil end end end
-        B.gray = false
+        if set ~= S.set then S.set = set; for q = 1, 2 do for i = 1, 6 do S.buttons[SEEN[q][i]] = nil end end end
         for i = 1, 6 do
             local n = SKILL[i]
             local see = i < 5 or (n == "red") == (S.redOn == true)
             local down = see and K.pressed(L[i]) or false
-            if n ~= "gray" then B[n] = down and not gray end
+            B[n] = down
             if down then
                 any = true
-                if gray or n == "gray" then B.gray = true elseif CONFIG.SKILLS[n] then skill = n end
+                if CONFIG.SKILLS[n] then skill = n end
             end
         end
         -- (the golden flames reach over the upper half of the red button, and the game does not say which of the two would feel your finger: a tap on the flames is a tap on the red button)
@@ -402,8 +396,7 @@ do
                 local f = (jx > 0) and 1 or -1
                 local p = clamp((abs(jx) - CONFIG.JOY_DEAD) / (CONFIG.JOY_FULL - CONFIG.JOY_DEAD), 0, 1)
                 local v
-                if S.ride and S.ride.k >= 1 then v = CONFIG.BIKE_SPEED[S.running and 2 or 1] * lerp(0.35, 1, p)
-                elseif S.running then v = lerp(CONFIG.RUN_SPEED * CONFIG.RUN_LEAST, CONFIG.RUN_SPEED, p) else v = lerp(CONFIG.WALK_LEAST, CONFIG.WALK_SPEED, p) end
+                if S.running then v = lerp(CONFIG.RUN_SPEED * CONFIG.RUN_LEAST, CONFIG.RUN_SPEED, p) else v = lerp(CONFIG.WALK_LEAST, CONFIG.WALK_SPEED, p) end
                 S.wantVx, S.wantFace = f * v, f
             end
             if B.jump or (CONFIG.JOY_JUMP and jy > CONFIG.JOY_UP and not S.stickUp) then K.jump() end
@@ -413,16 +406,15 @@ do
         if B.gray then K.refuse() end
         K.nextStep()
     end
-    -- WHAT IS ON YOUR SCREEN. The skills exist twice, for his first and for his golden form, and all of them in gray as well; then there are the card of his prescript (cyan or red), its lines, CLEAR_ and the
+    -- WHAT IS ON YOUR SCREEN. The skills exist twice, for his first and for his golden form, and the red one in gray as well; then there are the card of his prescript (cyan or red), its lines, CLEAR_ and the
     -- debug window. This chip has an output for each of them, wired to "Element shown": 1 = you see it, 0 = you don't.
     -- (The game hands out new, empty outputs each tick: so they are written in every one. As long as your finger is still on the red one it stays, or it would vanish under it)
-    local function tell(on, two, gray, st, secret, win)
+    local function tell(on, two, st, secret, win)
         local o = outputs.num
         local open, done = st == "open", st == "done"
         o.red_on, o.red_off = (on and not two) and 1 or 0, (not on and not two) and 1 or 0
         o.red2_on, o.red2_off = (on and two) and 1 or 0, (not on and two) and 1 or 0
-        o.first_on, o.gold_on, o.yellow_on = (two or gray) and 0 or 1, (two and not gray) and 1 or 0, gray and 0 or 1
-        o.ride1_on, o.ride2_on, o.yellow_off = (gray and not two) and 1 or 0, (gray and two) and 1 or 0, gray and 1 or 0
+        o.first_on, o.gold_on = two and 0 or 1, two and 1 or 0
         o.card_on, o.lines_on, o.clear_on = secret and 0 or 1, (open and not secret) and 1 or 0, (done and not secret) and 1 or 0
         o.scard_on, o.slines_on, o.sclear_on = secret and 1 or 0, (open and secret) and 1 or 0, (done and secret) and 1 or 0
         o.debug_on = win and 1 or 0
@@ -430,11 +422,10 @@ do
     local bad = 0
     function K.showButtons()
         if bad >= 5 and S.frame % 60 ~= 1 then return end   -- (it did not work: from now on it only tries again once a second)
-        local gray = S.ride ~= nil or S.gear == "bike"      -- (on his motorcycle he can use none of them)
-        local on = not gray and (S.ready or (S.redOn and S.redHeld)) or false
+        local on = S.ready or (S.redOn and S.redHeld) or false
         S.redOn = on
         BUD.n = BUD.n + 2
-        local ok, why = pcall(tell, on, S.gold ~= nil, gray, S.mission.st, S.mission.secret ~= nil and S.mission.st ~= "none", S.window)
+        local ok, why = pcall(tell, on, S.gold ~= nil, S.mission.st, S.mission.secret ~= nil and S.mission.st ~= "none", S.window)
         if ok then bad = 0; return end
         bad = bad + 1
         if bad == 1 then log("[Outis] the buttons cannot be switched: " .. tostring(why)) end

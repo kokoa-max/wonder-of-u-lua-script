@@ -1,7 +1,7 @@
 """Build Outis.melsave: Lua chip + 20 hidden Synthesizers + two hidden triggers (Living, All) + a hidden walker block + two hidden hit blocks, each watched
-by a Damage Sensor + a spare walker block (metal, far above) + a hidden lamp (the glow of his golden aura) + the panel, made of five (tools/layout.py: joystick, five skills in two sets of pictures, all of them also in gray,
+by a Damage Sensor + a spare walker block (metal, far above) + a hidden lamp (the glow of his golden aura) + the panel, made of five (tools/layout.py: joystick, five skills in two sets of pictures, the red one also in gray,
 RUN, SWITCH, PRESCRIPT, JUMP, AUTO, DEBUG, the card of his prescript and the red one of a secret prescript, the debug window)
-+ one-part picture holders for his body, his nine weapons, his motorcycle, his clone and the effects.
++ one-part picture holders for his body, his nine weapons, his clone and the effects.
 The chip gets the short version of the script (tools/slim.py: the same program, without the indentation and the small comments).
 Everything (speed, buttons, blocks, pictures, drawing orders) is read from the script, so the save always matches it.
 Usage: python build_outis_save.py <outis.lua> <textures dir> <out.melsave>   (needs melon-lua, Pillow)"""
@@ -45,10 +45,10 @@ for o, t in pics:
     w, h = Image.open(os.path.join(tex, t + ".png")).size; assert w <= 512 and h <= 512, (t, w, h)
 
 # what the chip switches on the screen (1 = you see it, 0 = you don't), and what of it is there when he is placed
-OUTPUTS = ["red_on", "red_off", "red2_on", "red2_off", "first_on", "gold_on", "yellow_on", "yellow_off", "ride1_on", "ride2_on", "card_on", "lines_on", "clear_on", "scard_on", "slines_on", "sclear_on", "debug_on"]; assert {a[5] for a in SCREEN.A.values() if a[5]} == set(OUTPUTS); assert all("o.%s" % o in code for o in OUTPUTS)
+OUTPUTS = ["red_on", "red_off", "red2_on", "red2_off", "first_on", "gold_on", "card_on", "lines_on", "clear_on", "scard_on", "slines_on", "sclear_on", "debug_on"]; assert {a[5] for a in SCREEN.A.values() if a[5]} == set(OUTPUTS); assert all("o.%s" % o in code for o in OUTPUTS)
 def setting(n): return one(r"\b" + n + r"\s*= (true|false)") == "true"
 READY, GOLDEN = setting("START_READY") or not setting("RED_LOCKED"), setting("START_GOLDEN")
-FIRST = {"red_on": READY and not GOLDEN, "red_off": not READY and not GOLDEN, "red2_on": READY and GOLDEN, "red2_off": not READY and GOLDEN, "first_on": not GOLDEN, "gold_on": GOLDEN, "yellow_on": True, "card_on": True, "debug_on": setting("START_DEBUG"), None: True, "": False}
+FIRST = {"red_on": READY and not GOLDEN, "red_off": not READY and not GOLDEN, "red2_on": READY and GOLDEN, "red2_off": not READY and GOLDEN, "first_on": not GOLDEN, "gold_on": GOLDEN, "card_on": True, "debug_on": setting("START_DEBUG"), None: True, "": False}
 FIRST.update({o: False for o in OUTPUTS if o not in FIRST})
 PADS = tuple(re.findall(r'"(\w+)"', one(r"\bPAD_INPUTS\s*= \{([^}]*)\}"))); assert len(PADS) == len(SCREEN.PANELS) == 5, PADS
 s = MelsaveSession()

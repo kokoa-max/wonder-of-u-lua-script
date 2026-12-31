@@ -8,7 +8,7 @@ Lua chip scripts for the game **Melon Sandbox**, with the pictures and the tools
 | --- | --- |
 | `yoru` | **Yoru**, a very quick samurai who leaves afterimages, with a second form and a golden aura |
 | `gorgon` | **Gorgon Melon**, one of the game's own melons with living snakes: whoever looks at his eyes turns to stone, and a button puts a bandage over them |
-| `killer` | Outis, a killer in a suit who draws one of nine weapons at random for every attack: lance, hatchet, stiletto, bastard sword, rapier, hammer, greatsword, whip and scythe (joystick, five skills, prescripts, a golden second form, a clone, a motorcycle, SWITCH, RUN, JUMP, AUTO, DEBUG) |
+| `killer` | Outis, a killer in a suit who draws one of nine weapons at random for every attack: lance, hatchet, stiletto, bastard sword, rapier, hammer, greatsword, whip and scythe (joystick, five skills, prescripts, a golden second form, a clone, SWITCH, RUN, JUMP, AUTO, DEBUG) |
 | `horseman` | **Headless Horsemen**, rider and horse with fire, chain and a skeleton army |
 | `horse` | **Horse**, a horse that livings can ride |
 | `verity`, `wendigo`, `symbiote`, `roach_emperor` | the creatures **Verity**, **Wendigo**, **Nightgraft** and **Ungeziefer Kaiser** |

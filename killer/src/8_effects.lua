@@ -43,7 +43,7 @@ do
                 if q.kind == kind and q.t0 < bt then bi, bt = i, q.t0 end
                 if q.c2 and q.k2 == kind and q.t0 < ct then ci, ct = i, q.t0 end
             end
-            if ci then give(list[ci].c2); list[ci].c2 = nil elseif bi then K.dropFx(list, bi) elseif kind == "disc" then K.twinPool() elseif kind == "whirlB" then K.tearOff() end
+            if ci then give(list[ci].c2); list[ci].c2 = nil elseif bi then K.dropFx(list, bi) elseif kind == "disc" then K.twinPool() end
         end
         local c = take(kind)
         if not c then return nil end
@@ -113,7 +113,7 @@ do
         local x, y, al = q.x, q.y, q.al * (1 - z * z)
         if q.wx then                                        -- (he is still flying: it flies with him until he is there)
             x, y = x + S.A.x - q.wx, y + S.up
-            if (abs(S.A.x - q.wx) < 0.03 and S.up < 0.01) or (S.ride and (S.A.x - q.wx) * (S.vx or 0) >= 0) then q.x, q.y, q.wx = x, y, nil end
+            if abs(S.A.x - q.wx) < 0.03 and S.up < 0.01 then q.x, q.y, q.wx = x, y, nil end
         end
         if q.kind == "cutK" then
             -- torn ink: it flies off a little and sinks
@@ -646,7 +646,7 @@ do
     local function windStep()
         local vx = S.vx or 0
         local v = abs(vx)
-        local free = v > 1.5 and not (S.act or S.ride or S.down or S.hidden or S.rush or S.blank) and S.t - S.painT > CONFIG.HURT_TIME
+        local free = v > 1.5 and not (S.act or S.down or S.hidden or S.rush or S.blank) and S.t - S.painT > CONFIG.HURT_TIME
         if free then Wn.d, Wn.q = (vx < 0) and -1 or 1, clamp((v - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1) end      -- (when he stops, what is left of it stays as it was and fades)
         local d, q = Wn.d, Wn.q
         local want = free and lerp(CONFIG.RUN_WIND[1], CONFIG.RUN_WIND[2], q) * clamp((v - 1.5) / 1.5, 0, 1) or 0
@@ -669,20 +669,6 @@ do
         local m, long = L[1], lerp(0.62, 1.30, q) * L[2]
         K.fine(c, S.A.x + d * ((E[1] / 2 - E.at[1]) * long + L[3]) * PXM, S.A.y + (Wn.body + (E.at[2] - E[2] / 2 - Wn.body) * m) * PXM, 0, PXM / TEXEL * long * d, PXM / TEXEL * m, 1, 1, 1, Wn.a)
     end
-    -- ON HIS MOTORCYCLE the wind tears the black liquid off it: the tangle of ink of K.whirl trails behind it (where it begins is hidden behind the bike). It is turned over all the time, so it flutters
-    local Tr = { a = 0, kind = "whirlB" }
-    function K.tearOff() if Tr.c then give(Tr.c); Tr.c = nil end; Tr.a = 0 end
-    local function tearStep()
-        local R, v = S.ride, (S.vx or 0) * S.face
-        local want = R and R.p == "on" and CONFIG.BIKE_TEAR > 0 and not (S.hidden or S.blank) and clamp((v - 3) / 3, 0, 1) or 0
-        Tr.a = Tr.a + clamp(want - Tr.a, -6 * S.dt, 5 * S.dt)
-        if Tr.a < 0.03 then if Tr.c then K.tearOff() end; return end
-        if not Tr.c then Tr.c = take("whirlB"); if not Tr.c then Tr.a = 0; return end end
-        local q, n = clamp((v - 3) / 11, 0, 1), floor(S.t / 0.062)
-        local m = PXM * CONFIG.BIKE_TEAR * lerp(0.80, 1.15, q)
-        local long, high = m * (1 + 0.12 * sin(n * 2.3)), m * (1 + 0.25 * sin(n * 1.7)) * ((n % 2 == 1) and -1 or 1)
-        pin(Tr, S.A.x - S.face * (104 * PXM + EFFECT.whirlB[1] / 2 * (long - PXM)), S.A.y + S.up + (56 + 4 * sin(n * 2.9)) * PXM - (EFFECT.whirlB.at[2] - EFFECT.whirlB[2] / 2) * high, (n % 3 - 1) * 2.5, long * S.face, high, 1, 1, 1, Tr.a)
-    end
     -- WHERE IT BITES: a jagged star, a long needle of light through the one he hit (along the cut; at a stab it stands across it), a ball of fire for a blink of an eye. Then burning splinters fly on,
     -- ink bursts out behind the one he hit, and chips of light hang in the air
     local lean = 1
@@ -699,7 +685,7 @@ do
     end
     function K.effectsStep()
         local dt = S.dt
-        nightStep(); bigStep(); markStep(); windStep(); tearStep()
+        nightStep(); bigStep(); markStep(); windStep()
         fxStep(S.drops, dt, 11, 0, true, 2, true)
         K.goreStep(dt)
         K.shakeStep()
