@@ -33,13 +33,9 @@ local SHAPE = {
     rear = { w = 37, h = 63, at = { 18, 64 }, fine = 2 },
     pad = { w = 13, h = 14, at = { 4, 8 }, fine = 2 },
     pad_far = { w = 13, h = 14, at = { 4, 8 }, fine = 2 },
-    back = { w = 90, h = 93, at = { 44, 184 }, fine = 3 },
-    back_low = { w = 90, h = 92, at = { 44, 92 }, fine = 3 },
-    trickle = { w = 3.333, h = 8.333, at = { 2.167, 0.167 }, fine = 3 },
+    back = { w = 90, h = 184, at = { 44, 184 }, fine = 2 },
     -- seen from behind: where his hand holds the handle and where his neck is (from the floor under his hips, y up), how far his head bends, where the scythe points, how wide it still looks (it lies on its flat side)
     behind = { grip = { 35.6, 95.6 }, head = { 2.5, 182.5 }, nod = 4, aim = 70, flat = 0.32 },
-    -- where the blood runs out of the wound on his face (from the joint of his head, forward and up), and how far from there its lower end is
-    wound = { 9, 10.4, -0.667, -8.167 },
     -- THREE MORE VIEWS OF HIM, for his attacks: 2 = half turned to you, -2 = half turned away, -1 = from behind. His trunk is one picture then; near, far = his two shoulders, neck = where his head sits on it (from his
     -- hips, y up). root = where his legs hang from (to the left and to the right, up), slide = so far his shoulders give way (to the side, up), pad = so far (radians) his shoulder pads turn with the arm, hide = from here on
     -- they are not seen: the arm comes straight out of the corner of his jacket

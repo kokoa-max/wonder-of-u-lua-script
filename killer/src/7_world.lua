@@ -506,11 +506,11 @@ function K.bleed(x, y, n, dirx, up, size, col)
     end
 end
 -- BLOOD BURSTS OUT where his weapon goes through: a fan of flat streaks, like the game's own. Each streak flies its own way, falls, gets thinner and darker. tools/draw_blood.py drew the whole
--- fan at four moments (gore1 .. gore4; without its fall, that is the same for all of it). In between, the picture gets bigger just as the fan opens; a new one takes over while the old one
+-- fan at four moments (three of them are used, gore2 .. gore4; without its fall, that is the same for all of it). In between, the picture gets bigger just as the fan opens; a new one takes over while the old one
 -- fades. So one fan needs one or two holders at a time, and several of them can fly at once. If two of them need the same picture, the older one is over a little sooner
 do
-    local PART, NAME, B = {}, {}, {}
-    for i = 1, 4 do NAME[i] = "gore" .. i; PART[i] = EFFECT[NAME[i]] end
+    local PART, NAME, B = {}, { "gore2", "gore3", "gore4" }, {}
+    for i = 1, 3 do PART[i] = EFFECT[NAME[i]] end
     for i = 1, 6 do B[i] = { on = false, age = 0, n = 0, c = false, c0 = false, n0 = 0, t0 = 0 } end
     local function stop(q)
         q.on = false
@@ -559,8 +559,8 @@ do
                 elseif t > 0.006 then
                     -- the picture whose moment is the nearest one. Never one that is much too early: its streaks would be blown up to thick bars
                     local has = q.c and q.n or 0
-                    local best, near, want, least = 0, 99, 4, 99
-                    for n = 1, 4 do
+                    local best, near, want, least = 0, 99, 3, 99
+                    for n = 1, 3 do
                         local r = t / PART[n].t
                         if r < 1.55 then
                             if r < 1 then r = 1 / r end

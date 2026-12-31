@@ -36,9 +36,14 @@ do
     local function new(kind, life, wait)
         local list = S.big
         if seqLen(S.pool[kind]) == 0 then
-            local bi, bt = nil, 1e9
-            for i = 1, seqLen(list) do local q = list[i]; if q.kind == kind and q.t0 < bt then bi, bt = i, q.t0 end end
-            if bi then K.dropFx(list, bi) end
+            -- (what his clone has of it goes first)
+            local bi, bt, ci, ct = nil, 1e9, nil, 1e9
+            for i = 1, seqLen(list) do
+                local q = list[i]
+                if q.kind == kind and q.t0 < bt then bi, bt = i, q.t0 end
+                if q.c2 and q.k2 == kind and q.t0 < ct then ci, ct = i, q.t0 end
+            end
+            if ci then give(list[ci].c2); list[ci].c2 = nil elseif bi then K.dropFx(list, bi) elseif kind == "disc" then K.twinPool() elseif kind == "whirlB" then K.tearOff() end
         end
         local c = take(kind)
         if not c then return nil end
@@ -75,16 +80,16 @@ do
         if not q then return end
         q.x, q.y, q.dir, q.b0, q.b1, q.T, q.hold, q.fade, q.r, q.al, q.left, q.wx = x, y, dir, b0, b1, T, hold, max(0.01, fade), r, al or 1, (b1 > b0) == (dir > 0), nil
         q.n = nil
-        if kind ~= "cutM" and kind ~= "cutK" and (al or 1) > 0.4 then q.c2, q.M = K.twinTake("cutC"), S.twin.M end      -- (his clone cuts at the same moment, in ink; M: the mirror as it stands now. It may move on while the cut still fades)
+        if kind ~= "cutM" and kind ~= "cutK" and (al or 1) > 0.4 then q.c2, q.k2, q.M = K.twinTake("cutA"), "cutA", S.twin.M end      -- (his clone cuts at the same moment, in ink; M: the mirror as it stands now. It may move on while the cut still fades)
         return q
     end
     -- the cut of his clone: the same one flipped, black. th = the angle at which the head of HIS cut is, r = how far out it is
     local TW = {}
     local function twinArc(q, x, y, th, left, r, al)
-        local M, E = q.M, EFFECT.cutC
-        TW.kind, TW.c = "cutC", q.c2
+        local M, E, C = q.M, EFFECT.cutA, CONFIG.TWIN_COLOR
+        TW.kind, TW.c = "cutA", q.c2
         left = not left
-        pin(TW, 2 * M - x, y, 180 - th - (left and E.head or 180 - E.head), left and r / E.r or -r / E.r, r / E.r, 1, 1, 1, al)
+        pin(TW, 2 * M - x, y, 180 - th - (left and E.head or 180 - E.head), left and r / E.r or -r / E.r, r / E.r, C[1], C[2], C[3], al)
     end
     local function arcStep(q, age)
         local E = EFFECT[q.kind]
@@ -154,31 +159,29 @@ do
         end
     end
 
-    -- A STAB: a spear of light that starts at (x, y) and has its tip `len` metres further; up = degrees above the ground. k: 1 = as thick as it is painted. A thick one falls apart into
-    -- splinters when it goes out
+    -- A STAB: a spear of light that starts at (x, y) and has its tip `len` metres further; up = degrees above the ground. k: 1 = as thick as it is painted. When it goes out a thin one gets as thin as
+    -- a hair, a thick one trembles and falls apart
     function K.stab(x, y, dir, up, len, k, hold, fade, wait)
         if not (fin(x) and fin(y)) then return end
-        k, wait = k or 1, wait or 0
-        local a, flip = (dir > 0) and up or 180 - up, (rand(0, 1) < 0.5) and -1 or 1
-        for i = 1, 2 do
-            local whole = i == 1
-            local q = (whole or k >= 0.6) and new(whole and "thrust" or "split", whole and hold + ((k >= 0.6) and 0.02 or fade) or fade, whole and wait or wait + hold) or nil
-            if q then q.x, q.y, q.a, q.len, q.k, q.hold, q.flip, q.thin = x, y, a, len, k, hold, flip, k < 0.6; if whole and k >= 0.4 then q.c2, q.M = K.twinTake("stabC"), S.twin.M end end
-        end
+        k = k or 1
+        if k < 0.6 and K.twinHere() and seqLen(S.pool.thrust) == 0 then return end      -- (his clone has the second picture just now)
+        local q = new("thrust", hold + fade, wait)
+        if not q then return end
+        q.x, q.y, q.a, q.len, q.k, q.hold, q.flip, q.thin = x, y, (dir > 0) and up or 180 - up, len, k, hold, (rand(0, 1) < 0.5) and -1 or 1, k < 0.6
+        if k >= 0.4 then q.c2, q.k2, q.M = K.twinTake("thrust"), "thrust", S.twin.M end
     end
     function STEP.thrust(q, age)
-        local z = q.thin and clamp((age - q.hold) / (q.life - q.hold), 0, 1) or 0
+        local z = clamp((age - q.hold) / (q.life - q.hold), 0, 1)
         local r, g, b = cool(q, z * 0.6)
+        local x, y = q.x, q.y
         local mx, my = q.len / EFFECT.thrust.long * lerp(0.45, 1, out(age / 0.04)), PXM * q.k * q.flip * lerp(1, 0.25, z)
-        pin(q, q.x, q.y, q.a, mx, my, r, g, b, 1 - z * z)
-        if q.c2 then TW.kind, TW.c = "stabC", q.c2; pin(TW, 2 * q.M - q.x, q.y, 180 - q.a, mx, my, 1, 1, 1, 1 - z * z) end
-    end
-    function STEP.split(q, age)
-        local z = age / q.life
-        local r, g, b = cool(q, 0.35 * z)
-        local a = q.a * D2R
-        local go = 0.35 * out(z)                            -- (the splinters fly on a little)
-        pin(q, q.x + cos(a) * go, q.y + sin(a) * go, q.a, q.len / EFFECT.split.long, PXM * q.k * q.flip * lerp(1, 0.55, z), r, g, b, 1 - z ^ 2.4)
+        if z > 0 and not q.thin then                        -- (it flies on a little)
+            local a, go = q.a * D2R, 0.35 * out(z)
+            x, y = x + cos(a) * go, y + sin(a) * go
+            if floor(age / 0.034) % 2 == 1 then my = -my * 0.6 end
+        end
+        pin(q, x, y, q.a, mx, my, r, g, b, 1 - z * z)
+        if q.c2 then local C = CONFIG.TWIN_COLOR; TW.kind, TW.c = "thrust", q.c2; pin(TW, 2 * q.M - x, y, 180 - q.a, mx, my, C[1], C[2], C[3], 1 - z * z) end
     end
 
     -- THE ARMS OF THE BARRAGE: his forearm with the stiletto, torn off in lines of speed (tools/jab.py; two of its pixels are one of his). (x, y) = his shoulder, up = degrees above the ground (90 = level)
@@ -321,12 +324,12 @@ do
         pin(q, q.x or S.A.x, (q.y or S.A.y + S.up) + 0.98 + 0.05 * sin(n * 2.1), (n % 3 - 1) * 5, m * ((n % 2 == 1) and -1 or 1), m * (1 + 0.22 * sin(n * 1.7)) * (1 + 0.15 * z), 1, 1, 1, 1 - z)
     end
     STEP.whirlF, STEP.whirlB = whirlStep, whirlStep
-    -- THE CURTAIN OF SMOKE behind which his face changes, in five moments (tools/veil.py): it wells up from his collar, is closed from 0.24 to 0.60 s, and lifts, so that his face is seen from the chin
+    -- THE CURTAIN OF SMOKE behind which his face changes, in three moments (tools/veil.py): it wells up from his collar, is closed from 0.24 to 0.60 s, and lifts, so that his face is seen from the chin
     -- upwards. Each moment fades away in front of the next one. (x, y) = the middle of his head
-    local VEIL = { 0, 0.10, 0.21, 0.60, 0.82, 1.30 }           -- when each of them begins (the third one is the closed one); the last number: when it is all over
+    local VEIL, COLLAR = { 0, 0.20, 0.60, 1.30 }, 22        -- when each of them begins (the second one is the closed one); the last number: when it is all over. His collar is so many of his pixels lower
     function K.veil(x, y, side)
         if not (fin(x) and fin(y)) then return end
-        for i = 1, 5 do
+        for i = 1, 3 do
             local q = new("veil" .. i, VEIL[i + 1] - VEIL[i] + 0.12, VEIL[i])
             if q then q.x, q.y, q.n, q.side = x - S.A.x, y - S.A.y, i, side end
         end
@@ -334,12 +337,18 @@ do
     local function veilStep(q, age)
         local own = VEIL[q.n + 1] - VEIL[q.n]
         local k = age / own
-        local m = PXM * (0.97 + 0.07 * k)
-        local al = clamp(1 - (age - own) / 0.12, 0, 1) * (1 - 0.90 * clamp((VEIL[q.n] + age - 0.84) / 0.46, 0, 1))
-        local high = (q.n == 5) and 1 + 0.12 * k or (q.n == 3) and 0.80 + 0.20 * easeIO(age / 0.16) or 1        -- (it closes, and at the end it is drawn upwards)
-        pin(q, S.A.x + q.x, S.A.y + q.y + ((q.n == 5) and 0.16 or 0.05) * k, 0, m * q.side, m * high, 1, 1, 1, al)
+        local m, al, high, up = PXM * (0.97 + 0.07 * k), clamp(1 - (age - own) / 0.12, 0, 1), 1, 0.05 * k
+        if q.n == 1 then local e = easeIO(min(1, k)); m, high = m * lerp(0.55, 1, e), lerp(0.75, 1.40, e)      -- (a small puff first)
+        elseif q.n == 2 then high = 0.80 + 0.20 * easeIO(age / 0.16)
+        else
+            -- (it opens, and at the end it is drawn upwards and is gone)
+            al = al * (1 - 0.92 * clamp((k - 0.28) / 0.72, 0, 1))
+            high, up = 1 + 0.22 * k * k, 0.05 * k + 0.14 * k * k
+        end
+        if q.n < 3 then up = up + COLLAR * PXM * (high - 1) end      -- (it grows upwards from his collar)
+        pin(q, S.A.x + q.x, S.A.y + q.y + up, 0, m * q.side, m * high, 1, 1, 1, al)
     end
-    for i = 1, 5 do STEP["veil" .. i] = veilStep end
+    for i = 1, 3 do STEP["veil" .. i] = veilStep end
     -- THE INK DISC in which he sinks away: it opens, spins and closes to nothing
     function K.discAt(x, y, r, life, wait)
         if not (fin(x) and fin(y)) then return end
@@ -474,6 +483,7 @@ do
     ---------------------------------------------------------------------
     local Nt = { v = 0, a = 0, till = -9, c = nil, up = 0.16, down = 0.30, z = 1, lookT = -9, col = nil, f = nil, fy = 0, whole = 0 }
     local SCREEN = { black = { 0, 0, 0 }, red = { 0.34, 0.02, 0.04 }, white = { 1, 1, 1 } }
+    function K.nightOn() return Nt.a > 0 or (Nt.v > 0 and S.t < Nt.till) end
     function K.night(v, most, col, inT, outT, whole)
         Nt.v, Nt.till = v, S.t + (most or 2.5)
         if v > 0 then Nt.whole = whole or 0 end
@@ -527,61 +537,39 @@ do
     end
 
     ---------------------------------------------------------------------
-    -- 19c. HE COUNTS HIS WEAPONS in French: Un, Deux, Trois ... Neuf, white letters on a black strip above his head (tools/words.py). On your screen it always has about the same size, however near
-    --      or far your camera is, and it never leaves the picture (only when he is far away from what you look at). K.say(n) shows a word, K.hush() takes it away
+    -- 19c. HE COUNTS HIS WEAPONS in French: Un, Deux, Trois ... Neuf, white letters on a black strip (tools/words.py) at the top of your screen: a part of the panel, so it can be read however near or far your
+    --      camera is, and it costs no picture in the world. K.say(n) shows a word, K.hush() takes it away. The tenth is PRESCRIPT_: a new one has come
     ---------------------------------------------------------------------
-    local WORDS = { "say1", "say2", "say3", "say4", "say5", "say6", "say7", "say8", "say9" }
-    local Say = { c = nil, t0 = 0, open = 0, x = 0, h = 2.2 }
-    function K.hush() if Say.c then give(Say.c); Say.c = nil end end
+    local WORD = { "word1", "word2", "word3", "word4", "word5", "word6", "word7", "word8", "word9", "news" }
+    local Say = { n = 0, t0 = 0, stays = 0 }
+    function K.hush()
+        if Say.n > 0 then K.padSet(WORD[Say.n], "Element shown", 0); Say.n = 0 end
+    end
     function K.say(n, silent)
-        if not WORDS[n] or CONFIG.WORD_SIZE <= 0 then return end
-        if not Say.c then Say.open, Say.x, Say.h = S.t, S.A.x, 0 end            -- (the strip is drawn first; while it is there only the word changes)
-        K.hush()
-        Say.c, Say.t0 = take(WORDS[n]) or nil, S.t
+        if not WORD[n] or (n < 10 and not CONFIG.COUNTS) then return end
+        if n ~= Say.n and not S.window and K.padHas(WORD[n]) then                  -- (the debug window lies in the same place: while it is open he only says it)
+            local old = Say.n
+            K.padSet(WORD[n], "Element shown", 1); Say.n = n
+            if old > 0 then K.padSet(WORD[old], "Element shown", 0) end           -- (first the new one, then away with the old one: the strip never blinks)
+        end
+        Say.t0, Say.stays = S.real, n < 10 and CONFIG.WORD_STAYS or CONFIG.SCREEN_STAYS
         if not silent then playCues(CONFIG.CUE_COUNT) end
     end
-    function K.sayStep(dt)
-        local c = Say.c
-        if not c then return end
-        local age = S.t - Say.t0
-        local out = clamp((age - CONFIG.WORD_STAYS) / 0.14, 0, 1)
-        if S.down or age < 0 or out >= 1 then K.hush(); return end
-        local E = EFFECT[c.kind]
-        local cx, cy, cz = K.camGoal()                      -- (what your camera shows in this very picture)
-        if not cx then cx, cy, cz = K.camSee() end
-        local tall = clamp(0.155 * (cz or 3), 0.22, 0.85) * CONFIG.WORD_SIZE
-        local m = tall / E[2]
-        -- above his head, and above his hand when he holds that one higher. It comes after him a little softer than he moves
-        local high, G = max((J.ny or 183) + 36, (J.gy or 0) + 16) * PXM + tall / 2, S.ring
-        if G.i > 0 and abs(G.x) < 62 then high = max(high, min((G.top + 5) * PXM + tall / 2, high + 0.60)) end           -- (and above the rings of light round his weapon)
-        Say.h = (Say.h == 0) and high or Say.h + (high - Say.h) * perTick(0.25, dt)
-        Say.x = Say.x + (S.A.x - Say.x) * perTick(0.40, dt)
-        local x, y = Say.x, S.A.y + S.up + Say.h
-        if cx and abs(S.A.x - cx) < max(5 * cz + 4, 30) and abs(S.A.y + 1 - cy) < 2 * cz + 2 then      -- (he is in the picture, or has only just dashed out of it: then the word waits at its edge)
-            y = min(y, cy + 0.93 * cz - tall / 2)
-            local side = max(0, 1.5 * cz - m * E[1] / 2)
-            x = clamp(x, cx - side, cx + side)
-        end
-        -- a stroke that is drawn from its middle outwards; each further word gives a small jump; at the end it closes like an eye
-        local e = clamp((S.t - Say.open) / 0.08, 0, 1)
-        local k = m / TEXEL * (1 + 0.12 * max(0, 1 - age / 0.10) ^ 2)
-        Say.y, Say.tall = y, tall
-        K.fine(c, x, y, 0, k * (0.35 + 0.65 * e), k * (1 - 0.8 * out), 1, 1, 1, min(1, 0.4 + e) * (1 - out * out))
+    function K.sayStep()
+        if Say.n > 0 and (S.down or S.window or S.real - Say.t0 > Say.stays or S.real < Say.t0) then K.hush() end
     end
 
     ---------------------------------------------------------------------
-    -- 19c2. THE LITTLE SCREEN OF THE GOLDEN HANDLE: it lights up before his eyes, right over the handle he holds up, and says MISSION_ or CLEAR_. With the three beeps it blinks. It never covers him
+    -- 19c2. THE LITTLE SCREEN OF THE GOLDEN HANDLE: it lights up before his eyes, right over the handle he holds up, and says CLEAR_. With the three beeps it blinks. It never covers him
     ---------------------------------------------------------------------
-    local TEXT = { new = "say11", clear = "say10" }
-    local Sc = { c = nil, t0 = -9, what = nil, x = 0, y = 0 }
+    local Sc = { c = nil, t0 = -9, x = nil, y = 0 }
     local function dark() if Sc.c then give(Sc.c); Sc.c = nil end end
     function K.screen(what)
-        if not TEXT[what] or CONFIG.SCREEN_SIZE <= 0 or CONFIG.SCREEN_STAYS <= 0 then return end
-        if Sc.c and Sc.what == what and S.real - Sc.t0 < 0.6 then return end          -- (it says so already)
-        local new = not Sc.c
-        dark()
-        Sc.c, Sc.t0, Sc.what = take(TEXT[what]) or nil, S.real, what
-        if new then Sc.x = nil end
+        if CONFIG.SCREEN_STAYS <= 0 then return end
+        if what == "new" then dark(); K.say(10, true); return end
+        if CONFIG.SCREEN_SIZE <= 0 or Sc.c and S.real - Sc.t0 < 0.6 then return end          -- (it says so already)
+        if not Sc.c then Sc.c, Sc.x = take("clear") or nil, nil end
+        Sc.t0 = S.real
     end
     function K.screenStep(dt)
         local c = Sc.c
@@ -593,10 +581,9 @@ do
         if not cx then cx, cy, cz = K.camSee() end
         local tall = clamp(0.115 * (cz or 3), 0.17, 0.62) * CONFIG.SCREEN_SIZE
         local m = tall / E[2]
-        -- it begins just in front of his face and goes away from him; its lower edge is as high as his collar; under the number he says just now
+        -- it begins just in front of his face and goes away from him; its lower edge is as high as his collar
         local hx, hy = K.W(J.nx or 0, J.ny or 183)
         local x, y = hx + (S.fs or S.face) * (CONFIG.SCREEN_AWAY + m * E[1] / 2), hy - 0.02 + tall / 2
-        if Say.c and Say.y and abs(Say.x - x) < m * (E[1] + 300) / 2 and y > Say.y - (Say.tall + tall) / 2 - 0.02 then y = Say.y - (Say.tall + tall) / 2 - 0.02 end
         if not Sc.x then Sc.x, Sc.y = x, y end
         local k = perTick(0.38, dt)
         Sc.x, Sc.y = Sc.x + (x - Sc.x) * k, Sc.y + (y - Sc.y) * k
@@ -608,7 +595,7 @@ do
         end
         -- it opens like an eye; CLEAR_ goes on and off with each of the three beeps; at the end it blinks once more and is gone
         local e, on = clamp(age / 0.07, 0, 1), true
-        if Sc.what == "clear" and age < 0.39 then on = age % 0.13 < 0.085 end
+        if age < 0.39 then on = age % 0.13 < 0.085 end
         local rest = CONFIG.SCREEN_STAYS - age
         if rest < 0.36 then on = rest % 0.18 > 0.08 end
         local z = m / TEXEL
@@ -660,10 +647,7 @@ do
         local vx = S.vx or 0
         local v = abs(vx)
         local free = v > 1.5 and not (S.act or S.ride or S.down or S.hidden or S.rush or S.blank) and S.t - S.painT > CONFIG.HURT_TIME
-        if free then                                        -- (when he stops, what is left of it stays as it was and fades)
-            Wn.d = (vx < 0) and -1 or 1
-            Wn.q = clamp((v - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1)
-        end
+        if free then Wn.d, Wn.q = (vx < 0) and -1 or 1, clamp((v - CONFIG.WALK_SPEED) / max(0.1, CONFIG.RUN_SPEED - CONFIG.WALK_SPEED), 0, 1) end      -- (when he stops, what is left of it stays as it was and fades)
         local d, q = Wn.d, Wn.q
         local want = free and lerp(CONFIG.RUN_WIND[1], CONFIG.RUN_WIND[2], q) * clamp((v - 1.5) / 1.5, 0, 1) or 0
         Wn.a = Wn.a + (want - Wn.a) * perTick((want > Wn.a) and 0.22 or 0.16, S.dt)
@@ -685,6 +669,20 @@ do
         local m, long = L[1], lerp(0.62, 1.30, q) * L[2]
         K.fine(c, S.A.x + d * ((E[1] / 2 - E.at[1]) * long + L[3]) * PXM, S.A.y + (Wn.body + (E.at[2] - E[2] / 2 - Wn.body) * m) * PXM, 0, PXM / TEXEL * long * d, PXM / TEXEL * m, 1, 1, 1, Wn.a)
     end
+    -- ON HIS MOTORCYCLE the wind tears the black liquid off it: the tangle of ink of K.whirl trails behind it (where it begins is hidden behind the bike). It is turned over all the time, so it flutters
+    local Tr = { a = 0, kind = "whirlB" }
+    function K.tearOff() if Tr.c then give(Tr.c); Tr.c = nil end; Tr.a = 0 end
+    local function tearStep()
+        local R, v = S.ride, (S.vx or 0) * S.face
+        local want = R and R.p == "on" and CONFIG.BIKE_TEAR > 0 and not (S.hidden or S.blank) and clamp((v - 3) / 3, 0, 1) or 0
+        Tr.a = Tr.a + clamp(want - Tr.a, -6 * S.dt, 5 * S.dt)
+        if Tr.a < 0.03 then if Tr.c then K.tearOff() end; return end
+        if not Tr.c then Tr.c = take("whirlB"); if not Tr.c then Tr.a = 0; return end end
+        local q, n = clamp((v - 3) / 11, 0, 1), floor(S.t / 0.062)
+        local m = PXM * CONFIG.BIKE_TEAR * lerp(0.80, 1.15, q)
+        local long, high = m * (1 + 0.12 * sin(n * 2.3)), m * (1 + 0.25 * sin(n * 1.7)) * ((n % 2 == 1) and -1 or 1)
+        pin(Tr, S.A.x - S.face * (104 * PXM + EFFECT.whirlB[1] / 2 * (long - PXM)), S.A.y + S.up + (56 + 4 * sin(n * 2.9)) * PXM - (EFFECT.whirlB.at[2] - EFFECT.whirlB[2] / 2) * high, (n % 3 - 1) * 2.5, long * S.face, high, 1, 1, 1, Tr.a)
+    end
     -- WHERE IT BITES: a jagged star, a long needle of light through the one he hit (along the cut; at a stab it stands across it), a ball of fire for a blink of an eye. Then burning splinters fly on,
     -- ink bursts out behind the one he hit, and chips of light hang in the air
     local lean = 1
@@ -701,9 +699,9 @@ do
     end
     function K.effectsStep()
         local dt = S.dt
-        nightStep(); bigStep(); markStep(); windStep()
+        nightStep(); bigStep(); markStep(); windStep(); tearStep()
         fxStep(S.drops, dt, 11, 0, true, 2, true)
-        K.goreStep(dt); K.woundStep()
+        K.goreStep(dt)
         K.shakeStep()
         K.sayStep(dt)                                       -- (after the camera, so that the word stays in the picture)
     end

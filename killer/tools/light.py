@@ -113,13 +113,6 @@ def thrust(save):
     for ang, l, h in ((8.5, 390, 5.4), (-9.0, 350, 4.6), (4.2, 440, 3.4)): m |= spindle(x, y, 436 - math.cos(math.radians(ang)) * l / 2, -math.sin(math.radians(ang)) * l / 2, ang, l, h, .78, .9) > 0
     for i in range(12): s = 1 if i % 2 else -1; l = rng.uniform(46, 128); o = rng.uniform(17, 46); X = rng.uniform(150, 420); m |= spindle(x, y, X, s * o * (1.25 - X / 640), s * rng.uniform(1.5, 7), l, rng.uniform(1.6, 3.6), .70, .8) > 0
     L = clean(small(m, .45), 6); p = Picture(W, H).glow(L, 30, .60).light(L); cut_out(p, (0, H / 2), save, "thrust", long=500)
-    # what is left of it a moment later: it has fallen apart into splinters
-    m, v = np.zeros(x.shape, bool), np.zeros(x.shape, bool); rng = np.random.default_rng(18)
-    for i in range(34):
-        X = 500 * rng.beta(2.2, 1.7); wide = 4 + 40 * (1 - X / 500) ** .8; o = rng.normal(0, .55) * wide; l = rng.uniform(24, 118) * (.6 + .8 * X / 500); g = spindle(x, y, X, o, math.degrees(math.atan2(-o, 560 - X)) * .8, l, rng.uniform(1.1, 3.3), rng.uniform(.5, .8), .8) > 0
-        if i % 4 == 3: v |= g
-        else: m |= g
-    m |= spindle(x, y, 300, 0, 0, 400, 3.0, .74, .9) > 0; L, V = clean(small(m, .42), 4), clean(small(v, .42), 4); p = Picture(W, H).glow(L | V, 15, .44, (150, 170, 255), (80, 70, 240)); p.light(V, .8, (190, 176, 255), (96, 74, 224), VIOLET).light(L, .8); cut_out(p, (0, H / 2), save, "split", long=500)
 def needle(save):
     """the long needle of light through the one he hit: like a blade with a point at both ends, its edges made of many splinters"""
     W, H = 512, 110; x, y = grid(W, H, W / 2, H / 2); rng = np.random.default_rng(10); m = spindle(x, y, 0, 0, 0, 502, 12.5, .5, 1.15) > 0; c = np.zeros(x.shape, bool)

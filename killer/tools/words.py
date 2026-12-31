@@ -1,6 +1,7 @@
-# words.py: HE COUNTS IN FRENCH. Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf: white letters on a black strip, one picture for each word (say1.png ... say9.png). My own letters, drawn
+# words.py: HE COUNTS IN FRENCH. Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf: white letters on a black strip, one picture for each word. My own letters, drawn
 # pixel by pixel below: ten pixels tall (seven for the small ones), all their strokes two pixels wide, so that they can still be read on a phone. The strip is a stroke of his black ink with torn ends.
-# And the two words on THE LITTLE SCREEN OF HIS GOLDEN HANDLE: CLEAR_ (say10.png) and PRESCRIPT_ (say11.png), a black pane in a thin golden frame, with a point that shows down to the handle
+# They are things of the panel (buttons/word1.png ... word9.png). And two words on a black pane in a thin golden frame: CLEAR_ on THE LITTLE SCREEN OF HIS GOLDEN HANDLE (clear.png, a picture in the
+# world), PRESCRIPT_ at the top of the screen (buttons/news.png)
 #   python words.py <textures folder> [sheet.png]
 import os, sys
 import numpy as np
@@ -84,8 +85,8 @@ def pane(word):
 
 def pictures(save, same=True):
     wide = max(letters(w).shape[1] for w in WORDS) + 2 * SIDE if same else None
-    for n, w in enumerate(WORDS, 1): save("say%d" % n, Image.fromarray(strip(w, wide)).resize(((wide or strip(w).shape[1]) * FINE, (TOP + CAP + BOTTOM) * FINE), Image.NEAREST))
-    for n, w in ((10, "CLEAR_"), (11, "PRESCRIPT_")): a = pane(w); save("say%d" % n, Image.fromarray(a).resize((a.shape[1] * FINE, a.shape[0] * FINE), Image.NEAREST))
+    for n, w in enumerate(WORDS, 1): save("buttons/word%d" % n, Image.fromarray(strip(w, wide)).resize(((wide or strip(w).shape[1]) * FINE, (TOP + CAP + BOTTOM) * FINE), Image.NEAREST))
+    for n, w in (("clear", "CLEAR_"), ("buttons/news", "PRESCRIPT_")): a = pane(w); save(n, Image.fromarray(a).resize((a.shape[1] * FINE, a.shape[0] * FINE), Image.NEAREST))
 
 
 if __name__ == "__main__":
@@ -93,7 +94,7 @@ if __name__ == "__main__":
     def save(name, im): im.save(os.path.join(out, name + ".png")); P[name] = im
     pictures(save); print({k: v.size for k, v in P.items()})
     if len(sys.argv) > 2:
-        w, h = P["say1"].size; o = Image.new("RGB", (3 * (w + 24) + 24, 3 * (h + 24) + 150), (125, 123, 118))
-        for i, n in enumerate((10, 11)): im = P["say%d" % n]; o.paste(im, (24 + i * 420, 3 * (h + 24) + 24), im)
-        for i in range(9): im = P["say%d" % (i + 1)]; o.paste(im, (24 + i % 3 * (w + 24), 24 + i // 3 * (h + 24)), im)
+        w, h = P["buttons/word1"].size; o = Image.new("RGB", (3 * (w + 24) + 24, 3 * (h + 24) + 150), (125, 123, 118))
+        for i, n in enumerate(("clear", "buttons/news")): im = P[n]; o.paste(im, (24 + i * 420, 3 * (h + 24) + 24), im)
+        for i in range(9): im = P["buttons/word%d" % (i + 1)]; o.paste(im, (24 + i % 3 * (w + 24), 24 + i // 3 * (h + 24)), im)
         o.save(sys.argv[2])

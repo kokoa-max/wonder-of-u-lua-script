@@ -7,32 +7,43 @@
 do
     local Cl = { p = "off", k = 0, M = 0, x = 0, wet = 0, quick = false, dripT = 0 }
     S.twin = Cl
-    -- its pieces: { its picture, how high it sits (0 = on the ground, 1 = at the top), the pieces of him it copies (always the one of them that is seen just now; its picture was made from the first one) }
+    -- its pieces, ten in all (tools/clone.py: its hands belong to its forearms, its legs end in drops of the liquid): { its picture, how high it sits (0 = on the ground, 1 = at the top), the pieces of him
+    -- it copies (always the one of them that is seen just now) }
     local BODY = {
-        { "c_head", 1.00, "head", "head_m", "head2", "head2_m", "nape" }, { "c_trunk", 0.78, "half", "turned", "rear" }, { "c_chest", 0.82, "chest_in", "chest" },
-        { "c_belly", 0.66, "belly" }, { "c_waist", 0.54, "waist" }, { "c_arm", 0.80, "arm" }, { "c_fore", 0.64, "fore" }, { "c_hand", 0.54, "hand" }, { "c_handle", 0.54, "handle" },
-        { "c_arm_far", 0.80, "arm_far" }, { "c_fore_far", 0.64, "fore_far" }, { "c_hand_far", 0.54, "hand_far", "palm" },
-        { "c_thigh", 0.42, "thigh" }, { "c_shin", 0.20, "shin" }, { "c_foot", 0.02, "foot" }, { "c_thigh_far", 0.42, "thigh_far" }, { "c_shin_far", 0.20, "shin_far" }, { "c_foot_far", 0.02, "foot_far" },
+        { "c_head", 1.00, "head", "head_m", "head2", "head2_m", "nape" }, { "c_trunk", 0.70, "half", "turned", "rear", "waist" }, { "c_arm", 0.80, "arm" }, { "c_fore", 0.62, "fore" },
+        { "c_arm_far", 0.80, "arm_far" }, { "c_fore_far", 0.62, "fore_far" }, { "c_thigh", 0.42, "thigh" }, { "c_shin", 0.14, "shin" }, { "c_thigh_far", 0.42, "thigh_far" }, { "c_shin_far", 0.14, "shin_far" },
     }
     local PART, N = {}, seqLen(BODY)
     for i = 1, N do
         local B = BODY[i]
-        local one, L = K.piece[B[3]], {}
+        local E, L = EFFECT[B[1]], {}
+        local ox, oy = (E.at[1] - E[1] / 2) / E.fine, (E[2] / 2 - E.at[2]) / E.fine      -- (its joint, from the middle of its picture, in his pixels)
         for j = 3, seqLen(B) do
-            -- r = how much bigger or smaller its picture is stored than his; dx, dy = the joint of that piece sits somewhere else in the picture (pixels)
+            -- r = how much bigger or smaller its picture is stored than his; dx, dy = the joint of that piece sits somewhere else in the picture
             local Q = K.piece[B[j]]
-            L[j - 2] = { Q = Q, r = PXM / TEXEL / EFFECT[B[1]].fine / Q.sc, dx = Q.ox - one.ox, dy = Q.oy - one.oy }
+            L[j - 2] = { Q = Q, r = PXM / TEXEL / E.fine / Q.sc, dx = Q.ox - ox, dy = Q.oy - oy, side = B[j] == "waist" }
         end
-        PART[i] = { kind = B[1], h = B[2], from = L, many = seqLen(L) }
+        PART[i] = { kind = B[1], h = B[2], from = L, many = seqLen(L), ox = ox, oy = oy }
     end
-    local WP = {}                                            -- the pictures of its weapons: the same ones as his, dark as ink
+    -- its weapons: four shapes of the liquid, drawn out to the size of the weapon he holds. { which shape, from where to where it goes: along the weapon from the opening of the handle, and to its sharp
+    -- side (his pixels) }; the whip has a second one: stretched out
+    local ARMS = {
+        { { "c_blade", -50, 224, -31, 31 } }, { { "c_axe", -39, 63, -22, 30 } }, { { "c_blade", -39, 126, -7, 7 } }, { { "c_blade", -36, 128, -11, 11 } }, { { "c_blade", -45, 137, -7, 7 } }, { { "c_axe", -79, 106, -53, 53 } },
+        { { "c_blade", -46, 208, -25, 25 } }, { { "c_whip", -48, 328, -12, 59 }, { "c_whip", -48, 361, -12, 12 } }, { { "c_scythe", -178, 167, -41, 163 } },
+    }
+    for n = 1, 9 do
+        for j = 1, seqLen(WEAPON[n]) do
+            local A, W = ARMS[n][j], WEAPON[n][j]
+            local E = EFFECT[A[1]]
+            -- kx, ky = how much its picture is drawn out; dx, dy = from the middle of his picture to the middle of its one (metres, as long as his holder has the size 1)
+            A.kx, A.ky = (A[3] - A[2]) / E[1] * W[5], (A[5] - A[4]) / E[2] * W[5]
+            A.dx, A.dy = ((A[2] + A[3]) / 2 - W[3] - W[1] / W[5] / 2) * W[5] * TEXEL, (W[4] + W[2] / W[5] / 2 - (A[4] + A[5]) / 2) * W[5] * TEXEL
+        end
+    end
+    local HAS = {}                                           -- the pictures of the four shapes
     local function fetch()
         for i = 1, N do local P = PART[i]; if not P.c then P.c = take(P.kind) end end
-        for n = 1, 9 do
-            WP[n] = WP[n] or {}
-            for j = 1, seqLen(WEAPON[n]) do if not WP[n][j] then WP[n][j] = take("v" .. n .. ("de"):sub(j, j)) end end
-        end
-        Cl.pool = Cl.pool or take("c_pool")
+        for n = 1, 9 do for j = 1, seqLen(ARMS[n]) do local k = ARMS[n][j][1]; if not HAS[k] then HAS[k] = take(k) end end end
         Cl.have = true
     end
     local function hide()
@@ -55,10 +66,15 @@ do
                 if F and k < 1 then e = clamp(k * 1.7 - P.h * 0.7, 0, 1) end
                 if e <= 0.03 then sprHide(c)
                 else
-                    local s = F.Q.c
-                    local x, y, rot, wide, long = s.wx, s.wy, s.wr, s.ws, s.wl
-                    if F.dx ~= 0 or F.dy ~= 0 then
-                        local a, ox, oy = rot * D2R, F.dx * wide / F.Q.sc * PXM, F.dy * long / F.Q.sc * PXM
+                    local s, sc = F.Q.c, F.Q.sc
+                    local x, y, rot, wide, long, dx, dy = s.wx, s.wy, s.wr, s.ws, s.wl, F.dx, F.dy
+                    if F.side then                          -- (seen from the side his trunk is three pieces: its one lies between his hip and his neck, and is slimmer)
+                        local x2, y2 = K.W(J.nx, J.ny)
+                        x, y = K.W(J.hx, J.hy)
+                        rot, wide, dx, dy = atan2(x - x2, y2 - y) / D2R, wide * 0.76, -P.ox, -P.oy
+                    end
+                    if dx ~= 0 or dy ~= 0 then
+                        local a, ox, oy = rot * D2R, dx * wide / sc * PXM, dy * long / sc * PXM
                         local co, si = cos(a), sin(a)
                         x, y = x + ox * co - oy * si, y + ox * si + oy * co
                     end
@@ -77,22 +93,31 @@ do
         -- its weapon
         local W = S.wp
         local s = W.st > 0 and W.n > 0 and K.weapon[W.n][W.st] or nil
-        local c = s and s.vis and s.wx and k > 0.7 and WP[W.n][W.st] or nil
+        local A = s and s.vis and s.wx and k > 0.7 and ARMS[W.n][W.st] or nil
+        local c = A and HAS[A[1]] or nil
         if c ~= Cl.w then if Cl.w then sprHide(Cl.w) end; Cl.w = c end
         if c then
-            local G, d = CONFIG.TWIN_COLOR, floor(lerp(0.2, 1, clamp(W.form or 1, 0, 1)) * 6 + 0.5) / 6
-            sprScale(c, -s.ws, s.wl); sprMove(c, M2 - s.wx, s.wy, -s.wr); sprShow(c)
-            sprColor(c, G[1] * d, G[2] * d, G[3] * d, 1)
+            local d = floor(lerp(0.2, 1, clamp(W.form or 1, 0, 1)) * 6 + 0.5) / 6
+            local a, ox, oy = s.wr * D2R, A.dx * s.ws, A.dy * s.wl
+            local co, si = cos(a), sin(a)
+            sprScale(c, -s.ws * A.kx, s.wl * A.ky); sprMove(c, M2 - (s.wx + ox * co - oy * si), s.wy + ox * si + oy * co, -s.wr); sprShow(c)
+            sprColor(c, d, d, d, 1)
         end
     end
+    -- THE PUDDLE it stands in: the ink disc, seen flat. When he needs that one himself it has none for a moment
+    function K.twinPool() if Cl.pool then give(Cl.pool); Cl.pool, Cl.dry = nil, S.t + 0.35 end end
     local function puddle(ground, k)
-        local c, w = Cl.pool, Cl.wet
-        if not c then return end
-        if w <= 0.03 then sprHide(c); return end
+        local w = Cl.wet
+        if w <= 0.03 then if Cl.pool then give(Cl.pool); Cl.pool = nil end; return end
+        if not Cl.pool then
+            if S.t < (Cl.dry or 0) then return end
+            Cl.pool = take("disc")
+            if not Cl.pool then return end
+        end
         -- (it spreads while it melts, and gets smaller while it runs or is in the air)
-        local s = PXM / TEXEL / EFFECT.c_pool.fine
-        sprScale(c, s * w * (1.30 - 0.30 * k) * lerp(1, 0.6, clamp(abs(S.vx or 0) / 8 + (S.up or 0), 0, 1)), s * lerp(0.5, 1, w))
-        sprMove(c, Cl.x, ground + 0.022, 0); sprShow(c)
+        local c, s = Cl.pool, CONFIG.TWIN_POOL / (EFFECT.disc[1] * 0.5 * TEXEL)
+        sprScale(c, s * w * (1.30 - 0.30 * k) * lerp(1, 0.6, clamp(abs(S.vx or 0) / 8 + (S.up or 0), 0, 1)), s * 0.30 * lerp(0.5, 1, w))
+        sprMove(c, Cl.x, ground + 0.022, 0); sprColor(c, 1, 1, 1, 1); sprShow(c)
     end
 
     local function rise(M, quick)

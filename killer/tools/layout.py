@@ -28,12 +28,16 @@ x, y, t = WIN
 for n in range(9): A["use%d" % (n + 1)] = (x + (n % 3 - 2) * t, y + (2.5 - n // 3) * t, t, t, "dbg_w%d" % (n + 1), "debug_on", False)
 for i, (g, pic) in enumerate((("todo", "dbg_todo"), ("done", "dbg_done"), ("form1", "dbg_form1"), ("form2", "dbg_form2"))): A[g] = (x + (1 + i % 2) * t, y + (2.25 - 1.5 * (i // 2)) * t, t, 1.5 * t, pic, "debug_on", False)
 for i, g in enumerate(("clone", "bike")): A[g] = (x - 2.5 * t + 5 * t * (i + .5) / 2, y - .5 * t, 5 * t / 2, t, "dbg_" + g, "debug_on", False)
+# he counts his weapons (Un ... Neuf), and PRESCRIPT_: at the top in the middle, one at a time. The debug window reaches into the same place: the script never shows both
+SAY = (0, 440)
+for i in range(1, 10): A["word%d" % i] = (*SAY, 400, 96, "word%d" % i, "", False)
+A["news"] = (*SAY, 416, 80, "news", "", False); SPOKEN = {"word%d" % i for i in range(1, 10)} | {"news"}
 JOYSTICK = (-880, -250, 320)
-UNTOUCHED = {p + g for p in ("", "s") for g in ("card", "line1", "line2", "line3", "cleared")}  # only to look at. (The flames are a part of the red button: whichever of the two is on top, a tap there means RED)
+UNTOUCHED = {p + g for p in ("", "s") for g in ("card", "line1", "line2", "line3", "cleared")} | SPOKEN  # only to look at. (The flames are a part of the red button: whichever of the two is on top, a tap there means RED)
 WORDS = {"line1": 30, "line2": 30, "line3": 30, "sline1": 30, "sline2": 30, "sline3": 30, "scard": 34, "switch": 17}                       # the script writes on these: the size of the letters
-# five panels, so that none is much bigger than the biggest one that is known to run (16 things on one): the joystick and all skills on the first, the small buttons on the second, the debug window on the
+# five panels, so that none is bigger than the biggest one that is known to run (16 things on one): the joystick and all skills on the first, the small buttons and the words on the second, the debug window on the
 # third, the two cards on the fourth (it is the only one that comes with words of its own: whatever the game should think of them, all buttons are there), the flames and the gray skills on the fifth
-def panel_of(g): return 1 if g.rstrip("2") in SKILL or g in ("gray", "gray2") else 2 if g in SMALL else 4 if g in UNTOUCHED else 5 if g.endswith("_g") or g[:4] == "fire" else 3
+def panel_of(g): return 1 if g.rstrip("2") in SKILL or g in ("gray", "gray2") else 2 if g in SMALL or g in SPOKEN else 4 if g in UNTOUCHED else 5 if g.endswith("_g") or g[:4] == "fire" else 3
 PANELS = [[g for g in A if panel_of(g) == p] for p in (1, 2, 3, 4, 5)]
 def boxes(shown=None):
     """name -> (left, bottom, right, top) of everything (or of what is on the screen)"""
@@ -53,4 +57,6 @@ if __name__ == "__main__":
                 if round_ and d > (ra[2] + rb[2]) / 2 * .985: continue                # (round buttons: only their corners, which are empty)
                 print("over each other:", p, q, [round(v) for v in o]); bad += 1
         out = [g for g, b in B.items() if b[0] < -1137 or b[2] > 1137 or b[1] < -556 or b[3] > 556]; print(len(S), "things at once" + (", off the screen: %s" % out if out else ""), end="; ")
-    print(); print(len(A), "things and a joystick,", bad, "overlaps | on the five panels:", [len(p) + (i == 0) for i, p in enumerate(PANELS)])
+    B = boxes(); w = B["word1"]; n_ = B["news"]; w = (min(w[0], n_[0]), min(w[1], n_[1]), max(w[2], n_[2]), max(w[3], n_[3])); hits = [g for g, b in B.items() if g not in SPOKEN and min(min(w[2], b[2]) - max(w[0], b[0]), min(w[3], b[3]) - max(w[1], b[1])) > 0]
+    print(); print("where he counts there is also:", hits); bad += sum(A[g][5] != "debug_on" for g in hits)
+    print(len(A), "things and a joystick,", bad, "overlaps | on the five panels:", [len(p) + (i == 0) for i, p in enumerate(PANELS)])

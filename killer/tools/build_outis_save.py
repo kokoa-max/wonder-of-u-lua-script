@@ -29,14 +29,18 @@ SOUND_LIMIT = float(one(r"\bSOUND_LIMIT\s*= (\d+)"))
 def size_of(name): return tuple(float(v) for v in one(r"\b" + name + r"\s*= \{([^}]*)\}").split(",")[:2])
 TRIG_LIVING, TRIG_ALL = size_of("TRIG_LIVING"), size_of("TRIG_ALL")
 # his pictures: { drawing order, picture }, the same lists the script reads (a last number, if there is one, is the place a picture takes when it lies behind something: only the script needs it)
-pics = [(int(o), t) for k, t, o in re.findall(r'\{ "(\w+)", "(\w+)", (\d+)(?:, \d+)* \}', section("PIECES"))]; assert len(pics) == 36, len(pics)
+pics = [(int(o), t) for k, t, o in re.findall(r'\{ "(\w+)", "(\w+)", (\d+)(?:, \d+)* \}', section("PIECES"))]; assert len(pics) == 34, len(pics)
 body = len(pics)
+kinds = [re.findall(r'\{ "(\w+)", "(\w+)", \d+(?:, \d+)* \}', section("PIECES")), re.findall(r'\{ "(\w+)",\s*"(\w+)",\s*\d+, \d+(?:, \d+)? \}', section("FX"))]          # (a light once had the name of his shoe: it took the shoe's picture and its place)
+assert len({q[0] for q in kinds[0] + kinds[1]}) == len(kinds[0] + kinds[1]) and not {q[1] for q in kinds[0]} & {q[1] for q in kinds[1]}, "two things have the same name"
 for k, t, o, n in re.findall(r'\{ "(\w+)",\s*"(\w+)",\s*(\d+), (\d+)(?:, \d+)? \}', section("FX")): pics += [(int(o) + i * 10, t) for i in range(int(n))]
 others = [int(v) for m in re.findall(r'\{ "\w+",\s*"\w+",\s*\d+((?:, \d{4})+) \}', section("PIECES")) for v in m[2:].split(", ")] + [int(v) for v in re.findall(r'\{ "\w+",\s*"\w+",\s*\d+, \d+, (\d{4}) \}', section("FX"))]
 assert not set(others) & {o for o, t in pics} and len(others) == len(set(others)) > 20, "a second place is already taken"
 assert len({o for o, t in pics}) == len(pics), "two holders share a drawing order"
 from lupa.lua52 import LuaRuntime as _L; _e = _L().eval('function(s) local f, e = load(s); return e or "" end')(code); assert _e == "", "the script does not compile: " + _e
-assert len(pics) <= 184 and TPS <= 61, ("more than the real game takes", len(pics), TPS)      # (what ran without an overload in the real game: 184 holders x 90 and 88 x 120, most of them at rest; 127 x 61 with everything moving. Holders that nobody sees cost nothing while he runs)
+# HOW MANY PICTURE HOLDERS THE REAL GAME TAKES (seen in the user's videos, at about 60 ticks a second): with 123 to 127 of them (Yoru, Outis 6 and 7) the game's sign MEMORY OVERLOAD never came; with 183 and more
+# it always did, even with a chip that did nothing at all (an empty test save), and with Outis 9 (184). From then on the game lets a script run only a fraction of every second. So: never more than 127
+assert len(pics) <= 127 and TPS <= 61, ("more than the real game takes", len(pics), TPS)
 for o, t in pics:
     w, h = Image.open(os.path.join(tex, t + ".png")).size; assert w <= 512 and h <= 512, (t, w, h)
 

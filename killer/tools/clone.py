@@ -1,20 +1,23 @@
 """SAIKAI: the clone of Outis, made of the black liquid of his handle. Every piece of it is the user's own picture of that piece of him, cast in the liquid: black and wet, the folds of the suit only just to be seen, a cold line of
 light along its edges, a few bright wet spots. So it is as big as he is, bends in the same joints, and the script can copy each piece of him one to one (src/9a_clone.lua turns it over).
-It has fewer pieces than he has: one head, one trunk turned to the side (used for all three views), no corners at knees and elbows (its limbs are round there), no shoulder pads (the shoulders are part of its arms).
+It has far fewer pieces than he has, ten in all: a head, one trunk for all views, and two for each arm and leg. Its hands are one with its forearms, its legs end in drops of the liquid instead of shoes (so they stand on
+the ground whichever way it leans), and there are no corners at knees and elbows (its limbs are round there) and no shoulder pads. For its weapons there are four shapes of the liquid, a blade, an axe, a whip and a scythe:
+the script draws them out to the size of the weapon he holds just now.
 Usage: python clone.py <textures> [sheet.png]"""
-import os, sys
+import math, os, sys
 import numpy as np, cv2
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rig, views
 views.add(); P, BIG = rig.P, rig.BIG
 DEEP, BLACK, DARK, MID, COLD, SHINE = (3, 3, 8), (11, 12, 20), (22, 25, 39), (44, 52, 82), (98, 120, 180), (226, 236, 255); TONES = np.array([DEEP, BLACK, DARK, MID, COLD, SHINE], np.uint8)
-# piece of the clone: (the user's picture it is made of, round places [x, y, radius] added to its outline, in his pixels). FAR ones are a little darker
+# piece of the clone: (the user's picture it is made of; another one that is joined to it: which, and where its left top corner lies; round places [x, y, radius] added to its outline; how far it grows to the left, right and
+# down so that they fit), all in his pixels. FAR ones are a little darker
 PIECES = {
-    'c_head': ('head', ()), 'c_chest': ('chest_in', ()), 'c_belly': ('belly', ()), 'c_waist': ('waist', ()), 'c_trunk': ('half', ()),
-    'c_arm': ('arm', ((10, 9.5, 8.4), (10, 36, 7.2))), 'c_fore': ('fore', ((9, 9, 7.2), (10, 46, 4.6))), 'c_hand': ('hand', ()),
-    'c_thigh': ('thigh', ((11, 11, 10.4), (9, 62, 8.4))), 'c_shin': ('shin', ((10, 9, 8.4),)), 'c_foot': ('foot', ()), 'c_handle': ('handle', ())}
-FAR = {'c_arm_far': 'c_arm', 'c_fore_far': 'c_fore', 'c_hand_far': 'c_hand', 'c_thigh_far': 'c_thigh', 'c_shin_far': 'c_shin', 'c_foot_far': 'c_foot'}
+    'c_head': ('head', None, (), (0, 0, 0)), 'c_trunk': ('half', None, (), (0, 0, 0)),
+    'c_arm': ('arm', None, ((10, 9.5, 8.4), (10, 36, 7.2)), (0, 0, 0)), 'c_fore': ('fore', ('hand', 3, 45), ((9, 9, 7.2), (10, 46, 5.0)), (0, 3, 15)),
+    'c_thigh': ('thigh', None, ((11, 11, 10.4), (9, 62, 8.4)), (0, 0, 0)), 'c_shin': ('shin', None, ((10, 9, 8.4), (8, 77, 9.6), (9, 70, 7.4)), (3, 2, 10))}
+FAR = {'c_arm_far': 'c_arm', 'c_fore_far': 'c_fore', 'c_thigh_far': 'c_thigh', 'c_shin_far': 'c_shin'}
 def liquid(im, fine, rounds=(), far=False, seed=0):
     """the picture cast in black liquid"""
     a = np.array(im.convert('RGBA')).astype(np.float32); h, w = a.shape[:2]; inside = a[..., 3] > 100; lum = np.where(inside, (a[..., 0] * .30 + a[..., 1] * .59 + a[..., 2] * .11) / 255, 0)
@@ -43,39 +46,61 @@ def liquid(im, fine, rounds=(), far=False, seed=0):
     if far: t -= .75
     q = np.clip(np.floor(t), 0, 5).astype(int); o = np.zeros((H, W, 4), np.uint8); o[..., :3] = TONES[q]; o[..., 3] = m * 255
     return Image.fromarray(o).resize((w, h), Image.NEAREST)
-def ink(im, seed=3):
-    """one of his cuts of light, cast in ink: what is white in it is black, with a thin cold line along its edge; its glow is a dark violet one"""
-    a = np.array(im.convert('RGBA')).astype(np.float32); al = a[..., 3] / 255; L = (a[..., 0] * .30 + a[..., 1] * .59 + a[..., 2] * .11) / 255; hot = ((L > .72) & (al > .6)); body = hot | ((L < .30) & (al > .6))
-    d = cv2.distanceTransform(hot.astype(np.uint8), cv2.DIST_L2, 5); o = np.zeros_like(a); o[..., :3] = (58, 54, 120); o[..., 3] = al * 150
-    o[body] = (*BLACK, 255); o[hot & (d <= 2.2)] = (*COLD, 255); o[hot & (d <= 1.1)] = (176, 190, 240, 255); y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32); n = cv2.GaussianBlur(np.random.default_rng(seed).normal(0, 1, L.shape).astype(np.float32), (0, 0), 7); n /= n.std()
-    o[hot & (d > 5) & (n > 1.15)] = (*DARK, 255); return Image.fromarray(np.clip(o, 0, 255).astype(np.uint8), 'RGBA')
-POOL = (124, 15)                                            # the puddle it stands in, in his pixels; its middle is the ground under it
-def puddle(seed=21):
-    w, h = POOL; r = np.random.default_rng(seed); y, x = np.mgrid[0:h, 0:w].astype(np.float32); x = (x + .5 - w / 2) / (w / 2); y = (y + .5 - h / 2) / (h / 2); a = np.arctan2(y, x)
-    rim = .80 + .10 * np.sin(3 * a + .6) + .07 * np.sin(7 * a + 2.1) + .05 * np.sin(11 * a); m = np.hypot(x, y) < rim; m |= np.hypot((x - .86) * 8.2, (y + .1)) < .34; m |= np.hypot((x + .90) * 8.2, (y - .25)) < .28
-    im = np.zeros((h, w, 4), np.uint8); im[m] = (0, 0, 0, 255); o = np.array(liquid(Image.fromarray(im, 'RGBA'), 1, (), False, seed)); ring = np.hypot(x, y) / rim
-    for r0, x0, x1, c in ((.52, -.55, .10, MID), (.52, -.40, -.18, COLD), (.74, .10, .62, MID), (.74, .22, .42, COLD), (.30, .05, .30, MID)): o[m & (np.abs(ring - r0) < .075) & (y < 0) & (x > x0) & (x < x1)] = (*c, 255)
-    return Image.fromarray(o).resize((w * BIG, h * BIG), Image.NEAREST)
-def effects(T):
-    """(name, picture): its cuts are the script's cutA and thrust, cast in ink, so they are placed with the same numbers; and its puddle"""
-    return [('cutC', ink(Image.open(os.path.join(T, 'cutA.png')))), ('stabC', ink(Image.open(os.path.join(T, 'thrust.png')), 5)), ('c_pool', puddle())]
+def curve(P, n=14):
+    P = [np.array(q, float) for q in P]; m = len(P); O = []
+    for i in range(m - 1):
+        a, b, c, d = (P[min(max(i + k, 0), m - 1)] for k in (-1, 0, 1, 2))
+        for j in range(n): t = j / n; O.append(tuple(.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return O + [tuple(P[-1])]
+def shape(x0, y0, x1, y1, fine, draw, seed):
+    """one of its weapons: x along it from the opening of the handle, y to its sharp side, in his pixels; draw(poly, line, dot) fills it in"""
+    Z = 8; W, H = x1 - x0, y1 - y0; m = np.zeros((H * Z, W * Z), np.uint8); q = lambda p: (int(round((p[0] - x0) * Z)), int(round((p[1] - y0) * Z)))
+    def poly(P, on=255): cv2.fillPoly(m, [np.int32([q(p) for p in P])], on)
+    def line(P, ws):
+        ws = np.interp(np.linspace(0, 1, len(P)), np.linspace(0, 1, len(ws)), ws)
+        for i in range(len(P)):
+            cv2.circle(m, q(P[i]), max(1, int(ws[i] * Z / 2)), 255, -1)
+            if i: cv2.line(m, q(P[i - 1]), q(P[i]), 255, max(1, int(ws[i] * Z)))
+    def dot(x, y, r, ry=None): cv2.ellipse(m, q((x, y)), (int(r * Z), int((ry or r) * Z)), 0, 0, 360, 255, -1)
+    draw(poly, line, dot); on = cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA) > 110; o = np.zeros((H, W, 4), np.uint8); o[on] = (60, 60, 60, 255)
+    im = Image.fromarray(o, 'RGBA').resize((W * fine, H * fine), Image.NEAREST); return liquid(im, fine, (), False, seed)
+def drops(line, dot, L):
+    """threads of the liquid that hang down from its edge, each with a drop at its end: (x, y, how long, how thick)"""
+    for x, y, l, w in L: line([(x, y - 2), (x + .4, y + l * .6), (x + .2, y + l)], (w * 1.7, w * .7, w)); dot(x + .2, y + l, w * .85)
+def blade(poly, line, dot):
+    poly([(-39, 0), (-31, -5), (-24, 0), (-31, 5)]); line([(-26, 0), (6, 0)], (3.2, 3.6)); poly([(2, 0), (8, -11), (13, 0), (8, 11)])
+    poly([(9, -16), *curve([(14, -17), (50, -12.5), (100, -7), (140, -2.6), (159, 0)]), *curve([(159, 0), (140, 3.4), (100, 7.6), (50, 12.2), (14, 16)]), (9, 14)]); drops(line, dot, ((30, 14, 5, 2.6), (62, 11, 7, 3), (88, 9, 4, 2.4), (118, 6, 6, 2.4)))
+def axe(poly, line, dot):
+    poly([(-59, 0), (-50, -5), (-42, 0), (-50, 5)]); line([(-46, 0), (92, 0)], (3.4, 5, 5.4)); poly([(2, 0), (8, -6), (15, 0), (8, 6)])
+    poly([(66, 3), *curve([(66, 6), (61, 22), (50, 34), (40, 40)]), *curve([(40, 40), (60, 47), (82, 48), (97, 43)]), *curve([(97, 43), (92, 26), (91, 10)]), (91, 2)])                                                              # the blade, to its sharp side
+    poly([(68, -2), (67, -14), (60, -19), (61, -45), (66, -49), (93, -49), (98, -45), (97, -19), (90, -14), (90, -2)]); drops(line, dot, ((52, 44, 4, 2.6), (72, 47, 2.5, 2.4)))                                               # the heavy block on its back
+def whip(poly, line, dot):
+    poly([(-47, 0), (-36, -6), (-26, 0), (-36, 6)]); line([(-30, 0), (36, 0)], (3.4, 4.6)); P = [(36 + k * 6.2, 5.2 * math.sin(k * .62) * min(1, k / 6)) for k in range(50)]; line(P, (6.4, 5.4, 4.6, 3.6)); poly([(336, -1), (343, -7), (360, 0), (343, 7)])
+    for k in range(5, 48, 7): dot(P[k][0], P[k][1], 5.4, 4.6)
+    drops(line, dot, ((74, 3, 6, 2.2), (152, 4, 5, 2), (238, 3, 6, 2)))
+def scythe(poly, line, dot):
+    line(curve([(-177, 0), (-150, 1), (-118, -4), (-84, 6), (-50, -2), (-20, 0), (20, 0), (52, 5), (80, -5), (112, 0), (146, 0)]), (2.4, 5, 5.4, 5, 5.6, 6)); poly([(140, -4), (166, 0), (140, 4)])
+    poly(curve([(132, -41), (143, -18), (148, 16), (142, 62), (127, 108), (108, 142), (89, 162)]) + curve([(89, 162), (104, 122), (113, 82), (114, 44), (108, 12), (106, -8), (120, -18), (128, -30), (132, -41)]))
+    line(curve([(48, 4), (44, -14), (32, -22), (18, -20)]), (5, 4, 1.6)); drops(line, dot, ((-96, 5, 7, 2.6), (-36, 2, 5, 2.2), (70, 0, 7, 2.6)))
+ARMS = {'c_blade': (-40, -20, 160, 20, 2, blade, 61), 'c_axe': (-60, -50, 100, 52, 2, axe, 62), 'c_whip': (-48, -14, 362, 14, 1, whip, 63), 'c_scythe': (-178, -42, 168, 164, 1, scythe, 64)}
 def pictures(T):
-    """(name, picture, entry like the ones of shapes.json)"""
-    for i, (k, (src, rounds)) in enumerate(PIECES.items()): q = P[src]; yield k, liquid(Image.open(os.path.join(T, src + '.png')), int(q.get('fine', BIG)), rounds, False, 5 + i), q
-    for i, (k, own) in enumerate(FAR.items()): src, rounds = PIECES[own]; q = P[src]; yield k, liquid(Image.open(os.path.join(T, src + '.png')), int(q.get('fine', BIG)), rounds, True, 40 + i), q
+    """(name, picture, { at = where its joint lies in the picture, fine = so many of its pixels are one of his })"""
+    def one(k, far, seed):
+        src, more, rounds, (l, r, d) = PIECES[k]; q = P[src]; f = int(q.get('fine', BIG)); im = Image.open(os.path.join(T, src + '.png')).convert('RGBA'); o = Image.new('RGBA', (im.width + (l + r) * f, im.height + d * f), (0, 0, 0, 0)); o.alpha_composite(im, (l * f, 0))
+        if more: h = Image.open(os.path.join(T, more[0] + '.png')).convert('RGBA'); assert int(P[more[0]].get('fine', BIG)) == f; o.alpha_composite(h, ((more[1] + l) * f, more[2] * f))
+        return liquid(o, f, [(x + l, y, z) for x, y, z in rounds], far, seed), dict(at=((q['at'][0] + l) * f, q['at'][1] * f), fine=f)
+    for i, k in enumerate(PIECES): yield (k, *one(k, False, 5 + i))
+    for i, (k, own) in enumerate(FAR.items()): yield (k, *one(own, True, 40 + i))
+    for k, (x0, y0, x1, y1, f, draw, seed) in ARMS.items(): yield k, shape(x0, y0, x1, y1, f, draw, seed), dict(at=(-x0 * f, -y0 * f), fine=f)
 def main():
     T = sys.argv[1]; L = list(pictures(T))
     for k, im, q in L: im.save(os.path.join(T if len(sys.argv) < 4 else sys.argv[3], k + '.png'))
-    X = effects(T)
-    for k, im in X: im.save(os.path.join(T if len(sys.argv) < 4 else sys.argv[3], k + '.png'))
-    print(len(L), 'pieces', {k: im.size for k, im, q in L}, {k: im.size for k, im in X})
+    print(len(L), 'pictures', {k: im.size for k, im, q in L})
     if len(sys.argv) > 2:
-        o = Image.new('RGBA', (1500, 620), (125, 123, 118, 255)); x, y, tall = 10, 10, 0
+        o = Image.new('RGBA', (1500, 900), (125, 123, 118, 255)); x, y, tall = 10, 10, 0
         for k, im, q in L:
-            f = int(q.get('fine', BIG)); s = im.resize((im.width * 3 // f, im.height * 3 // f), Image.NEAREST) if f != 3 else im
+            f = q['fine']; z = 3 if k not in ARMS else 2; s = im.resize((im.width * z // f, im.height * z // f), Image.NEAREST)
             if x + s.width > 1490: x, y, tall = 10, y + tall + 10, 0
             o.alpha_composite(s, (x, y)); x += s.width + 12; tall = max(tall, s.height)
-        x = 10
-        for k, im in X: s = im.resize((im.width * 3 // 4, im.height * 3 // 4), Image.NEAREST) if k != 'c_pool' else im.resize((im.width * 2, im.height * 2), Image.NEAREST); o.alpha_composite(s, (x, 250)); x += s.width + 12
         o.convert('RGB').save(sys.argv[2])
 if __name__ == '__main__': main()

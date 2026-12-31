@@ -1,7 +1,7 @@
 """Makes everything the script needs that comes out of pictures: his weapons, the words he counts with, the ghosts of him, the drop, the black screen, and the
 tables 2_shapes.lua (his parts, the weapons, his poses) and 2_effects.lua (all effect pictures).
 usage: python bake_script.py <textures folder> <src folder> <Yoru's textures (blood fans and smoke, my own drawings)>"""
-import json, math, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import json, math, multiprocessing, os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np, cv2
 from PIL import Image
 import rig, hold, poses, draw_fx, weapons, views
@@ -10,58 +10,48 @@ TEX, SRC, OLD = sys.argv[1:4]; J = rig.J; HIP = J["hip"]
 def f(v): v = round(float(v), 3); return str(int(v)) if v == int(v) else repr(v)
 def up(k): return (J[k][0] - HIP[0], HIP[1] - J[k][1])                                     # a joint from his hip, y up
 # ------------------------------------------------------------------------------------------------ pictures
+# every line of JOBS is a piece of work that needs nothing from the others, so four of them are drawn at the same time. Each one hands back what it has drawn: the name of a picture and its numbers
 draw_fx.OUT = TEX
-for n, g in draw_fx.ALL.items(): g()
-E = {n: dict(m) for n, m in draw_fx.META.items()}
-WEAP = {n: [] for n in range(1, 10)}
-for n, k in [(n, n) for n in range(1, 10)] + [(8, "8e")]:                                # (the whip has a second picture: stretched out)
-    im, c, fine = weapons.finished(k); assert max(im.size) <= 512; im.save(os.path.join(TEX, "w%d%s.png" % (n, "e" if k == "8e" else "d"))); WEAP[n].append((im.width, im.height, c[0], c[1], fine))
-import words                                                                             # he counts: Un ... Neuf, white on a black strip
-def say(n, im): im.save(os.path.join(TEX, n + ".png")); E[n] = dict(w=im.width, h=im.height)
-words.pictures(say)
-def copy_of(name, p, smear, seed):
-    """him as a pale ghost that is torn away behind him: a bright line round everything, hardly anything inside; the script gives it its colour"""
-    W, H = 460, 300; at = (250, 270); c = Image.new("RGBA", (W, H), (0, 0, 0, 0)); hold.show(c, hold.make(p), at, 1); m = np.array(c)[..., 3] > 127; t = np.full(m.shape, -1, int); t[m] = 2; t[m & ~np.roll(m, 2, 0)] = 3; t[m & ~np.roll(m, -2, 1)] = 3; L = np.array(c)[..., :3].max(2); t[m & (L < 26)] = 1
-    r = np.random.default_rng(seed)
-    if smear:
-        for y in range(0, H, 2):
-            xs = np.nonzero(m[y])[0]
-            if not len(xs): continue
-            l = int(smear * (.25 + .75 * r.random() ** 2.2) * (.4 + .6 * math.sin(y * .21) ** 2)); x0 = xs.min(); a = max(0, x0 - l); t[y:y + 2, a:x0 + 2] = np.where(t[y:y + 2, a:x0 + 2] < 0, 1 if r.random() < .6 else 2, t[y:y + 2, a:x0 + 2])
-            if r.random() < .30: q = x0 + int(r.integers(2, max(3, len(xs) // 2 + 3))); t[y:y + 2, x0 - 2:q] = -1                          # a tear
-    on = np.pad(t >= 0, 1); line = (t >= 0) & ~(on[:-2, 1:-1] & on[2:, 1:-1] & on[1:-1, :-2] & on[1:-1, 2:]); o = np.zeros((H, W, 4), np.uint8); o[t >= 0, :3] = np.array([(0,) * 3, (120, 134, 168), (168, 186, 220), (255, 255, 255)], np.uint8)[t[t >= 0]]; o[t >= 0, 3] = np.array([0, 96, 74, 178], np.uint8)[t[t >= 0]]; o[line, :3] = 255; o[line, 3] = 255; im = Image.fromarray(o, "RGBA"); b = im.getbbox(); im.crop(b).save(os.path.join(TEX, name + ".png")); E[name] = dict(w=b[2] - b[0], h=b[3] - b[1], at=(at[0] - b[0], at[1] - b[1]))
-copy_of("c_run", poses.RUN, 74, 5)
-# the arms of the barrage (two of its pixels are one of his)
-import jab
-im, e = jab.picture(); im.save(os.path.join(TEX, "jab.png")); E["jab"] = dict(w=im.width, h=im.height, at=e)
-# his motorcycle (two of its pixels are one of his; at = the point on the ground between its wheels, in a wheel: its axle)
-import bike
+import words, jab, bike, ring
 assert (bike.SEAT, (bike.GRIP, bike.FARGRIP), bike.PEG, (bike.PLUG, bike.PLUGAIM)) == (poses.SEAT, poses.GRIPS, poses.PEG, poses.PLUG), "tools/poses.py has other numbers for the motorcycle than tools/bike.py"
-E.update(bike.paint(TEX))
-# the three rings of light round his weapons (two of their pixels are one of his)
-import ring
-E.update(ring.paint(TEX))
-# his clone: his own body pictures, cast in the black liquid, its cuts and the puddle it stands in (fine = so many of its pixels are one of his)
+def keep(L, n, im, **meta): im.save(os.path.join(TEX, n + ".png")); L.append((n, dict(w=im.width, h=im.height, **meta)))
+def effect(n): draw_fx.META.clear(); draw_fx.ALL[n](); return [(k, dict(m)) for k, m in draw_fx.META.items()]
+def weapon(k): im, c, fine = weapons.finished(k); assert max(im.size) <= 512; im.save(os.path.join(TEX, "w%s%s.png" % (str(k)[0], "e" if k == "8e" else "d"))); return (im.width, im.height, c[0], c[1], fine)      # (the whip has a second picture: stretched out)
+def spoken(_): L = []; words.pictures(lambda n, im: keep(L, n, im)); return [q for q in L if q[0][:8] != "buttons/"]      # he counts: Un ... Neuf, white on a black strip (they are on the panel: no size is needed for them)
+def copy_of(_, name="c_run", smear=74, seed=5):
+    """him as a pale ghost that is torn away behind him: a bright line round everything, hardly anything inside; the script gives it its colour"""
+    W, H = 460, 300; at = (250, 270); c = Image.new("RGBA", (W, H), (0, 0, 0, 0)); hold.show(c, hold.make(poses.RUN), at, 1); m = np.array(c)[..., 3] > 127; t = np.full(m.shape, -1, int); t[m] = 2; t[m & ~np.roll(m, 2, 0)] = 3; t[m & ~np.roll(m, -2, 1)] = 3; L = np.array(c)[..., :3].max(2); t[m & (L < 26)] = 1
+    r = np.random.default_rng(seed)
+    for y in range(0, H, 2):
+        xs = np.nonzero(m[y])[0]
+        if not len(xs): continue
+        l = int(smear * (.25 + .75 * r.random() ** 2.2) * (.4 + .6 * math.sin(y * .21) ** 2)); x0 = xs.min(); a = max(0, x0 - l); t[y:y + 2, a:x0 + 2] = np.where(t[y:y + 2, a:x0 + 2] < 0, 1 if r.random() < .6 else 2, t[y:y + 2, a:x0 + 2])
+        if r.random() < .30: q = x0 + int(r.integers(2, max(3, len(xs) // 2 + 3))); t[y:y + 2, x0 - 2:q] = -1                              # a tear
+    on = np.pad(t >= 0, 1); line = (t >= 0) & ~(on[:-2, 1:-1] & on[2:, 1:-1] & on[1:-1, :-2] & on[1:-1, 2:]); o = np.zeros((H, W, 4), np.uint8); o[t >= 0, :3] = np.array([(0,) * 3, (120, 134, 168), (168, 186, 220), (255, 255, 255)], np.uint8)[t[t >= 0]]; o[t >= 0, 3] = np.array([0, 96, 74, 178], np.uint8)[t[t >= 0]]; o[line, :3] = 255; o[line, 3] = 255; im = Image.fromarray(o, "RGBA"); b = im.getbbox(); K = []; keep(K, name, im.crop(b), at=(at[0] - b[0], at[1] - b[1])); return K
+def arms(_): im, e = jab.picture(); L = []; keep(L, "jab", im, at=e); return L           # the arms of the barrage (two of its pixels are one of his)
+def machine(_): return list(bike.paint(TEX).items())                                     # his motorcycle (two of its pixels are one of his; at = the point on the ground between its wheels, in a wheel: its axle)
+def rings(_): return list(ring.paint(TEX).items())                                       # the three rings of light round his weapons (two of their pixels are one of his)
+JOBS = [(effect, n) for n in draw_fx.ALL] + [(spoken, 0), (copy_of, 0), (arms, 0), (machine, 0), (rings, 0)] + [(weapon, n) for n in (*range(1, 10), "8e")]
+SLOW = (machine, "whirl", rings, "golden", "black", "veil", "cuts")                      # (these take longest: they are started first)
+cv2.setNumThreads(1); todo = sorted(range(len(JOBS)), key=lambda i: next((k for k, q in enumerate(SLOW) if q in JOBS[i]), 99)); done = {}
+with multiprocessing.get_context("fork").Pool(min(4, os.cpu_count() or 1)) as pool:
+    for i, r in [(i, pool.apply_async(JOBS[i][0], (JOBS[i][1],))) for i in todo]: done[i] = r.get()
+E, WEAP = {}, {n: [] for n in range(1, 10)}
+for i, (g, n) in enumerate(JOBS):
+    if g is weapon: WEAP[int(str(n)[0])].append(done[i])
+    else: E.update(done[i])
+# his clone: his own body pictures, cast in the black liquid, and the four shapes of its weapons (fine = so many of its pixels are one of his, at = its joint, or the opening of its handle)
 import clone
-for n, im, q in clone.pictures(TEX): im.save(os.path.join(TEX, n + ".png")); E[n] = dict(w=im.width, h=im.height, fine=q.get("fine", rig.BIG))
-for n, im in clone.effects(TEX): im.save(os.path.join(TEX, n + ".png")); E[n] = dict(w=im.width, h=im.height)
-for n, m in (("cutC", "cutA"), ("stabC", "thrust")): assert (E[n]["w"], E[n]["h"]) == (E[m]["w"], E[m]["h"]); E[n] = dict(E[m])
-E["c_pool"]["fine"] = clone.BIG
+for n, im, q in clone.pictures(TEX): im.save(os.path.join(TEX, n + ".png")); assert max(im.size) <= 512; E[n] = dict(w=im.width, h=im.height, at=q["at"], fine=q["fine"])
 # the liquid that runs out of him when he is hurt
 draw_fx.pain(); E["pain"] = dict(draw_fx.META["pain"])
 F = rig.P["chest_in"]["fine"]
 # HIM FROM BEHIND, for the end of his last attack: one still picture too, without his head and the scythe. Its point is the floor under his hips as well
 import back_view
 c, at = back_view.picture(); assert back_view.F == F and back_view.AIM == poses.FINISH["aim"]; b = c.getbbox(); b = (b[0] // F * F, b[1] // F * F, -(-b[2] // F) * F, -(-b[3] // F) * F); c = c.crop(b); FLOOR = rig.S["ground"] - HIP[1]
-# (the game takes pictures up to 512 pixels, this one is higher: so it is stored as two halves. They share one row of his pixels, so there is no gap between them; the cut lies where nothing is half see-through)
-al = np.array(c)[..., 3]; cut = next(y for d in range(60) for y in (c.height // (2 * F) + d, c.height // (2 * F) - d) if np.isin(al[y * F:y * F + F], (0, 255)).all())
-c.crop((0, 0, c.width, (cut + 1) * F)).save(os.path.join(TEX, "back.png")); c.crop((0, cut * F, c.width, c.height)).save(os.path.join(TEX, "back_low.png")); assert max(c.width, (cut + 1) * F, c.height - cut * F) <= 512
-rig.P["back"] = dict(w=c.width / F, h=cut + 1, at=[at[0] - b[0] / F, at[1] + FLOOR - b[1] / F], fine=F)
-rig.P["back_low"] = dict(w=c.width / F, h=c.height / F - cut, at=[at[0] - b[0] / F, at[1] + FLOOR - b[1] / F - cut], fine=F)
-# the blood that runs out of the wound on his face, and the drop that falls from his chin
-import wound
-im, p, WOUND = wound.trickle(); im.save(os.path.join(TEX, "trickle.png")); rig.P["trickle"] = p
-im, p = wound.drip(); im.save(os.path.join(TEX, "drip.png")); E["drip"] = p
+# (the game takes pictures up to 512 pixels: so it is stored twice as big as he is, not three times)
+c = c.resize((c.width // F * 2, c.height // F * 2), Image.BOX); al = np.array(c); al[..., 3] = np.where(al[..., 3] > 127, 255, 0); c = Image.fromarray(al, "RGBA"); assert max(c.size) <= 512; c.save(os.path.join(TEX, "back.png"))
+rig.P["back"] = dict(w=c.width / 2, h=c.height / 2, at=[at[0] - b[0] / F, at[1] + FLOOR - b[1] / F], fine=2)
 # the drop: pale, the script makes it blood or ink
 art = [".....#......", ".....##.....", "....###.....", "....###.....", "...#####....", "..##o####...", "..#oo####...", ".#ooo#####..", ".##o######..", ".#########..", "..#######...", "....###....."]
 o = np.zeros((12, 12, 4), np.uint8)
@@ -72,8 +62,8 @@ Image.fromarray(o, "RGBA").save(os.path.join(TEX, "blood.png")); E["blood"] = di
 # the picture over the whole screen: evenly white (the script makes it black, dark or leaves it white)
 o = np.full((200, 320, 4), 255, np.uint8); Image.fromarray(o, "RGBA").save(os.path.join(TEX, "night.png")); E["night"] = dict(w=320, h=200)
 G = json.load(open(os.path.join(OLD, "gore.json"))) if os.path.exists(os.path.join(OLD, "gore.json")) else None
-for n in ("gore1", "gore2", "gore3", "gore4", "smoke"): im = Image.open(os.path.join(OLD, n + ".png")).convert("RGBA"); im.save(os.path.join(TEX, n + ".png")); E[n] = dict(w=im.width, h=im.height)
-E["gore1"].update(at=(31.5, 37.6), t=.055); E["gore2"].update(at=(10.3, 55.2), t=.115); E["gore3"].update(at=(5.9, 104), t=.22); E["gore4"].update(at=(5.9, 181.4), t=.4)
+for n in ("gore2", "gore3", "gore4", "smoke"): im = Image.open(os.path.join(OLD, n + ".png")).convert("RGBA"); im.save(os.path.join(TEX, n + ".png")); E[n] = dict(w=im.width, h=im.height)
+E["gore2"].update(at=(10.3, 55.2), t=.115); E["gore3"].update(at=(5.9, 104), t=.22); E["gore4"].update(at=(5.9, 181.4), t=.4)
 # his trunk in the three other views, and his shoulder pads
 for n in views.PICTURES: views.picture(n)[0].save(os.path.join(TEX, n + ".png"))
 # ------------------------------------------------------------------------------------------------ 2_shapes.lua
@@ -81,7 +71,6 @@ L = ["-- made by tools/bake_script.py: the size of every picture of his body (in
 for n, p in rig.P.items(): a = p.get("at", p.get("grip")); L.append("    %s = { w = %s, h = %s, at = { %s, %s }%s }," % (n, f(p["w"]), f(p["h"]), f(a[0]), f(a[1]), ", tri = { %s, %s }, edge = { %s, %s }, most = %s" % tuple(map(f, (*p["tri"], *p["edge"], p["most"]))) if "tri" in p else ", fine = %s" % f(p["fine"]) if "fine" in p else ""))
 B = back_view; L += ["    -- seen from behind: where his hand holds the handle and where his neck is (from the floor under his hips, y up), how far his head bends, where the scythe points, how wide it still looks (it lies on its flat side)", "    behind = { grip = { %s, %s }, head = { %s, %s }, nod = %s, aim = %s, flat = %s }," % tuple(map(f, (B.GRIP[0], FLOOR - B.GRIP[1], B.HEAD["at"][0], FLOOR - B.HEAD["at"][1], B.HEAD["a"], B.AIM, B.FLAT)))]
 pt = lambda v: "{ %s, %s }" % (f(v[0]), f(-v[1]))
-L += ["    -- where the blood runs out of the wound on his face (from the joint of his head, forward and up), and how far from there its lower end is", "    wound = { %s }," % ", ".join(map(f, (*WOUND["at"], *WOUND["tip"])))]
 L += ["    -- THREE MORE VIEWS OF HIM, for his attacks: 2 = half turned to you, -2 = half turned away, -1 = from behind. His trunk is one picture then; near, far = his two shoulders, neck = where his head sits on it (from his", "    -- hips, y up). root = where his legs hang from (to the left and to the right, up), slide = so far his shoulders give way (to the side, up), pad = so far (radians) his shoulder pads turn with the arm, hide = from here on",
       "    -- they are not seen: the arm comes straight out of the corner of his jacket", "    view = { %s," % ", ".join("[%d] = { trunk = \"%s\", neck = %s, near = %s, far = %s }" % (k, v["trunk"], pt(v["neck"]), pt(v["near"]), pt(v["far"])) for k, v in rig.VIEW.items()),
       "        root = %s, slide = { %s, %s }, pad = %s, hide = 1.9 }," % (pt(rig.ROOT), f(rig.SLIDE[0]), f(rig.SLIDE[1]), f(rig.PAD))]

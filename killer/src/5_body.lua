@@ -454,9 +454,9 @@ do
     for n = 1, 9 do WP[n] = {} end
     K.piece, K.weapon = PIECE, WP                       -- (his clone copies them: 9a_clone.lua)
     -- THE THREE RINGS OF LIGHT round the weapons of the red skill in his golden form (tools/ring.py): in each of them a white-hot point races round the blade and drags a thin golden line behind it.
-    -- i = the moment that is shown now (0: there are no rings), n = the weapon they belong to, t0 = since when. Each moment has two pictures: f lies in front of the blade, b behind it
-    -- (x, top = where they are seen from the point under his hips, in his pixels, and how high they reach: the word he says stays above them)
-    local HALO = { f = {}, b = {}, i = 0, n = 0, t0 = 0, many = 4, x = 0, top = 0, tried = false, ok = false }
+    -- i = the moment that is shown now (0: there are no rings), n = the weapon they belong to, t0 = since when. Each moment has two pictures: f lies in front of the blade, b behind it.
+    -- Only two of the four moments are drawn; the other two are the same ones turned round by half a turn: then b lies in front and f behind
+    local HALO = { f = {}, b = {}, i = 0, n = 0, t0 = 0, many = 4, drawn = 2, tried = false, ok = false }
     S.ring = HALO
     -- the hidden objects for his body and his weapons are his for good
     function K.bindPictures()
@@ -562,12 +562,15 @@ do
         if held then put("grip", far.wx, far.wy, far.h); order(PIECE.grip.c, over_) else putOff("grip") end
     end
     local function noRing()
-        if HALO.i > 0 then sprHide(HALO.f[HALO.i]); sprHide(HALO.b[HALO.i]); HALO.i = 0 end
+        if HALO.i > 0 then
+            local j = (HALO.i - 1) % HALO.drawn + 1
+            sprHide(HALO.f[j]); sprHide(HALO.b[j]); HALO.i = 0
+        end
     end
     local function haveRings()                              -- (their pictures are taken over later than he is, see LATE_FROM: when they are needed for the first time)
         if HALO.tried or not S.cscan.all then return HALO.ok end
         HALO.tried, HALO.ok = true, true
-        for i = 1, HALO.many do
+        for i = 1, HALO.drawn do
             HALO.f[i], HALO.b[i] = take("halo" .. i .. "f"), take("halo" .. i .. "b")
             if not (HALO.f[i] and HALO.b[i]) then HALO.ok = false end
         end
@@ -587,8 +590,11 @@ do
         local E = EFFECT.halo1f
         local m = PXM / TEXEL / E.fine * G[3] / E.high * lerp(0.30, 1, k) * (1 + CONFIG.RING_FLARE * abs(lx - 1))
         local w = m * G[4] * lerp(0.25, 1, k) * lx                  -- (they come out of the handle as one and spread along the weapon, and stretch along with it)
-        lay(HALO.b[i], x, y, rot, w, m); lay(HALO.f[i], x, y, rot, w, m)
-        HALO.x, HALO.top = x, y + G[3] * (0.5 * abs(cos(rot * D2R)) + 0.87 * G[4] * abs(sin(rot * D2R)))
+        local j = (i - 1) % HALO.drawn + 1
+        local f, b, round = HALO.f[j], HALO.b[j], i > HALO.drawn
+        order(f, round); order(b, round)
+        if round then rot = rot + 180 end
+        lay(b, x, y, rot, w, m); lay(f, x, y, rot, w, m)
     end
     local shown = { n = 0, st = 0 }
     local function drawWeapon()
@@ -627,66 +633,12 @@ do
     -- In his golden form (S.aged: already behind the smoke on the way there, and still when he lies on the ground afterwards) the burn on it is worse and his hair gets grey
     -- nape: he looks away from us, so it is the back of his head (you drew it with his black hair: in his golden form he looks to the side instead)
     local HEADS = { head = true, head_m = true, head2 = true, head2_m = true, nape = true }
-    -- THE BLOOD OUT OF THE WOUND ON HIS FACE (tools/wound.py): a thin run from its lower end down to his chin. It creeps down, hangs there, lets a drop fall and is a little shorter again.
-    -- W.k = how long it is now (1 = down to his chin), on its way from a to b since t0 in T seconds; x, y = its lower end (in his pixels); seen: his face can be seen
-    -- c = the drop that falls just now (one at a time; false: none), px, py, vx, vy = where it is and how fast, down = since when it lies on the ground, floor = the ground
-    local Wo = { k = 0.7, a = 0.7, b = 1, t0 = 0, T = 1, x = 0, y = 0, seen = false, hurt = -99, c = false, px = 0, py = 0, vx = 0, vy = 0, t1 = 0, down = false, down_y = 0, floor = 0 }
-    S.wound = Wo
     local function drawHead(x, y, rot, wide, high)
         local back = T.behind and -1 or 1
         local left, aged = (S.fs < 0) ~= (back < 0), (S.gold or S.aged) and true or false
         local name = (T.nape and not aged) and "nape" or left and (aged and "head2_m" or "head_m") or (aged and "head2" or "head")
         for n in pairs(HEADS) do if n ~= name then putOff(n) end end
         put(name, x, y, rot * back, back, wide, high)
-        Wo.seen = CONFIG.WOUND_BLEEDS and name ~= "nape" and not S.still
-        if not Wo.seen then putOff("trickle"); return end
-        local G, a = SHAPE.wound, rot * back * D2R
-        local co, si, ox, oy = cos(a), sin(a), G[1] * back * wide, G[2] * high
-        x, y = x + ox * co - oy * si, y + ox * si + oy * co
-        put("trickle", x, y, rot * back, back, wide * CONFIG.WOUND_WIDE[aged and 2 or 1], high * Wo.k)
-        ox, oy = G[3] * back * wide, G[4] * high * Wo.k
-        Wo.x, Wo.y = x + ox * co - oy * si, y + ox * si + oy * co
-    end
-    function K.woundStep()
-        local t, A = S.t, S.act
-        if not S.air then Wo.floor = S.A.y end
-        if Wo.seen then
-            if S.hurtT ~= Wo.hurt then Wo.hurt = S.hurtT; Wo.T = min(Wo.T, max(0.05, t - Wo.t0 + 0.15)) end      -- (a blow on him: it runs at once)
-            local k = clamp((t - Wo.t0) / Wo.T, 0, 1)
-            Wo.k = lerp(Wo.a, Wo.b, k * k * (3 - 2 * k))
-            if k >= 1 then
-                if Wo.b < 1 then
-                    local E = CONFIG.WOUND_DROP[(S.gold or S.aged) and 2 or 1]
-                    Wo.a, Wo.b, Wo.t0, Wo.T = Wo.b, 1, t, rand(E[1], E[2])
-                elseif not Wo.c and not S.fell and (not A or A.kind == "check" or A.kind == "show") then
-                    -- (while he fights it only hangs there: everything is too fast for a drop then)
-                    local c = take("drip")
-                    if c then
-                        Wo.px, Wo.py = K.W(Wo.x, Wo.y)
-                        Wo.c, Wo.vx, Wo.vy, Wo.t1, Wo.down = c, (S.vx or 0) * 0.25, 0, t, false
-                        order(c, T.view ~= nil and T.view < 0)              -- (half turned away it falls on the other side of him)
-                    end
-                    Wo.a, Wo.b, Wo.t0, Wo.T = 1, rand(0.50, 0.72), t + 0.04, 0.14
-                end
-            end
-        end
-        local c = Wo.c
-        if not c then return end
-        local n, dt = (S.gold or S.aged) and 2 or 1, S.dt
-        local m = PXM / TEXEL / EFFECT.drip.fine * CONFIG.WOUND_BIG[n]
-        if S.hidden or t - Wo.t1 > 4 then give(c); Wo.c = false
-        elseif Wo.down then
-            local k = (t - Wo.down) / CONFIG.WOUND_SPLASH[n]
-            if k >= 1 then give(c); Wo.c = false; return end
-            local w = 1.5 + 1.5 * min(1, k * 6)
-            K.fine(c, Wo.px, Wo.down_y, 0, m * w, m * 0.30, 1, 1, 1, floor((1 - k * k) * 8 + 0.5) / 8)
-        else
-            Wo.vy, Wo.vx = Wo.vy - 11 * dt, Wo.vx * (1 - min(1, 2 * dt))
-            Wo.px, Wo.py = Wo.px + Wo.vx * dt, Wo.py + Wo.vy * dt
-            if Wo.py < Wo.floor + 0.02 then Wo.down, Wo.down_y = t, Wo.floor + 0.012 end
-            if t - Wo.t1 > 1.6 then give(c); Wo.c = false; return end               -- (it has fallen over an edge)
-            K.fine(c, Wo.px, max(Wo.py, Wo.floor + 0.012), 0, m, m * (1 + min(0.5, -Wo.vy * 0.07)), 1, 1, 1, 1)
-        end
     end
     -- (one picture in place of all his pieces but his head)
     local function only(name)
@@ -699,7 +651,7 @@ do
     local BH = SHAPE.behind
     local function drawBack()
         only("back")
-        put("back", 0, 0, 0); put("back_low", 0, 0, 0)
+        put("back", 0, 0, 0)
         drawHead(BH.head[1], BH.head[2], -BH.nod, 1, 1)
         local a = BH.aim * D2R
         P.aim = BH.aim
@@ -715,14 +667,14 @@ do
                 if c then sprHide(c) end
                 noRing()
                 shown.st = 0
-                S.isHidden, Wo.seen = true, false
+                S.isHidden = true
             end
             return
         end
         S.isHidden = false
         if S.behind then drawBack(); return end
         if S.still then
-            putOff("back"); putOff("back_low")
+            putOff("back")
             S.still = nil
         end
         put("thigh_far", J.rx2, J.ry2, J.L2.a); put("shin_far", J.L2.kx, J.L2.ky, J.L2.b); put("foot_far", J.L2.x, J.L2.y, J.fp2, T.toes and -1 or 1)

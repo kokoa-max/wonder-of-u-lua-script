@@ -31,8 +31,9 @@ def moments():
         q = .40 + light + .34 * (s - b) + .16 * (wool - .5) - .10 * np.clip((y - CY) / 40, -1, 1); idx = np.digitize(q, (.08, .22, .35, .48, .62, .78)); a = np.zeros((H, W, 4), np.uint8); a[..., :3] = np.array(TONES, np.uint8)[idx]
         low = CY + 27 + 26 * (wool - .5) - 14 * (np.abs(x - CX) / 46) ** 2; far = np.hypot((x - CX) / 1.0, np.maximum(0, y - CY) * .8) - (44 + 1.6 * i) - 46 * (np.roll(wool, -5 * i, 0) - .5); z = np.round(np.clip(al * 1.12, 0, 1) * np.clip((low + 7 - y) / 13, 0, 1) * np.clip(.5 - far / 16, 0, 1) * np.clip((y - 2 - 10 * wool) / 22, 0, 1) * 6) / 6; z[z < .16] = 0; n, lab, st, _ = cv2.connectedComponentsWithStats((z > 0).astype(np.uint8), connectivity=4); keep = np.zeros(n, bool); keep[1:] = st[1:, 4] >= 9; z = z * keep[lab]; a[..., 3] = (z * 255).round(); out.append(a)
     return out
+SHOWN = (2, 4, 5)                                                                     # these are in the save: it wells up, is closed, opens (the script lets each of them grow)
 def pictures(save):
-    for i, a in enumerate((a for k, a in enumerate(moments(), 1) if k != CLOSED[0]), 1):      # (the two closed ones look nearly the same: one is enough, the script lets it grow)
+    for i, a in enumerate((a for k, a in enumerate(moments(), 1) if k in SHOWN), 1):
         im = Image.fromarray(a, "RGBA"); b = im.getbbox() or (0, 0, 4, 4); b = (max(0, b[0] - 1), max(0, b[1] - 1), min(W, b[2] + 1), min(H, b[3] + 1)); save("veil%d" % i, im.crop(b), at=(CX - b[0], CY - b[1]))
 if __name__ == "__main__":
     import sys, time

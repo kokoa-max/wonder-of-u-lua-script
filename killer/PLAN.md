@@ -12,12 +12,11 @@ He has his own look and his own weapons. Only the way of fighting comes from the
 - Comes in with one low, leaning run (about half a second), partly faded out.
 - After a combo he holds the last pose for a moment, then stands up straight again and puts the handle away.
 - The handle always lies in his palm, fingers and thumb closed over it, whichever hand has it. When he only wants to look at it (a new prescript, the change of phase), the hand from his chest takes it out and the other one stays in his trouser pocket.
-- The wound on his face bleeds a little in both forms: a thin run creeps down to his chin, and now and then a drop falls and lands at his feet (`tools/wound.py`, `WOUND_BLEEDS`). More in the golden form, no drops while he fights.
 - Changes sides nearly every hit: in front, gone, behind the target, straight through again.
 
 ## How one attack runs
 
-1. A weapon is drawn, and he counts in French: "Un", "Deux", up to "Neuf", white letters on a black strip above his head.
+1. A weapon is drawn, and he counts in French: "Un", "Deux", up to "Neuf", white letters on a black strip at the top of the screen.
    Before the first weapon he pulls the handle out of his pocket (0.13 s) and tosses it from his raised hand into the other one; it turns over once (0.19 s).
 2. He hops back or appears on the other side. The black liquid shoots out of the opening of his handle as a thin jet, swells and hardens into the weapon, while ink whirls round his waist.
 3. He stands dead still for a moment, then snaps through the target: the camera punches in and everything stands still for a moment, only the light goes on. The map stays bright; it gets dark only in the red skill.
@@ -94,13 +93,13 @@ He keeps both for as long as he is on the map.
 
 - It is made of the black liquid and copies all of his moves, flipped: it stands on the other side of a mirror and does what he does, at the same moment.
 - He stands: back to back with him. He walks off: it goes the other way and melts when it is too far away, and comes up again behind his back when he stops. In a fight it takes the other side of his target, for every blow anew, with cuts of ink. Its blows do half of his damage on top of his (`TWIN_DAMAGE`).
-- Its body is drawn anew out of the shapes of his (black, wet, two eyes that shine), its weapons are his weapons. It is a picture: nobody can hit it, and it does not touch anything.
+- Its body is drawn anew out of the shapes of his (black, wet, two eyes that shine), in ten pieces; its legs end in drops, and it stands in a puddle of ink. Its weapons are plain liquid shapes: a blade, an axe, a whip, a scythe. It is a picture: nobody can hit it, and it does not touch anything.
 - The last cut of the golden finisher belongs to him alone.
 
 ## His motorcycle (`src/9a_bike.lua`, `tools/bike.py`)
 
 - My own drawing of a heavy black motorcycle, from the side. He holds his golden handle against it and black liquid pours out and forms it under him; the handle stays plugged into its side, because the liquid is what it runs on. It leaks everywhere.
-- He sits on it like any rider, both hands on the bars. The joystick drives (`BIKE_SPEED`), its wheels turn, it leans back when it starts and dips when it brakes. Whoever is in the way is run over.
+- He sits on it like any rider, both hands on the bars. The joystick drives (`BIKE_SPEED`), its wheels turn, the wind tears ink off it when it is fast, it leans back when it starts and dips when it brakes. Whoever is in the way is run over.
 - Only the whip fits here: he lashes by himself at everybody he passes, with six moves that take turns (over his head, behind him, low, across, one that drags its victim along, one behind the rear wheel).
 - All five skill buttons are gray and dead until SWITCH gets him off again. In AUTO he drives to and fro through everybody.
 
@@ -112,8 +111,8 @@ PRESCRIPT: NOT DONE / DONE (for whoever does not feel like doing it). MODE: PHAS
 
 ## He counts
 
-The word above his head says how many of the nine weapons he has used: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. At Neuf all of them have been used. In the red skill he counts from Un to Neuf again; in the finisher the eight quick
-attacks are Un to Huit, and Neuf comes in the silence before the last cut. The strip is a stroke of his ink with my own pixel letters (`tools/words.py`). It is about the same size on the screen near and far, and it never leaves the picture (`WORD_SIZE`, 0 = he does not count).
+The word at the top of the screen says how many of the nine weapons he has used: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. At Neuf all of them have been used. In the red skill he counts from Un to Neuf again; in the finisher the eight quick
+attacks are Un to Huit, and Neuf comes in the silence before the last cut. The strip is a stroke of his ink with my own pixel letters (`tools/words.py`). It lies on the panel, always at the same place, so it can be read whatever the camera does, and it costs no picture holder (`COUNTS`, false = he does not count).
 
 One press is the whole row (`SKILLS` in the settings). A skill that is pressed meanwhile comes right after it. In a row no weapon comes twice.
 
@@ -186,15 +185,16 @@ What the study of a professional with one handle and many weapons taught me, and
 - `src/` is the script in parts, `tools/join.sh` joins and compiles it (`outis.lua`, not in the repository), `tools/build_outis_save.py <script> <textures> <save>` builds the save.
 - 5000 health in both forms. All of it can be set at the top of `src/1_config.lua`.
 - The screen (`tools/layout.py`, after the user's own sketch): joystick; the five skills round the yellow one; RUN, SWITCH, PRESCRIPT and beside it JUMP; AUTO (he hunts by himself and uses his skills one after the other; touch the joystick and he is yours again); DEBUG with its window; the card of his prescript, white or red.
-- It is made of five of the game's UI controllers with 12, 6, 15, 10 and 10 things. 1 = the joystick and all skills, 2 = the small round buttons, 3 = the debug window, 4 = the two cards, 5 = the flames and the gray skills.
+- It is made of five of the game's UI controllers with 12, 16, 15, 10 and 10 things. 1 = the joystick and all skills, 2 = the small round buttons and the counted words, 3 = the debug window, 4 = the two cards, 5 = the flames and the gray skills.
   Every object in the save needs a number of its own ("instanceId"): in version 6 all panels had the same one, and the game left the second and third empty without a word. The builder now refuses to write such a save, and the script switches every panel on by itself (`PAD_ON`). What is on the screen is told by wires from the chip ("Element shown"); texts and colours are written by the script.
 - The game's own letters are broad (0.84 of their size, only I, 1 and the stroke are narrow). `K.fit` makes them so small that a text stays on the card and a weapon's name inside the round button (`LINE_LETTERS`, `SWITCH_LETTERS`; the greatsword has a short name there, `SWITCH_NAMES`).
 - The skill buttons carry the user's own pictures, one set for each form. They are not in this repository; `tools/skill_buttons.py <folder with the icons> <textures folder>` prepares them for the save.
-- 181 picture holders at 61 ticks a second (184 have been seen to work). The 51 of the clone, the motorcycle and the rings are taken over a moment after he has appeared (`LATE_FROM`), so that his start stays as light as it was.
+- 125 picture holders at 61 ticks a second. More than 127 are not allowed (the builder refuses them): with 184 of them version 9 got the sign MEMORY OVERLOAD in the real game, versions 6 and 7 with 127 did not, and a test chip that did nothing at all got it with 183. So the holders themselves cost memory all the time, used or not.
+  How it got from 184 to 125: the counted words are on the panel; a flame, a cut or a ring that is needed twice is one picture, turned over or mirrored; the clone and the motorcycle have fewer and bigger pieces and borrow his cuts, his pool and his smoke. Those of the clone, the motorcycle and the rings are taken over a moment after he has appeared (`LATE_FROM`), so that his start stays light.
 - The script in the save is a shorter version of `outis.lua` (`tools/slim.py`): all settings with their comments, the headings of the sections, but no empty lines and no comments in between. The tool proves that both are the same program, word by word.
 - Version 4 was slowed down in the real game: the sign LUA CHIP OVERLOADED was on from the moment he was placed, and then the game lets a chip run only for about 0.2 seconds of every second. Nobody outside the game knows the exact limit, so version 5 makes everything small that
   happens at the start: the main part runs 17,000 instructions instead of 89,000 (one table with all picture holders instead of counting the same list again and again), the pictures are taken over in small portions, there are 42 fewer of them, and the panels are read one after the other.
-- Seen in the real game: version 6 runs at full speed without the overload sign; joystick, skills, counting and effects are there, its second and third panel were missing. Version 7: all buttons, the mission card with its words and the name on SWITCH are there, still without the overload sign. (Versions 8 and 9 and the debug window have not been seen in the real game yet.)
+- Seen in the real game: version 6 runs at full speed without the overload sign; joystick, skills, counting and effects are there, its second and third panel were missing. Version 7: all buttons, the mission card with its words and the name on SWITCH are there, still without the overload sign. Version 9: everything is there (the red card and the clone were not in the video), the debug window and all five panels work, the script can show and hide things on the panel by itself, but the sign MEMORY OVERLOAD was on. (Version 10 has not been seen in the real game yet.)
 
 ## What is drawn so far
 

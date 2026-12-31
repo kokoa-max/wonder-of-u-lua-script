@@ -48,11 +48,11 @@ do
     local Rd, L = { ang = 0 }, { kind = "lash", n = 8, count = 1, most = 1 }
     Rd.L = L
     local PIC = {}                                          -- its hidden pictures, as long as it is there
-    local NAMES = { "bike_r", "bike_f", "leak1", "leak2", "leak3", "leak4", "blow1", "blow2", "blow3" }
+    local NAMES = { "bike", "leak" }
     local MID = {}                                          -- where the middle of each picture is, from the point on the ground under him
     for i = 1, seqLen(NAMES) do local E = EFFECT[NAMES[i]]; MID[NAMES[i]] = { B.mid[1] + (E[1] / 2 - E.at[1]) / E.fine, B.mid[2] + (E.at[2] - E[2] / 2) / E.fine } end
     local PXM_ = CONFIG.PX
-    local SC = PXM_ / TEXEL / 2
+    local SC = PXM_ / TEXEL / EFFECT.bike.fine
     local function to(p, t0) Rd.p, Rd.p0 = p, t0 or S.t end
     local function ink(x, y, n, dirx, up, size) local wx, wy = K.W(x, y); K.bleed(wx, wy, n, dirx, up, size, K.INK) end
 
@@ -500,7 +500,7 @@ do
         if not R or R.p == "call" then return end
         if S.hidden or S.blank or R.h <= 0 then for _, c in pairs(PIC) do sprHide(c) end; return end
         local h, r, low = R.h, lerp(0.07, 1, R.c), -(R.dip + R.buzz) * R.h
-        show("bike_r", 0, low, h, r); show("bike_f", 0, low, h, r)
+        show("bike", 0, low, h, r)
         -- the wheels: so far as it goes they turn. (Never more than 25 degrees from one picture to the next: they would seem to turn backwards)
         local v = (S.vx or 0) * S.face
         R.ang = (R.ang - clamp(v * S.dt / (B.wheel * PXM_) / D2R, -25, 25)) % 360
@@ -508,12 +508,14 @@ do
             local c, Q = PIC["wheel" .. i], (i == 1) and B.rear or B.front
             if c then sprColor(c, r, r, r, 1); K.lay(c, Q[1], Q[2] * h, (h > 0.95) and R.ang + 31 * i or 0, SC, SC * h) end
         end
-        -- the liquid that leaks out of it, and at speed what the wind tears off
-        local fast = v > 3 and R.p == "on"
-        local n = (h < 0.9 or R.c <= 0) and 0 or fast and 1 or floor(S.t / CONFIG.BIKE_LEAK[1]) % 4 + 1
-        for i = 1, 4 do if i == n then show(NAMES[2 + i], 0, low, 1, 1) else sprHide(PIC[NAMES[2 + i]]) end end
-        n = fast and floor(S.t / CONFIG.BIKE_LEAK[2]) % 3 + 1 or 0
-        for i = 1, 3 do if i == n then show(NAMES[6 + i], 0, low, 1, 1) else sprHide(PIC[NAMES[6 + i]]) end end
+        -- THE LIQUID THAT LEAKS OUT OF IT: its threads swell and get longer, then they let go (K.rideStep lets the drops fall; at speed the wind tears it off: windStep in 8_effects.lua)
+        local c, M, E, Q = PIC.leak, MID.leak, EFFECT.leak, CONFIG.BIKE_SWELL
+        if not c then return end
+        if h < 0.9 or R.c <= 0 then sprHide(c); return end
+        local u, top = frac(S.t / Q[1]), M[2] + E[2] / 2 / E.fine
+        local k = 1 + Q[2] * ((u < 0.8) and (u / 0.8) ^ 2 or (1 - u) / 0.2)
+        sprColor(c, 1, 1, 1, 1)
+        K.lay(c, M[1], top - (top - M[2]) * k + low, 0, SC, SC * k)
     end
 
     -- AUTO ON THE MOTORCYCLE: he drives through whoever is nearest, well past them, turns round and comes back

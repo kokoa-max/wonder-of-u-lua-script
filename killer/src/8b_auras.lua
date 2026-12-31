@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------
 -- 19g. HIS TWO AURAS. tools/aura.py drew all of it: soft light and soft ink without outlines, always behind him.
---      GOLD, in his golden form: a web of light that hugs him and rises without an end. There are eight moments of it; three of them are always seen at once, each one moves up with the light
+--      GOLD, in his golden form: a web of light that hugs him and rises without an end. There are eight moments of it (four pictures: the other four are the same ones in a mirror); three of them are always seen at once, each one moves up with the light
 --      while it comes and goes, so nothing ever jumps. He stands in a ring of pale violet light, and one of the game's own lamps lights up what is near him. Only in the red skill the world round him gets
 --      dark; all the rest of the time the map stays as bright as it is.
 --      BLACK, only while he can use the red skill: ribbons of ink grow out of his back to all sides, turn a little, dissolve, and new ones come; ink smoke creeps over the ground, needles fly off,
@@ -15,7 +15,7 @@ do
     local function exact(q, al, by) local c = q.c; if c.al and abs(al - c.al) > by then c.al = -1 end end
 
     -- THE DARK WORLD: a picture behind everybody, thinnest round him. It goes with him, and it is big enough for whatever your camera shows; the lower half once more in front of the ground
-    local Du = { a = 0, z = 6, now = 0, goal = 6, need = 0, y = nil, t = -9, see = true, on = false, sky = { kind = "dusk" }, land = { kind = "under" } }
+    local Du = { a = 0, z = 6, now = 0, goal = 6, need = 0, y = nil, t = -9, see = true, on = false, sky = { kind = "dusk" }, land = { kind = "floor" } }
     local HALF = EFFECT.dusk.at[1] * TEXEL                  -- half as wide as the picture is at its own size
     local function duskStep(dt)
         -- (only while he uses the red skill in his golden form. All the rest of the time the map stays as bright as it is)
@@ -43,7 +43,9 @@ do
         end
         Du.on = true
         if not S.air or not Du.y or abs(S.A.y - Du.y) > 4 then Du.y = S.A.y end
-        local A, B = on(Du.sky), on(Du.land)
+        -- (the ground gets dark evenly, with the plain sheet of K.night. While that needs it itself it has it)
+        if K.nightOn() then off(Du.land) end
+        local A, B = on(Du.sky), not K.nightOn() and on(Du.land) or nil
         if abs(Du.z - Du.now) > 0.012 * Du.now then         -- (size and place always go together, or its upper edge would leave the ground line)
             Du.now = Du.z
             if A then A.sx = nil end
@@ -56,16 +58,18 @@ do
         end
         if B then
             if not B.front then B.front = true; BUD.n = BUD.n + 1; ecall(B.e, "setSortingLayer", "FrontGroundItem", B.ord) end
-            exact(Du.land, Du.a, 0.02)
-            sprScale(B, Du.now, Du.now); sprMove(B, S.A.x, Du.y + 0.006 - HALF * 0.5 * Du.now, 0); sprColor(B, 1, 1, 1, Du.a); sprShow(B)
+            local E, dark = EFFECT.night, 0.62 * Du.a
+            local z = Du.now * EFFECT.dusk[1] / E[1]
+            exact(Du.land, dark, 0.02)
+            sprScale(B, z, z); sprMove(B, S.A.x, Du.y + 0.006 - E[2] / 2 * TEXEL * z, 0); sprColor(B, 0, 0, 0, dark); sprShow(B)
         end
     end
 
     -- THE GOLDEN LIGHT
-    local STEPS, LOOP, RISE = 8, 1.96, 171.2                -- (tools/aura.py: so many moments; one round takes so many seconds, and in it the light rises so many of his pixels)
+    local STEPS, DRAWN, LOOP, RISE = 8, 4, 1.96, 171.2      -- (tools/aura.py: so many moments, so many of them are drawn; one round takes so many seconds, and in it the light rises so many of his pixels)
     local G = { a = 0, t = 0, ox = 0, lean = 0, tall = 1, full = 1.35, on = false, i0 = -1 }
     local PIC = {}
-    for i = 1, STEPS do PIC[i] = { kind = "aura" .. i } end
+    for i = 1, DRAWN do PIC[i] = { kind = "aura" .. i } end
     local function golden(dt)
         local A = S.act
         local want = 0
@@ -73,7 +77,7 @@ do
         if S.blank then G.a = 0 else G.a = G.a + clamp(want - G.a, -dt * (S.hidden and 11 or 3.2), dt * 7) end
         if G.a < 0.02 then
             G.a = 0
-            if G.on then G.on = false; for i = 1, STEPS do off(PIC[i]) end end
+            if G.on then G.on = false; for i = 1, DRAWN do off(PIC[i]) end end
             return
         end
         G.on = true
@@ -93,42 +97,38 @@ do
         local i0, z = floor(f), frac(f)
         if i0 ~= G.i0 then
             G.i0 = i0
-            for i = 1, STEPS do local d = (i - 1 - i0) % STEPS; if d > 1 and d < STEPS - 1 then off(PIC[i]) end end
+            off(PIC[(i0 + 2) % DRAWN + 1])                  -- (the one of the four that is not needed now: in the meantime it can be turned over)
         end
         for d = -1, 1 do
-            local q = PIC[(i0 + d) % STEPS + 1]
+            local n = (i0 + d) % STEPS
+            local q, side = PIC[n % DRAWN + 1], (n >= DRAWN) and -1 or 1
             local e = z - 0.5 - d                           -- so many moments it is past its own one (less than 0: it is still to come)
             local w = cos(e * pi / 3)
             if on(q) then
                 local al = (1 - math.exp(-G.full * w * w)) * now1
                 local up = e * RISE / STEPS
                 exact(q, al, 0.012)
-                pin(q, x + ux * up, y + uy * up, G.lean, PXM * wide, PXM * tall, 1, 1, 1, al)
+                pin(q, x + ux * up, y + uy * up, G.lean, PXM * wide * side, PXM * tall, 1, 1, 1, al)
             end
         end
     end
 
     -- THE LIGHT AT HIS FEET: a flat ring of pale violet light with a low curtain of rays that flickers
-    local F = { a = 0, n = -1, now = nil, flip = 1, high = 1 }
-    local FOOT = { { kind = "foot1" }, { kind = "foot2" } }
+    local F, FOOT = { a = 0, n = -1, flip = 1, high = 1 }, { kind = "feet" }
     local function foot(dt, want)
         if S.hidden or S.down or S.blank then want = 0 elseif S.air or S.up > 0.15 then want = want * 0.35 end
         if S.blank then F.a = 0 else F.a = F.a + clamp(want - F.a, -dt * 8, dt * 6) end
-        if F.a < 0.03 then if F.now then off(F.now); F.now = nil end; return end
+        if F.a < 0.03 then off(FOOT); return end
         local n = floor(S.real / 0.09)
-        if n ~= F.n or not F.now then
-            local q = FOOT[n % 2 + 1]
-            if F.now and F.now ~= q then off(F.now) end
-            F.n, F.now, F.flip, F.high = n, q, (n % 4 > 1) and -1 or 1, 1 + 0.12 * sin(1.9 * n)
-        end
-        if on(F.now) then pin(F.now, S.A.x + G.ox * 0.5, S.A.y, 0, PXM * F.flip, PXM * F.high, 1, 1, 1, 0.95 * min(1, F.a)) end
+        if n ~= F.n then F.n, F.flip, F.high = n, -F.flip, 1 + 0.22 * sin(1.9 * n) end        -- (one picture: it is turned over all the time, and gets higher and lower)
+        if on(FOOT) then pin(FOOT, S.A.x + G.ox * 0.5, S.A.y, 0, PXM * F.flip, PXM * F.high, 1, 1, 1, 0.95 * min(1, F.a)) end
     end
 
     -- THE BLACK AURA
     local SILK = { "silk1", "silk2", "silk3" }
-    local WAY = { -10, 27, 63, 99, 142, 188 }    -- the way each ribbon grows (degrees, 0 = to the right, 90 = up)
+    local WAY = { -9, 40, 89, 138, 188 }         -- the way each fan of ribbons grows (degrees, 0 = to the right, 90 = up)
     local B = { a = 0, t = 0, on = false, half = 0, rx = 0, ry = 0 }
-    local SLOT, INK = {}, { { kind = "creep1", d = 1, a = 0 }, { kind = "creep2", d = -1, a = 0 } }
+    local SLOT, INK = {}, { kind = "creep", a = 0 }
     local THORN, RAYS = { kind = "thorn" }, { kind = "rays" }
     for i = 1, seqLen(WAY) do SLOT[i] = { kind = SILK[1], u = 2 } end
     local function sprout(q, i, u)
@@ -141,7 +141,7 @@ do
         if not q.c then return end
         q.u, q.T, q.stay = u, rand(1.35, 1.75), false
         q.a0, q.turn = WAY[i] + rand(-9, 9), rand(-12, 12)
-        q.k, q.w = rand(0.92, 1.20), ((rand(0, 1) < 0.5) and -1 or 1) * rand(1.05, 1.40)
+        q.k, q.w = rand(0.92, 1.20), ((rand(0, 1) < 0.5) and -1 or 1) * rand(1.25, 1.55)
         q.x, q.y = B.rx, B.ry
     end
     local function ribbons(dt, grow, few)
@@ -174,22 +174,17 @@ do
         end
     end
     local function ink(dt, want)
-        for i = 1, 2 do
-            local q = INK[i]
-            local w = want
-            if q.x and (abs(S.A.x - q.x) > 2 or abs(S.A.y - q.y) > 0.6 and not S.air) then q.out = true end      -- (he is somewhere else: there it comes up anew)
-            if q.out then w = 0 end
-            q.a = q.a + clamp(w - q.a, -dt * (q.out and 4.5 or 2), dt * 2.6)
-            if q.a < 0.03 then off(q); q.x, q.out = nil, nil
-            else
-                if not q.x then q.x, q.y = S.A.x, S.A.y end
-                q.x = q.x + (S.A.x - q.x) * perTick(0.06, dt)
-                if not S.air then q.y = S.A.y end
-                if on(q) then
-                    exact(q, 0.92 * q.a, 0.03)
-                    pin(q, q.x, q.y, 0, PXM * q.d * (1 + 0.06 * sin(B.t * 1.1 + i)), PXM * (0.83 + 0.14 * sin(B.t * 0.8 + 2 * i)), 1, 1, 1, 0.92 * q.a)
-                end
-            end
+        local q, m = INK, PXM / EFFECT.creep.fine
+        if q.x and (abs(S.A.x - q.x) > 2 or abs(S.A.y - q.y) > 0.6 and not S.air) then q.out = true end      -- (he is somewhere else: there it comes up anew)
+        if q.out then want = 0 end
+        q.a = q.a + clamp(want - q.a, -dt * (q.out and 4.5 or 2), dt * 2.6)
+        if q.a < 0.03 then off(q); q.x, q.out = nil, nil; return end
+        if not q.x then q.x, q.y = S.A.x, S.A.y end
+        q.x = q.x + (S.A.x - q.x) * perTick(0.06, dt)
+        if not S.air then q.y = S.A.y end
+        if on(q) then
+            exact(q, 0.92 * q.a, 0.03)
+            pin(q, q.x, q.y, 0, m * (1 + 0.06 * sin(B.t * 1.1)), m * (0.83 + 0.14 * sin(B.t * 0.8)), 1, 1, 1, 0.92 * q.a)
         end
     end
     local function black(dt)
@@ -215,7 +210,7 @@ do
             B.a = 0
             for i = 1, seqLen(SLOT) do off(SLOT[i]) end
             off(THORN); off(RAYS)
-            for i = 1, 2 do off(INK[i]); INK[i].a, INK[i].x, INK[i].out = 0, nil, nil end
+            off(INK); INK.a, INK.x, INK.out = 0, nil, nil
             return
         end
         local here = B.on and not S.hidden

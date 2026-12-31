@@ -1,8 +1,7 @@
 --[[
     OUTIS, a killer for Melon Sandbox (Lua chip)
 
-    Nobody (that is what his name means) wears a black suit so that he leaves no traces, and white gloves so that he leaves no scent. The wound on his face still bleeds a little: a thin run down to
-    his chin, now and then a drop falls (more in his golden form, never while he fights). His only weapon is a golden handle with a chain. For every
+    Nobody (that is what his name means) wears a black suit so that he leaves no traces, and white gloves so that he leaves no scent. His only weapon is a golden handle with a chain. For every
     attack a black liquid pours out of it and takes the shape of one of nine weapons, drawn by chance. He knows at least two moves with each of them, and they take turns:
 
         1  lance             drawn back until his elbow stands out behind him, then one straight thrust in a deep step; or he leaps high and comes down on you with it
@@ -15,7 +14,7 @@
         8  whip              it catches you from far away and pulls you to him; or it lashes you three times, from above, from below and across
         9  scythe            he is behind you, the scythe over his head, and once all the way round him; or its hook catches you low and pulls you in; or he dashes through you and it ends high behind him
 
-    HE COUNTS THEM IN FRENCH, white letters on a black strip above his head: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. The word tells you how many of his nine weapons he has used now;
+    HE COUNTS THEM IN FRENCH, white letters on a black strip at the top of your screen: Un, Deux, Trois, Quatre, Cinq, Six, Sept, Huit, Neuf. The word tells you how many of his nine weapons he has used now;
     at Neuf he has used all of them. In the red skill he counts from Un to Neuf once more.
 
     HOW HE FIGHTS: he pulls the golden handle out of his breast pocket and tosses it from one hand into the other. He says the number and hops back, the ink shoots out and takes its shape; for a
@@ -89,7 +88,7 @@ local CONFIG = {
     RUN_DOWN        = 6.0,              -- when you let go of the joystick: from this speed on he straightens up, straight into the pose he stands in (m/s)
     RUN_WIND        = { 0.22, 0.62 },   -- the pale streaks behind him: walking, running (0 = none)
     RUN_GHOST       = { 0.16, 0.34 },   -- the pale ghosts that stay behind him: walking, running (0 = none)
-    RUN_GHOST_EVERY = { 0.20, 0.095 },  -- ...one every so many seconds
+    RUN_GHOST_EVERY = { 0.20, 0.135 },  -- ...one every so many seconds
     -- THE GOLDEN HANDLE sits in his breast pocket. He takes it out for an attack and puts it back when he is done
     TAKE_TIME       = { 0.08, 0.05 },   -- so long his hand goes to the pocket, so long it pulls the handle out
     TAKE_CALM = { 0.16, 0.16 },     -- the same when he only wants to look at it (his other hand does that)
@@ -121,9 +120,9 @@ local CONFIG = {
     FINISH          = { 1.45, 1.70 },   -- THE LAST BLOW OF A ROW is the hardest: so many times as far they fly, so many times as long everything stands still
     WAIT_FALL       = 0.45,             -- if his target is still high up in the air he waits for it, so long at most
     COUNT_NEXT      = 0.07,             -- he says the number, and so long later the ink pours out (for the first weapon: as soon as he has caught the handle, see TOSS_TIME)
-    WORD_STAYS      = 0.95,             -- the word (Un, Deux ... Neuf) stays above his head for so long, or until the next one comes
-    WORD_SIZE       = 1.0,              -- how big it is on your screen (1.5 = half as big again; 0 = he doesn't count)
-    SCREEN_SIZE     = 1.0, SCREEN_STAYS = 2.0,      -- the little screen before his eyes, over his golden handle, that says PRESCRIPT_ and CLEAR_: how big, how long (0 = there is none)
+    COUNTS          = true,             -- he counts his weapons (Un, Deux ... Neuf), white on a black strip at the top of your screen (false = he doesn't)
+    WORD_STAYS      = 0.95,             -- each word stays there for so long, or until the next one comes
+    SCREEN_SIZE     = 1.0, SCREEN_STAYS = 2.0,      -- the little screen before his eyes, over his golden handle, that says CLEAR_: how big, how long (PRESCRIPT_, at the top of your screen, stays as long; 0 = there are none)
     SCREEN_AWAY     = 0.20,     -- it begins so many metres in front of him, so that it never covers his face
     FORM_TIME       = 0.13,             -- the liquid needs so long to take the shape of the weapon
     WIND            = { 0.80, 0.55 },   -- how long he stands quite still before he strikes: the first blow of a row, all further ones (1 = as long as in the beginning)
@@ -231,7 +230,8 @@ local CONFIG = {
     TWIN_FAR        = 9,                -- m: when he walks off it walks the other way; so far away from him it melts
     TWIN_JUMP       = 1.3,              -- m: his target has flown further than that: it melts and comes up again there. Nearer than that it glides over
     TWIN_GLIDE      = 24,               -- metres a second
-    TWIN_COLOR      = { 0.42, 0.45, 0.62 },               -- its weapons are his, but as dark as ink
+    TWIN_COLOR      = { 0.17, 0.18, 0.30 },               -- its cuts are his, but as dark as ink
+    TWIN_POOL       = 0.66,             -- metres: half as wide as the puddle it stands in
     TWIN_DRIP       = 0.40,             -- s: about so often a drop falls off it
     -- NURTURING WAY: HIS MOTORCYCLE. The golden handle pours it out under him and is then plugged into its flank: the black liquid is its fuel, and it leaks everywhere. The joystick drives it. He whips
     -- by himself whoever he passes, and whoever stands in its way is run over. As long as he sits on it he cannot use his skills: SWITCH, and he gets off
@@ -245,8 +245,9 @@ local CONFIG = {
     BIKE_WHIP       = true,             -- he whips by himself whoever is within the whip's reach
     BIKE_WHIP_GAP   = 0.10,             -- ...so long between two lashes when there is somebody else (or the same one) to whip
     BIKE_LASHES     = { front = { 20, 22, 23, 24 }, rear = { 21, 25 } },        -- his moves on it, they take turns: forward over his head like a lasso, up from below, two across, caught and dragged along and thrown; to the rear over his head, to the rear past his leg
-    BIKE_LEAK       = { 0.17, 0.07 },   -- the leaking liquid moves so often: while it stands, while it drives
-    BIKE_DRIP       = { 0.34, 0.09 },   -- ...and lets a drop fall so often
+    BIKE_SWELL      = { 0.70, 0.08 },   -- the threads of leaking liquid swell for so many seconds, by so much, then they let go
+    BIKE_TEAR       = 1.0,              -- how big the liquid is that the wind tears off it at speed (0 = none)
+    BIKE_DRIP       = { 0.30, 0.09 },   -- ...and a drop falls so often: while it stands, while it drives
     BIKE_POOL       = 1.15,             -- the pool under it when it stands: how wide (metres to each side, 0 = none)
     BIKE_CAMERA     = true,             -- your camera goes along with it, if you were watching him. When you move it yourself it leaves you alone for a moment
     BIKE_SOUND      = 0.55,             -- how loud its engine is (0 = you don't hear it)
@@ -262,12 +263,6 @@ local CONFIG = {
     BLOOD_SIZE      = 0.10,             -- a drop (metres)
     BLOOD_FAN       = 1.0,              -- the blood that flies out of a cut: how big (0 = none)...
     BLOOD_LIFE      = 0.56,             -- ...and how long it can be seen (seconds)
-    -- THE WOUND ON HIS OWN FACE bleeds a little, in both forms: a thin run of blood down to his chin, and now and then a drop falls from there
-    WOUND_BLEEDS    = true,
-    WOUND_DROP      = { { 1.0, 2.0 }, { 0.5, 1.1 } },   -- a drop every so many seconds (from, to): in his first form, in his golden form (there the burn is worse)
-    WOUND_WIDE      = { 1, 1.25 },      -- how wide the run is, in the two forms
-    WOUND_BIG       = { 1.2, 1.4 },     -- how big a drop is (1 = 2 of his pixels wide)
-    WOUND_SPLASH    = { 0.7, 0.4 },     -- so many seconds it can be seen on the ground
 
     -- AUTO: he fights on his own
     START_AUTO      = false,
@@ -453,49 +448,41 @@ local CONFIG = {
         { "foot_far", "foot_far", 5675 }, { "knee_far", "knee_far", 5677 }, { "shin_far", "shin_far", 5680 }, { "thigh_far", "thigh_far", 5685 },
         { "foot", "foot", 5730 }, { "knee", "knee", 5732 }, { "shin", "shin", 5735 }, { "thigh", "thigh", 5740 }, { "waist", "waist", 5745 }, { "belly", "belly", 5750 },
         { "chest_in", "chest_in", 5776 }, { "chest", "chest", 5777 }, { "handle", "handle", 5850, 5667, 5712 }, { "hand", "hand", 5855, 5728 }, { "elbow", "elbow", 5857 }, { "fore", "fore", 5860 }, { "arm", "arm", 5865, 5845 },
-        { "back", "back", 5779 }, { "back_low", "back_low", 5775 },      -- (all of him but his head, seen from behind, at the end of his last attack; in two halves, because it is too high for one holder)
+        { "back", "back", 5779 },                           -- (all of him but his head, seen from behind, at the end of his last attack)
         -- his head, and the burnt side of it (when he looks to the left); in his golden form the burn is worse and his hair gets grey (head2, head2_m)
-        { "head", "head", 5766 }, { "head2", "head2", 5767 }, { "head_m", "head_m", 5768 }, { "head2_m", "head2_m", 5769 }, { "nape", "nape", 5870 }, { "trickle", "trickle", 5770 },   -- (trickle: the blood that runs out of the wound on it)
+        { "head", "head", 5766 }, { "head2", "head2", 5767 }, { "head_m", "head_m", 5768 }, { "head2_m", "head2_m", 5769 }, { "nape", "nape", 5870 },
         { "turned", "turned", 5771 }, { "half", "half", 5772 }, { "rear", "rear", 5773 }, { "pad_far", "pad_far", 5774, 5671 }, { "pad", "pad", 5778 },
     },
     -- the effects: { name, picture, drawing order of the first one (each further one 10 more), how many }
     FX = {
         { "night", "night", 5400, 1 }, { "floor", "night", 5401, 1 }, { "disc", "disc", 5410, 1 }, { "ringB", "ringB", 5420, 1 }, { "smoke", "smoke", 5430, 2 },
-        -- his two auras, all of them behind him: the dark world, the ink on the ground, the black ribbons, needles and rays, the eight moments of the golden light, the light at his feet
-        { "dusk", "dusk", 5398, 1 }, { "under", "under", 5399, 1 }, { "creep1", "creep1", 5402, 1 }, { "creep2", "creep2", 5403, 1 }, { "silk1", "silk1", 5404, 2 }, { "silk2", "silk2", 5405, 2 }, { "silk3", "silk3", 5406, 2 },
-        { "thorn", "thorn", 5407, 1 }, { "rays", "rays", 5441, 1 },
-        { "aura1", "aura1", 5442, 1 }, { "aura2", "aura2", 5443, 1 }, { "aura3", "aura3", 5444, 1 }, { "aura4", "aura4", 5445, 1 }, { "aura5", "aura5", 5446, 1 }, { "aura6", "aura6", 5447, 1 }, { "aura7", "aura7", 5448, 1 },
-        { "aura8", "aura8", 5449, 1 }, { "foot1", "foot1", 5457, 1 }, { "foot2", "foot2", 5458, 1 },
-        { "c_run", "c_run", 5460, 3 }, { "wind", "wind", 5491, 1 }, { "whirlB", "whirlB", 5510, 1 }, { "pain", "pain", 5520, 1 },
+        -- his two auras, all of them behind him: the dark world, the ink on the ground, the black ribbons, needles and rays, the golden light (four pictures, its other four moments are the same ones
+        -- in a mirror), the light at his feet
+        { "dusk", "dusk", 5398, 1 }, { "creep", "creep", 5402, 1 }, { "silk1", "silk1", 5404, 2 }, { "silk2", "silk2", 5405, 2 }, { "silk3", "silk3", 5406, 1 }, { "thorn", "thorn", 5407, 1 }, { "rays", "rays", 5441, 1 },
+        { "aura1", "aura1", 5442, 1 }, { "aura2", "aura2", 5443, 1 }, { "aura3", "aura3", 5444, 1 }, { "aura4", "aura4", 5445, 1 }, { "feet", "feet", 5457, 1 },
+        { "c_run", "c_run", 5460, 2 }, { "wind", "wind", 5491, 1 }, { "whirlB", "whirlB", 5510, 1 }, { "pain", "pain", 5520, 1 },
         { "cutK", "cutK", 5530, 1 }, { "rib1", "rib1", 6000, 1 }, { "whirlF", "whirlF", 6020, 1 }, { "flakes", "flakes", 6030, 2 },
-        { "blood", "blood", 6050, 3 }, { "drip", "drip", 5781, 1, 5764 }, { "gore1", "gore1", 6131, 1 }, { "gore2", "gore2", 6132, 1 }, { "gore3", "gore3", 6133, 1 }, { "gore4", "gore4", 6134, 1 },
-        { "veil1", "veil1", 5991, 1 }, { "veil2", "veil2", 5990, 1 }, { "veil3", "veil3", 5989, 1 }, { "veil4", "veil4", 5988, 1 }, { "veil5", "veil5", 5987, 1 },         -- (the curtain of smoke, in front of him)
-        { "ringF", "ringF", 6140, 1 }, { "shock", "shock", 6150, 2 },
-        -- (the big lights and the chips of light lie behind him and his weapon, so that both stand out dark against them)
-        { "cutM", "cutM", 5550, 1 }, { "blast", "blast", 5570, 1 }, { "split", "split", 5580, 1 }, { "jab", "jab", 5784, 3 }, { "thrust", "thrust", 5590, 2 }, { "cutA", "cutA", 5610, 2 }, { "cutB", "cutB", 5630, 1 },
-        { "bolt", "bolt", 5640, 1 }, { "sparks", "sparks", 6220, 2 }, { "glow", "glow", 5475, 1 }, { "needle", "needle", 6260, 2 }, { "star", "star", 6280, 2 },
+        { "blood", "blood", 6050, 2 }, { "gore2", "gore2", 6132, 1 }, { "gore3", "gore3", 6133, 1 }, { "gore4", "gore4", 6134, 1 },
+        { "veil1", "veil1", 5990, 1 }, { "veil2", "veil2", 5989, 1 }, { "veil3", "veil3", 5988, 1 },         -- (the curtain of smoke, in front of him)
+        { "ringF", "ringF", 6140, 1 }, { "shock", "shock", 6150, 1 },
+        -- (the big lights and the chips of light lie behind him and his weapon, so that both stand out dark against them. His clone uses the second cutA and the second thrust)
+        { "cutM", "cutM", 5550, 1 }, { "blast", "blast", 5570, 1 }, { "jab", "jab", 5784, 2 }, { "thrust", "thrust", 5590, 2 }, { "cutA", "cutA", 5610, 2 }, { "cutB", "cutB", 5630, 1 },
+        { "bolt", "bolt", 5640, 1 }, { "sparks", "sparks", 6220, 2 }, { "glow", "glow", 5475, 1 }, { "needle", "needle", 6260, 1 }, { "star", "star", 6280, 2 },
         { "mark", "mark", 6300, 1 }, { "giant", "giant", 6310, 1 },
-        { "say1", "say1", 6320, 1 }, { "say2", "say2", 6330, 1 }, { "say3", "say3", 6340, 1 }, { "say4", "say4", 6350, 1 }, { "say5", "say5", 6360, 1 }, { "say6", "say6", 6370, 1 }, { "say7", "say7", 6380, 1 }, { "say8", "say8", 6390, 1 },
-        { "say9", "say9", 6400, 1 }, { "say10", "say10", 6410, 1 }, { "say11", "say11", 6420, 1 },       -- (10 and 11: CLEAR_ and PRESCRIPT_, on the little screen over his golden handle)
+        { "clear", "clear", 6410, 1 },                       -- (CLEAR_, on the little screen over his golden handle)
         -- his weapons (w8e = the whip stretched out). They lie in front of his body, behind the handle and his fingers (the second number: behind his trunk and his head)
         { "w1d", "w1d", 5783, 1, 5751 }, { "w2d", "w2d", 5787, 1, 5752 }, { "w3d", "w3d", 5791, 1, 5753 }, { "w4d", "w4d", 5795, 1, 5754 }, { "w5d", "w5d", 5799, 1, 5755 },
         { "w6d", "w6d", 5803, 1, 5758 }, { "w7d", "w7d", 5807, 1, 5762 }, { "w8d", "w8d", 5811, 1, 5756 }, { "w8e", "w8e", 5812, 1, 5757 }, { "w9d", "w9d", 5816, 1, 5765 },
         -- WHAT HE ONLY NEEDS LATER, from here to the end of the list (LATE_FROM): he takes these over when he has been there for a moment, two at a time
-        -- his motorcycle, between his two legs: the liquid that blows off behind it, its wheels, its rear and its front half (it is too long for one holder), the liquid that leaks out of it
-        { "blow1", "blow1", 5690, 1 }, { "blow2", "blow2", 5691, 1 }, { "blow3", "blow3", 5692, 1 }, { "wheel", "wheel", 5695, 2 }, { "bike_r", "bike_r", 5710, 1 }, { "bike_f", "bike_f", 5711, 1 },
-        { "leak1", "leak1", 5714, 1 }, { "leak2", "leak2", 5715, 1 }, { "leak3", "leak3", 5716, 1 }, { "leak4", "leak4", 5717, 1 },
-        -- the ring of light round his weapons, four moments of it: its rear half (b) behind the blade, its front half (f) in front of it
-        { "halo1b", "halo1b", 5746, 1 }, { "halo2b", "halo2b", 5747, 1 }, { "halo3b", "halo3b", 5748, 1 }, { "halo4b", "halo4b", 5749, 1 },
-        -- HIS CLONE, behind him: its puddle, its cuts and its stab, its body from the back to the front (the second number: his other arm lies in front of his chest, his hand is in his pocket), its weapons
-        -- (the same pictures as his), its handle, its hand and arm in front of them
-        { "c_pool", "c_pool", 5529, 1 }, { "cutC", "cutC", 5511, 2 }, { "stabC", "stabC", 5512, 1 },
-        { "c_hand_far", "c_hand_far", 5531, 1, 5548 }, { "c_fore_far", "c_fore_far", 5532, 1, 5547 }, { "c_arm_far", "c_arm_far", 5533, 1 }, { "c_foot_far", "c_foot_far", 5534, 1 },
-        { "c_shin_far", "c_shin_far", 5535, 1 }, { "c_thigh_far", "c_thigh_far", 5536, 1 }, { "c_foot", "c_foot", 5538, 1 }, { "c_shin", "c_shin", 5539, 1 }, { "c_thigh", "c_thigh", 5540, 1 },
-        { "c_waist", "c_waist", 5541, 1 }, { "c_belly", "c_belly", 5542, 1 }, { "c_head", "c_head", 5543, 1 }, { "c_chest", "c_chest", 5544, 1 }, { "c_trunk", "c_trunk", 5545, 1 },
-        { "v1d", "w1d", 5551, 1 }, { "v2d", "w2d", 5552, 1 }, { "v3d", "w3d", 5553, 1 }, { "v4d", "w4d", 5554, 1 }, { "v5d", "w5d", 5555, 1 }, { "v6d", "w6d", 5556, 1 }, { "v7d", "w7d", 5557, 1 },
-        { "v8d", "w8d", 5558, 1 }, { "v8e", "w8e", 5559, 1 }, { "v9d", "w9d", 5561, 1 },
-        { "c_handle", "c_handle", 5562, 1 }, { "c_hand", "c_hand", 5563, 1, 5537 }, { "c_fore", "c_fore", 5564, 1 }, { "c_arm", "c_arm", 5565, 1 },
-        { "halo1f", "halo1f", 5827, 1 }, { "halo2f", "halo2f", 5828, 1 }, { "halo3f", "halo3f", 5829, 1 }, { "halo4f", "halo4f", 5830, 1 },
+        -- his motorcycle, between his two legs: its wheels, all the rest of it, the liquid that leaks out of it
+        { "wheel", "wheel", 5695, 2 }, { "bike", "bike", 5710, 1 }, { "leak", "leak", 5714, 1 },
+        -- the ring of light round his weapons, two moments of it: its rear half (b) behind the blade, its front half (f) in front of it (the second number: when it is turned round the other half lies in front)
+        { "halo1b", "halo1b", 5746, 1, 5829 }, { "halo2b", "halo2b", 5747, 1, 5830 },
+        -- HIS CLONE, behind him, from the back to the front (the second number: his other arm lies in front of his chest): its body, the four shapes of its weapons, its arm in front of them
+        { "c_fore_far", "c_fore_far", 5532, 1, 5547 }, { "c_arm_far", "c_arm_far", 5533, 1 }, { "c_shin_far", "c_shin_far", 5535, 1 }, { "c_thigh_far", "c_thigh_far", 5536, 1 },
+        { "c_shin", "c_shin", 5539, 1 }, { "c_thigh", "c_thigh", 5540, 1 }, { "c_head", "c_head", 5543, 1 }, { "c_trunk", "c_trunk", 5545, 1 },
+        { "c_blade", "c_blade", 5551, 1 }, { "c_axe", "c_axe", 5553, 1 }, { "c_whip", "c_whip", 5555, 1 }, { "c_scythe", "c_scythe", 5557, 1 }, { "c_fore", "c_fore", 5564, 1 }, { "c_arm", "c_arm", 5565, 1 },
+        { "halo1f", "halo1f", 5827, 1, 5748 }, { "halo2f", "halo2f", 5828, 1, 5749 },
     },
 
     -- THE BLOCKS he consists of for the game (hidden)
@@ -515,16 +502,17 @@ local CONFIG = {
     DASH_DROP       = 2.5,              -- no ground where he shot to: he is put back when he has fallen so far
     FIRE_PROOF      = 14, FIRE_HOT = 25, FIRE_WATCH = 2, BODY_TEMP = 22,
     -- YOUR SCREEN: every piece of the panel and its name there (tools/layout.py says where it is). The skills have a second set of pictures for his golden form (... 2); gray: the red one while it is locked;
-    -- ... _g: the others in gray, while he sits on his motorcycle; fire: the flames behind the red one when it is ready; card, line, cleared: his prescript (scard, sline, scleared: a secret one); use1 to bike:
-    -- the debug window
+    -- ... _g: the others in gray, while he sits on his motorcycle; fire: the flames behind the red one when it is ready; card, line, cleared: his prescript (scard, sline, scleared: a secret one); word: he counts, Un to Neuf;
+    -- news: PRESCRIPT_; use1 to bike: the debug window
     BUTTONS         = { "green", "darkblue", "lightblue", "red", "gray", "green2", "darkblue2", "lightblue2", "red2", "gray2", "yellow", "run", "switch", "mission", "jump", "auto", "debug",
                         "green_g", "darkblue_g", "lightblue_g", "yellow_g", "green2_g", "darkblue2_g", "lightblue2_g",
-                        "fire1", "fire2", "fire3", "card", "line1", "line2", "line3", "cleared", "scard", "sline1", "sline2", "sline3", "scleared", "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "bike" },
+                        "fire1", "fire2", "fire3", "card", "line1", "line2", "line3", "cleared", "scard", "sline1", "sline2", "sline3", "scleared", "word1", "word2", "word3", "word4", "word5", "word6", "word7", "word8", "word9", "news", "use1", "use2", "use3", "use4", "use5", "use6", "use7", "use8", "use9", "todo", "done", "form1", "form2", "clone", "bike" },
     BUTTON_NAMES    = { green = "GREEN", darkblue = "DARK BLUE", lightblue = "LIGHT BLUE", red = "RED", gray = "GRAY", green2 = "GREEN 2", darkblue2 = "DARK BLUE 2", lightblue2 = "LIGHT BLUE 2", red2 = "RED 2",
                         gray2 = "GRAY 2", yellow = "YELLOW", run = "RUN", switch = "SWITCH", mission = "PRESCRIPT", jump = "JUMP", auto = "AUTO", debug = "DEBUG",
                         green_g = "GREEN GRAY", darkblue_g = "DARK BLUE GRAY", lightblue_g = "LIGHT BLUE GRAY", yellow_g = "YELLOW GRAY", green2_g = "GREEN 2 GRAY", darkblue2_g = "DARK BLUE 2 GRAY", lightblue2_g = "LIGHT BLUE 2 GRAY",
                         fire1 = "FIRE 1", fire2 = "FIRE 2", fire3 = "FIRE 3", card = "CARD", line1 = "LINE 1", line2 = "LINE 2", line3 = "LINE 3", cleared = "CLEARED",
                         scard = "SECRET CARD", sline1 = "SECRET LINE 1", sline2 = "SECRET LINE 2", sline3 = "SECRET LINE 3", scleared = "SECRET CLEARED",
+                        word1 = "WORD 1", word2 = "WORD 2", word3 = "WORD 3", word4 = "WORD 4", word5 = "WORD 5", word6 = "WORD 6", word7 = "WORD 7", word8 = "WORD 8", word9 = "WORD 9", news = "NEWS",
                         use1 = "USE 1", use2 = "USE 2", use3 = "USE 3", use4 = "USE 4", use5 = "USE 5", use6 = "USE 6", use7 = "USE 7", use8 = "USE 8", use9 = "USE 9",
                         todo = "NOT DONE", done = "DONE", form1 = "PHASE 1", form2 = "PHASE 2", clone = "CLONE", bike = "BIKE" },
     START_DEBUG     = false,            -- the debug window is open from the start
@@ -556,7 +544,7 @@ local CONFIG = {
     SEND_ALPHA      = 0.05, COLOR_AGAIN = 4,
     PARK_HIDDEN     = true, PARK_UP = 45,
     CARRIER_SCAN_PER_TICK = 16, START_CALLS = 45,       -- (when he appears: so many pictures looked at, and so many game calls at most, in one tick)
-    LATE_FROM       = "blow1", LATE_AFTER = 1.5,         -- (his motorcycle, the rings of light and his clone: he takes their pictures over so many seconds after he has appeared, so that his start stays light)
+    LATE_FROM       = "wheel", LATE_AFTER = 1.5,         -- (his motorcycle, the rings of light and his clone: he takes their pictures over so many seconds after he has appeared, so that his start stays light)
     LONGEST         = 0.20,             -- the game let him wait (seconds): so much of it is made up for at once
     FOLLOW          = { 0.07, 0.25 },   -- how softly the drawing follows the hidden block (sideways, up-down: 0..1 in 1/60 s)
     EXPOSE_STATE    = false,

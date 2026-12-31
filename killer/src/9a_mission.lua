@@ -288,9 +288,11 @@ do
         for i = 1, 3 do sum = sum + (LINE[i].done and 1000 or LINE[i].c) * i end
         if Wait.n ~= M.n or Wait.sum ~= sum then Wait.n, Wait.sum, Wait.t = M.n, sum, S.t; return false end
         if CONFIG.MISSION_PATIENCE <= 0 or S.t - Wait.t < CONFIG.MISSION_PATIENCE then return false end
-        Wait.t = S.t
         local R = K.target(CONFIG.AUTO_SEEK)
-        if not (R and R.x) or R.dead then return false end  -- (nobody is there: that is no reason)
+        if not (R and R.x) or R.dead then Wait.t = S.t; return false end                     -- (nobody is there: that is no reason)
+        S.wantVx = 0                                        -- (he stops first: he can only take out his handle and look at it while he stands)
+        if not K.idles() and S.t - Wait.t < CONFIG.MISSION_PATIENCE + 2 then return true end
+        Wait.t = S.t
         log("[Outis] AUTO: this prescript gets nowhere here, he asks for another one")
         K.askMission()
         return true

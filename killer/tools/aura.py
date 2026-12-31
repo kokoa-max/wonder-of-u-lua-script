@@ -8,13 +8,14 @@ import numpy as np, cv2
 from PIL import Image
 H = 208                                                                             # his height
 N, LOOP, FLOW = 8, 1.96, .42                                                       # moments of the golden loop, how long it takes (s), how fast it rises (his heights a second)
+DRAWN = N // 2                                                                      # so many of them are drawn: the second half of the loop is the first half seen in a mirror (everything in golden() is built so that the two fit together)
 RISE = H * FLOW * LOOP                                                              # so far does it rise in one loop = the height after which the pattern repeats
 K = 2
 def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
-def noise(seed, n=64):
-    """smooth noise 0..1 over two free coordinates; it repeats after n cells"""
-    r = np.random.default_rng(seed); g = np.pad(r.random((n, n)), 4, mode="wrap").astype(np.float32); g = cv2.resize(g, ((n + 8) * 16,) * 2, interpolation=cv2.INTER_CUBIC); m = n * 16
-    def at(a, b): a, b = np.broadcast_arrays(np.asarray(a, np.float32), np.asarray(b, np.float32)); return cv2.remap(g, (np.mod(b * 16, m) + 64).astype(np.float32), (np.mod(a * 16, m) + 64).astype(np.float32), cv2.INTER_LINEAR)
+def noise(seed, n=64, k=None):
+    """smooth noise 0..1 over two free coordinates; it repeats after n cells (in its first coordinate after k)"""
+    k = k or n; r = np.random.default_rng(seed); g = np.pad(r.random((k, n)), 4, mode="wrap").astype(np.float32); g = cv2.resize(g, ((n + 8) * 16, (k + 8) * 16), interpolation=cv2.INTER_CUBIC); m = n * 16; l = k * 16
+    def at(a, b): a, b = np.broadcast_arrays(np.asarray(a, np.float32), np.asarray(b, np.float32)); return cv2.remap(g, (np.mod(b * 16, m) + 64).astype(np.float32), (np.mod(a * 16, l) + 64).astype(np.float32), cv2.INTER_LINEAR)
     return at
 def shades(v, pts):
     """a colour for every value: pts = (value, (r, g, b)) in rising order"""
@@ -28,57 +29,60 @@ GW, GH, GX, GY = 220, 372, 110, 340                                             
 GOLD = [(0, (206, 136, 38)), (.20, (234, 170, 50)), (.42, (252, 206, 72)), (.64, (255, 230, 106)), (.84, (255, 245, 168)), (1, (255, 253, 226))]
 STEEP = 1.22                                                                       # how steeply its lines rise (1.0 = steepest, 1.7 = upright and slanting ones by turns)
 def points():
-    """the middles of the cells, in two rows that are set off against each other: so every cell is a tall drop with a point above and one below, and no line runs level.
-    (place across, height in the pattern, how far it wavers across, its rhythm, how full of amber it is, how strong its lines are)"""
+    """the middles of the cells, in two rows that are set off against each other: so every cell is a tall drop with a point above and one below, and no line runs level. The second row is the first one in a
+    mirror. (place across, height in the pattern, how far it wavers across, its rhythm, how full of amber it is, how strong its lines are)"""
     r = np.random.default_rng(31); P = []
-    for row, us in ((0, (-1.52, -.52, .46, 1.50)), (.5, (-2.02, -1.04, -.02, .98, 2.00))):
-        for u in us: P.append((u + r.uniform(-.13, .13), row + r.uniform(-.10, .10), r.uniform(.08, .17), r.uniform(0, 6.28), r.random() ** 1.4, r.uniform(.5, 1.2)))
+    for u in (-1.78, -.76, .24, 1.27, 2.26):
+        X, y, wob, q, full, strong = u + r.uniform(-.12, .12), r.uniform(-.09, .09), r.uniform(.08, .17), r.uniform(0, 6.28), r.random() ** 1.4, r.uniform(.5, 1.2); P += [(X, y, wob, q, full, strong, 1), (X, y + .5, wob, q, full, strong, -1)]
     return P
 PTS = points()
-DOTS = ((-40, 34, 2.1, .00), (47, 62, 1.7, .31), (-27, 128, 1.5, .55), (33, 146, 1.9, .80))      # small sparks that rise with the light: place, where they start, how big, when
+DOTS = ((-40, 34, 2.1, .00), (40, 34, 2.1, .50), (-27, 128, 1.6, .30), (27, 128, 1.6, .80))      # small sparks that rise with the light: place, where they start, how big, when
 def golden(i, T=None):
+    """one moment. Half a loop later everything is exactly the same, mirrored: so every noise is taken twice, once as it is and once from the other side (even: the two are added, odd: subtracted)"""
     t = i / N if T is None else T                                                   # 0..1 through the loop
     y, x = np.mgrid[0:GH * K, 0:GW * K].astype(np.float32); x = (x + .5) / K - GX; y = GY - (y + .5) / K                                                           # y up from the ground
-    n1, n2, n3, n4 = noise(5), noise(6), noise(9), noise(15); tau = 2 * math.pi; ph = tau * t
+    n1, n2, n3, n4 = (noise(q, 64, 4) for q in (5, 6, 9, 15)); n5, n6, n7 = noise(5, 64, 2), noise(6), noise(5); tau = 2 * math.pi; ph = tau * t      # (n1 .. n5 fit together after one loop)
+    def even(n, a, c, s1, b, d): p, q = n(s1 * a, b / c + d), n((s1 + .5) * a, -b / c + d); return np.clip(.5 + (p + q - 1) * .72, 0, 1)      # (a = cells in one loop: an even number)
+    def odd(n, a, c, s1, b, d): return (n(s1 * a, b / c + d) - n((s1 + .5) * a, -b / c + d)) * 1.35
     h = y / H
     # how wide it is at each height: narrow at his feet, widest at his waist and shoulders, then it closes to a few tongues above his head
     wide = np.interp(h, (-.15, 0, .16, .45, .85, 1.05, 1.25, 1.45, 1.62), (28, 32, 38, 45, 45, 41, 33, 23, 14)).astype(np.float32); wide = cv2.GaussianBlur(wide, (0, 0), 9 * K)
     s = (y - RISE * t) / RISE                                                       # the height in the pattern that rises
     # everything is bent: slow waves that rise with it, and quicker ones that run through it
-    sway = (7 * np.sin(tau * s + 1.3) + 4 * np.sin(2 * tau * s + ph + .4) + 7 * (n4(s * 4, x / 60 + 2) - .5) * 2) * (.30 + .70 * smooth(0, 1.1, h))
-    u = (x + sway) / wide; s = s + .06 * np.sin(x / 19 + ph) + .03 * np.sin(x / 9 - ph + 2)
-    near = np.exp(-(np.abs(x + 3 * np.sin(tau * s)) / 25) ** 2.4) * smooth(.02, .24, h) * (1 - smooth(.90, 1.10, h))                                            # close to him
+    sway = (7 * np.sin(tau * s + 1.3) + 4 * np.sin(2 * tau * s + ph + .4) + 7 * odd(n4, 4, 60, s, x, 2)) * (.30 + .70 * smooth(0, 1.1, h))
+    u = (x + sway) / wide; s = s + .06 * np.sin(x / 19) * math.cos(ph + .5) + .03 * np.cos(x / 9) * math.sin(2 * ph + 1)
+    near = np.exp(-(np.abs(x + 10 * np.sin(tau * s + .6)) / np.interp(h, (0, .2, .45, .62, .85), (12, 13, 17, 21, 20)).astype(np.float32)) ** 2.4) * smooth(.02, .24, h) * (1 - smooth(.78, 1.00, h))                                            # close to him
     out = np.abs(u)
-    k = 15 * (1 + .7 * smooth(.30, 1.10, out) + .3 * smooth(.95, 1.35, h)) * (1 - .55 * near) * (.42 + 1.25 * n3(s * 4, u * 1.1 + 20))
+    k = 15 * (1 + .7 * smooth(.30, 1.10, out) + .3 * smooth(.95, 1.35, h)) * (1 - .55 * near) * (.42 + 1.25 * even(n3, 4, 1 / 1.1, s, u, 20))
     W, W2, F, S = (np.zeros(x.shape, np.float32) for _ in range(4))
-    for px, py, wob, q, full, strong in PTS:
+    for px, py, wob, q, full, strong, m in PTS:
         for c in range(-2, 5):
             dy = s - (py + c)
             if np.abs(dy).min() > 1.5: continue
-            X = px + wob * math.sin(q + ph) + .10 * np.sin(tau * s + q * 1.7)           # every cell goes its own way across while it rises
+            X = m * (px + wob * math.sin(q + ph + (math.pi if m < 0 else 0)) + .10 * np.sin(tau * (s - (.5 if m < 0 else 0)) + q * 1.7))                       # every cell goes its own way across while it rises
             d = ((u - X) / 1.06) ** 2 + (dy * STEEP) ** 2
             w = np.exp(-k * np.minimum(d, 6)); W += w; W2 += w * w; F += w * full; S += w * strong
     E = 1 - W2 / np.maximum(W * W, 1e-20); F = F / np.maximum(W, 1e-20); S = S / np.maximum(W, 1e-20)                                                            # E: 0 in a cell, .5 on a line, .67 in a knot
     line = smooth(.12, .58, E); soft = np.clip(E / .5, 0, 1)
     # where it burns: everywhere round him; outwards and upwards only single lines are left, and they fade in different places. At his feet it gives way to the light on the ground
-    fade = (1 - smooth(1.02, 1.50, out + .30 * (n1(s * 5, x / 40 + 3) - .5))) * smooth(.02, .30, h) * (1 - smooth(1.12, 1.62, h + .36 * (n2(x / 20, 9 + .5 * math.sin(ph)) - .5)))
-    live = np.clip(1.85 * n3(s * 4, u * 1.4 + 7) - .16 - .26 * smooth(.55, 1.1, out), .05, 1.25) * S                                                                                          # light runs along the lines
+    fade = (1 - smooth(1.02, 1.50, out + .30 * (even(n1, 4, 40, s, x, 3) - .5))) * smooth(.02, .30, h) * (1 - smooth(1.12, 1.62, h + .36 * (.5 * (n6(x / 20, 9 + .5 * math.sin(ph)) + n6(-x / 20, 9 - .5 * math.sin(ph))) - .5)))
+    live = np.clip(1.85 * even(n3, 4, 1 / 1.4, s, u, 7) - .16 - .26 * smooth(.55, 1.1, out), .05, 1.25) * S                                                                                   # light runs along the lines
     I = line * live * fade
     drawn = cv2.GaussianBlur(I, (0, 0), sigmaX=2.2 * K, sigmaY=17 * K)              # the light is drawn out up and down
     glow = cv2.GaussianBlur(I, (0, 0), 3.0 * K) * .55 + cv2.GaussianBlur(I, (0, 0), 9 * K) * .62 + drawn * .85
-    silk = .50 + 1.0 * n1(x / 7 + 1.2 * np.sin(tau * s), s * 1.0 + 2)               # fine upright folds in the light between the lines
+    silk = .50 + 1.0 * even(n5, 2, 1, s, x / 7 + 1.2 * np.sin(tau * s), 2)          # fine upright folds in the light between the lines
     veil = (F * .95 + .16) * (.34 + .66 * soft ** 1.3) * silk * fade * (1 - .70 * smooth(1.0, 1.5, h)) * .72
-    beam = (n1(x / 9, 3.3 + math.sin(ph) * .35) - .40).clip(0, 1) * np.exp(-(x / 25) ** 2) * smooth(.80, 1.0, h) * (1 - smooth(1.10, 1.60, h)) * .95                  # light that stands above his head
-    body = near * (.62 + .62 * n2(s * 5, x / 26)) * (.72 + .38 * soft)
+    beam = (.5 * (n7(x / 9, 3.3 + math.sin(ph) * .35) + n7(-x / 9, 3.3 - math.sin(ph) * .35)) - .40).clip(0, 1) * np.exp(-(x / 25) ** 2) * smooth(.80, 1.0, h) * (1 - smooth(1.10, 1.60, h)) * .95      # light that stands above his head
+    body = near * (.30 + 1.05 * even(n2, 4, 26, s, x, 0)) * (.66 + .46 * soft)
     v = I * .92 + glow * .42 + body * .92 + beam * .30 + veil * .26 + .10
     al = 1 - (1 - np.clip(I * 1.15, 0, 1)) * (1 - np.clip(glow, 0, .8)) * (1 - np.clip(veil, 0, .6)) * (1 - np.clip(body * 1.05, 0, .97)) * (1 - np.clip(beam, 0, .5))
     for dx, y0, r0, p0 in DOTS:
-        q = (t + p0) % 1; d = np.hypot(x - dx - 3 * math.sin(tau * (q + p0)), y - y0 - RISE * q); on = math.sin(math.pi * q) ** .7; k = np.exp(-(d / r0) ** 4) * on; g = np.exp(-(d / (r0 * 3.2)) ** 2) * on * .42; v = np.maximum(v, k * 1.1); al = 1 - (1 - al) * (1 - np.clip(k + g, 0, 1))
+        q = (t + p0) % 1; side = -1 if dx > 0 else 1; d = np.hypot(x - dx - side * 3 * math.sin(tau * (q + .1)), y - y0 - RISE * q); on = math.sin(math.pi * q) ** .7; k = np.exp(-(d / r0) ** 4) * on; g = np.exp(-(d / (r0 * 3.2)) ** 2) * on * .42; v = np.maximum(v, k * 1.1); al = 1 - (1 - al) * (1 - np.clip(k + g, 0, 1))
     v, al = down(v.astype(np.float32)), down(al.astype(np.float32))
     e = np.minimum.reduce([np.minimum(np.arange(GW), np.arange(GW)[::-1])[None] * np.ones((GH, 1)), np.minimum(np.arange(GH), np.arange(GH)[::-1])[:, None] * np.ones((1, GW))]); al = al * smooth(0, 8, e)
     return shades(np.clip(v * .84, 0, 1), GOLD), al
 def golden_pictures(save):
-    for i in range(N): c, a = golden(i); save("aura%d" % (i + 1), picture(c, a, 20 + i), at=(GX, GY))
+    for i in range(DRAWN): c, a = golden(i); save("aura%d" % (i + 1), picture(c, a, 20 + i), at=(GX, GY))
 # ------------------------------------------------------------------------------------------------ the light at his feet
 FW, FH, FX, FY = 168, 92, 84, 74
 VIOLET = [(0, (92, 84, 214)), (.3, (128, 124, 246)), (.6, (182, 184, 255)), (.82, (226, 230, 255)), (1, (255, 255, 255))]
@@ -150,10 +154,12 @@ def dusk():
     y, x = np.mgrid[0:DW, 0:DW].astype(np.float32) + .5 - DW / 2; r = np.hypot(x / 1.25, y) / (DW / 2)
     return np.zeros(x.shape + (3,), np.float32), .44 + .56 * smooth(.06, .42, r)
 def others(save):
-    c, a = dusk(); im = picture(c, a, 11, 255); save("dusk", im, at=(DW // 2, DW // 2)); save("under", im.crop((0, DW // 2, DW, DW)), at=(DW // 2, 0))
-    for i in range(2): c, a = foot(i); im, at = crop(c, a, (FX, FY), 50 + i); save("foot%d" % (i + 1), im, at=at)
+    c, a = dusk(); save("dusk", picture(c, a, 11, 255), at=(DW // 2, DW // 2))
+    c, a = foot(0); im, at = crop(c, a, (FX, FY), 50); save("feet", im, at=at)                                                                                  # (the script turns it over and makes it higher and lower, so it flickers)
     for n, q in FANS.items(): c, a, at = fan(**q); im, at = crop(c, a, at, q["seed"]); save(n, im, at=at)
-    for n, z in (("creep1", 131), ("creep2", 141)): c, a, at = creep(z); im, at = crop(c, a, at, z); save(n, im, at=at)
+    # the ink on the ground: one bank to the right, another one to the left, in one picture. It is soft, so it is stored smaller than he is (fine = so many of its pixels are one of his)
+    L = [creep(z) for z in (131, 141)]; (X0, Y0), (HH, W) = L[0][2], L[0][1].shape; al = np.zeros((HH, 2 * (W - X0)), np.float32); al[:, W - X0:] = L[0][1][:, X0:]; al[:, W - 2 * X0:W - X0] = np.maximum(al[:, W - 2 * X0:W - X0], L[0][1][:, :X0]); al[:, :W - X0] = 1 - (1 - al[:, :W - X0]) * (1 - L[1][1][:, X0:][:, ::-1]); al[:, W - X0:W] = 1 - (1 - al[:, W - X0:W]) * (1 - L[1][1][:, :X0][:, ::-1])
+    k = 500 / al.shape[1]; al = cv2.resize(al, (500, int(round(HH * k))), interpolation=cv2.INTER_AREA); c = np.ones(al.shape + (3,), np.float32) * BLACK; im, at = crop(c, al, (250, Y0 * k), 131); save("creep", im, at=at, fine=round(k, 4))
     c, a, at = thorns(); save("thorn", picture(c, a, 9)); c, a, at = rays(); save("rays", picture(c, a, 10))
 if __name__ == "__main__":
     import sys

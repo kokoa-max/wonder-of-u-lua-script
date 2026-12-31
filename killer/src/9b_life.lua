@@ -369,6 +369,7 @@ do
         S.redHeld = S.redOn and (S.buttons[L[5]] or S.fireHeld) or false
         if B.debug then
             S.window = not S.window
+            K.hush()                                       -- (it opens where he counts)
             playCues(CONFIG.CUE_BUTTON)
             log("[Outis] DEBUG " .. (S.window and "on" or "off"))
         elseif S.window then for i = 1, TILES do if K.pressed(TILE[i]) then tile(i) end end end          -- (only while the window is open)

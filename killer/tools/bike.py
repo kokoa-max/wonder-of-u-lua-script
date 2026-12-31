@@ -1,12 +1,12 @@
 """Outis' motorcycle, my own drawing: a heavy black cruiser seen exactly from the side, made of the same black liquid steel as his weapons, no maker's sign on it. The golden handle is plugged into its flank
-and feeds it; it is so full of the liquid that it leaks: it runs down over tank, lamp and pipes and drips off everywhere (leak1-4 while it stands, blow1-3 when it drives: then the wind tears it off).
-Measures are his pixels: x = forward, y = up from the ground, x = 0 lies between the wheels. Drawn 4 times as fine as the picture, the picture has 2 pixels for each of his.
+and feeds it; it is so full of the liquid that it leaks: it runs down over tank, lamp and pipes and drips off everywhere (leak; the script lets it swell, and drops of it fall; when it drives the wind tears it off).
+Measures are his pixels: x = forward, y = up from the ground, x = 0 lies between the wheels. Drawn 4 times as fine as the picture, the picture has 1.75 pixels for each of his.
     bike.py <folder for the pictures> [<preview.png>]"""
 import math, os, sys
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw
-F, SS = 2, 4; K = F * SS
+F, SS = 1.75, 4; K = int(F * SS)
 TONE = [(6, 6, 9), (13, 13, 17), (24, 25, 31), (42, 44, 53), (74, 77, 90), (122, 127, 144), (184, 190, 207), (244, 246, 253)]      # black to cold shine
 WHEEL = 41; REAR, FRONT = (-101, WHEEL), (104, WHEEL)
 SEAT = (-27, 84)          # here is his hip
@@ -194,20 +194,12 @@ def leak(i, n=4):
         if p < .7: q = p / .7; l = L * (.25 + .75 * q ** 1.4); runs.append(([(x, y + 1.6), (x + .3, y - l * .5), (x, y - l)], [w * 1.5, w * (1 - .45 * q), w * (.8 - .3 * q)], w * (1.1 + .5 * q)))
         else: q = (p - .7) / .3; l = L * (.75 - .5 * q); runs.append(([(x, y + 1.6), (x, y - l)], [w * 1.5, w * .4], w * .8)); f = y - L - 3 - q * q * 26; drops += [(x, f, w * 1.6)] if f > .5 else []
     wet(b, runs + COLLAR, drops); return b
-def blow(i, n=3):
-    """it drives: the wind tears the liquid off it, long bands stream out behind"""
-    b = Board(-262, -2, -20, 104); f = i / n
-    ribbon(b, [(-128, 84), (-150, 86), (-172, 78), (-198, 84), (-226, 77)], [4, 6, 5, 3.4, .4], f, 1, 5, swing=3); ribbon(b, [(-138, 46), (-158, 48), (-180, 41), (-206, 46), (-236, 40)], [5, 6.4, 5.4, 4, .4], f, 3, 6, swing=3)
-    ribbon(b, [(-130, 28), (-152, 26), (-176, 30), (-202, 22), (-220, 24)], [4, 5.4, 4.4, 3, .4], f, 5, 5, swing=2.4); ribbon(b, [(-46, 22), (-64, 15), (-90, 14), (-118, 9), (-140, 12)], [3.4, 5, 4.4, 3, .4], f, 2, 4, swing=1.6, long=.7); ribbon(b, [(-144, 62), (-162, 66), (-184, 61), (-204, 65)], [3, 4.4, 3.4, .4], f, 6, 3, swing=2, long=.8); return b
-def cut(b, x0=None, x1=None):
-    """a part of a board as a picture with 2 empty pixels round it, and where the point (0, 0) of the bike (on the ground between its wheels) lies in it, from its left top corner"""
-    im = b.picture(); a = ((x0 if x0 is not None else b.x0) - b.x0) * F; e = (b.w // SS if x1 is None else (x1 - b.x0) * F); q = im.crop((a, 0, e, im.height)).getbbox(); l, t, r, d = a + q[0] // F * F, q[1] // F * F, a + -(-q[2] // F) * F, -(-q[3] // F) * F
-    o = Image.new('RGBA', (r - l + 2 * F, d - t + 2 * F), (0, 0, 0, 0)); o.paste(im.crop((l, t, r, d)), (F, F)); return o, ((0 - b.x0) * F - l + F, (b.y1 - 0) * F - t + F)
+def cut(b):
+    """a board as a picture with 2 empty pixels round it, and where the point (0, 0) of the bike (on the ground between its wheels) lies in it, from its left top corner"""
+    im = b.picture(); l, t, r, d = im.getbbox(); o = Image.new('RGBA', (r - l + 4, d - t + 4), (0, 0, 0, 0)); o.paste(im.crop((l, t, r, d)), (2, 2)); return o, (-b.x0 * F - l + 2, b.y1 * F - t + 2)
 def paint(out):
-    """all pictures of it for the game (at most 512 px wide, so the bike itself is two halves that overlap a little). Gives for each one its size and where the bike's (0, 0) lies in it; a wheel has its axle there"""
-    m, w = bike(), wheel(); o = {'bike_r': cut(m, None, 2), 'bike_f': cut(m, -2, None)}; im = w.picture(); o['wheel'] = (im, (im.width / 2, im.height / 2))
-    for i in range(4): o['leak%d' % (i + 1)] = cut(leak(i))
-    for i in range(3): o['blow%d' % (i + 1)] = cut(blow(i))
+    """all pictures of it for the game (at most 512 px wide: that is why it is stored 1.75 times as big as he is, and not twice). Gives for each one its size and where the bike's (0, 0) lies in it; a wheel has its axle there"""
+    w = wheel(); o = {'bike': cut(bike()), 'leak': cut(leak(0))}; o['wheel'] = (w.picture(), (-w.x0 * F, w.y1 * F))
     for n, (im, at) in o.items(): assert im.width <= 512 and im.height <= 512, (n, im.size); im.save(os.path.join(out, n + '.png'))
     return {n: dict(w=im.width, h=im.height, at=tuple(at), fine=F) for n, (im, at) in o.items()}
 if __name__ == '__main__': print(paint(sys.argv[1]))
